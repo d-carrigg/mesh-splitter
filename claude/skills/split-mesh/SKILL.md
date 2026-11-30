@@ -70,4 +70,4 @@ Faces no seed can reach (for example a separate shell with no seed) stay in the 
 
 - A split only cuts along concave creases (where the surface folds inward). A smooth area with no crease will not split cleanly; say so instead of forcing it.
 - Moves, rotations, scaling and replacements saved in a session are not applied by the command line; it prints a note naming those parts.
-- Docs: https://d-carrigg.github.io/mesh-splitter/features/command-line/
+- Docs: https://d-carrigg.github.io/mesh-splitter/guide/#command-line

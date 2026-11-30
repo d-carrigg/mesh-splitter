@@ -13,11 +13,14 @@ const links = (md) => [...md.matchAll(/(!?)\[[^\]]*\]\(([^)\s]+)\)/g)].map(([, b
 
 // Same ids MkDocs' toc extension gives headings: lowercase, punctuation dropped, spaces to dashes.
 const slug = (h) => h.trim().toLowerCase().replace(/[^\w\s-]/g, "").trim().replace(/[\s-]+/g, "-");
+// Old page addresses that mkdocs.yml's redirects plugin forwards (anchors are kept).
+const redirects = Object.fromEntries([...read("mkdocs.yml").matchAll(/^ {8}([\w/.-]+\.md): ([\w/.-]+\.md)$/gm)].map(([, from, to]) => [from, to]));
 function docsTarget(url) {
   const [path, anchor] = url.slice(DOCS_SITE.length).split("#");
   const page = path.replace(/\/$/, "") || "index";
-  const file = [`docs/${page}.md`, `docs/${page}/index.md`].find((f) => existsSync(new URL(f, root)));
-  if (!file) return `no docs page for ${url}`;
+  const md = [`${page}.md`, `${page}/index.md`].map((f) => redirects[f] || f).find((f) => existsSync(new URL(`docs/${f}`, root)));
+  if (!md) return `no docs page for ${url}`;
+  const file = `docs/${md}`;
   if (!anchor) return null;
   const ids = read(file).replace(/```[\s\S]*?```/g, "").split("\n").filter((l) => /^#{1,6} /.test(l))
     .map((l) => slug(l.replace(/^#+ /, "").replace(/\{[^}]*\}\s*$/, "")));
@@ -41,9 +44,9 @@ test("the OrcaCloud description's images and links resolve", () => {
 
 test("links to the docs site point at pages and sections that exist", () => {
   const errors = [];
-  for (const f of [DESCRIPTION, "README.md", "app/llms.txt"]) {
-    for (const { url } of links(read(f))) {
-      const err = url.startsWith(DOCS_SITE) && docsTarget(url);
+  for (const f of [DESCRIPTION, "README.md", "app/llms.txt", "app/index.html", ".claude-plugin/plugin.json", "claude/skills/split-mesh/SKILL.md", "examples/README.md"]) {
+    for (const [url] of read(f).matchAll(/https:\/\/d-carrigg\.github\.io\/mesh-splitter\/[^\s)"'<>`]*/g)) {
+      const err = docsTarget(url);
       if (err) errors.push(`${f}: ${err}`);
     }
   }

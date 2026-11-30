@@ -6,22 +6,13 @@ For the example photo, I made the eyes 1 part, then replaced them with a flipped
 
 ![Splitting a curling-stone figure, picking the eyes as a part, and replacing them with a flipped version](docs/demo.gif)
 
-## Features
+**[Docs](https://d-carrigg.github.io/mesh-splitter/guide/)** · **[Claude Code](https://d-carrigg.github.io/mesh-splitter/claude-code/)** · **[Try it in your browser](https://splitmesh.carrigg.dev)**
 
-Every feature is documented with pictures on the [docs site](https://d-carrigg.github.io/mesh-splitter/).
+## What's new
 
-- **Split in a few clicks:** [auto split](https://d-carrigg.github.io/mesh-splitter/features/splitting/#auto-split), [split by shells](https://d-carrigg.github.io/mesh-splitter/features/splitting/#split-by-shells), or [click a seed per part](https://d-carrigg.github.io/mesh-splitter/features/splitting/#seeds-and-add-part). Cuts follow the model's creases.
-- **One color per part:** each part gets its own color, and its own filament slot when you print in several filaments. [Rename](https://d-carrigg.github.io/mesh-splitter/features/editing-parts/#rename), hide, or [show only one part](https://d-carrigg.github.io/mesh-splitter/features/editing-parts/#show-only-this-part). Fix parts by hand with [fill, brush and merge](https://d-carrigg.github.io/mesh-splitter/features/editing-parts/#fill).
-- **[Move, rotate, scale](https://d-carrigg.github.io/mesh-splitter/features/transforms/#move-rotate-scale-and-undo):** drag handles in the view (W / E / R, Shift to snap), with undo.
-- **[Rotate on joint](https://d-carrigg.github.io/mesh-splitter/features/transforms/#rotate-on-joint):** spin a part about its cut's axis (J), so a part on an angled surface stays seated on it.
-- **[Heal joint](https://d-carrigg.github.io/mesh-splitter/features/transforms/#heal-joint):** after moving or rotating a part, stretch or squeeze it near its cut so the cut's edge lands back on its neighbor (no gap).
-- **[Fill and anchor](https://d-carrigg.github.io/mesh-splitter/features/transforms/#fill-and-anchor):** when a part moves off another, patch the hole it leaves (Fill), or keep it joined with new material (Anchor).
-- **[Connectors](https://d-carrigg.github.io/mesh-splitter/features/editing-parts/#connectors):** pick the Connectors tool and click **Add to all parts** to put a peg and matching hole (or a separate dowel) wherever parts touch, so parts printed separately line up and glue together. Click a part to change its connectors.
-- **[Replace with…](https://d-carrigg.github.io/mesh-splitter/features/editing-parts/#replace-with):** right-click a part and swap in another STL. It snaps onto the joint and keeps the part's name and filament. A replacement made from the same model, such as edited eyes, stays in place.
-- **[Send to Orca](https://d-carrigg.github.io/mesh-splitter/features/exporting/#send-to-orca):** the edited model goes back on the plate: next to the original, in its place, or filling the plate. **Print as** picks one part on the original's filament, one painted part, or separate parts on their own filaments. Painted 3MF, merged STL and per-part STLs are also available.
-- **[Command line](https://d-carrigg.github.io/mesh-splitter/features/command-line/):** `uv run mesh-splitter split model.stl --auto 6 -o model.3mf` splits and exports without opening the app, with the same results.
-- **[Claude Code plugin](https://d-carrigg.github.io/mesh-splitter/features/claude-code/):** ask Claude to split a model for you (`/plugin marketplace add d-carrigg/mesh-splitter`).
-- **Optional [AI part naming](https://d-carrigg.github.io/mesh-splitter/features/ai-naming/):** suggests part names and flags bad cuts, in the browser and in OrcaSlicer, with OpenAI, OpenRouter, Claude or a local model (LM Studio, Ollama).
+- **[Connectors](https://d-carrigg.github.io/mesh-splitter/guide/#connectors):** a peg and matching hole (or a separate dowel) wherever parts touch, so parts printed separately line up and glue together.
+- **[Send to Orca](https://d-carrigg.github.io/mesh-splitter/guide/#send-to-orca):** the edited model goes back on the plate, next to the original, in its place, or filling the plate, as one part, painted, or one part per filament.
+- **[Replace with…](https://d-carrigg.github.io/mesh-splitter/guide/#replace-with):** swap a part for another STL. It snaps onto the joint and keeps the part's name and filament.
 
 ## Official releases
 
@@ -49,18 +40,9 @@ It opens at `http://127.0.0.1:8766/app/`. Everything runs locally, and nothing i
 
 ## Command line
 
-Split and export from a terminal or script. It runs the same splitting code as the app. The easiest way is to download the file for your computer from the [latest release](https://github.com/d-carrigg/mesh-splitter/releases/latest) (Windows, Mac, Linux; nothing to install) and run it, for example `mesh-splitter-windows-x64.exe figure.stl --auto 6 -o figure.3mf`. With [Node.js](https://nodejs.org/) 20+, `npx github:d-carrigg/mesh-splitter figure.stl` also works without a clone. From the repo folder, with uv and Node.js:
+Download the file for your computer from the [latest release](https://github.com/d-carrigg/mesh-splitter/releases/latest) (Windows, Mac, Linux; nothing to install) and run, for example, `mesh-splitter-windows-x64.exe figure.stl --auto 6 -o figure.3mf`. All options: [Command line docs](https://d-carrigg.github.io/mesh-splitter/guide/#command-line).
 
-```
-uv run mesh-splitter split figure.stl --auto 6 -o figure.3mf --stl parts/
-uv run mesh-splitter split kit.3mf --shells --painted kit_painted.3mf
-uv run mesh-splitter split figure.stl --seeds seeds.json
-uv run mesh-splitter split figure.stl --session figure.split.json
-```
-
-All options, the seeds file format and outputs: [Command line docs](https://d-carrigg.github.io/mesh-splitter/features/command-line/), or `uv run mesh-splitter split --help`.
-
-## Claude Code plugin
+## Claude Code
 
 Let [Claude Code](https://code.claude.com/docs) split meshes for you. Needs Node.js 20+:
 
@@ -69,39 +51,7 @@ Let [Claude Code](https://code.claude.com/docs) split meshes for you. Needs Node
 /plugin install mesh-splitter@mesh-splitter
 ```
 
-Then ask, for example, "split figure.stl into head, body and base and give me a 3MF for OrcaSlicer". See the [Claude Code plugin docs](https://d-carrigg.github.io/mesh-splitter/features/claude-code/).
-
-## Controls
-
-| Key | Action |
-| --- | --- |
-| W / E / R / Q | Move / rotate / scale handles, then hide them |
-| J | Rotate on joint: one ring about the part's cut axis, pivoting at the cut's center |
-| Shift (while dragging) | Snap to 1 mm, 15° or 5% |
-| C | Toggle part colors / filament colors (follows Print as) |
-| Home | Frame the model |
-| Del | Delete the part (its faces join the neighbor) |
-| Shift+Del | Delete the part's geometry from the model and close the holes it leaves |
-| Ctrl+Z / Ctrl+Y | Undo / redo |
-| Right-click | Part actions: rename, show only, replace, … |
-
-## How it works
-
-Parts are grown from seeds across the mesh and stop at concave creases, the valleys where one part meets the next. Auto split places the seeds itself, and the cut lines are then snapped onto the creases and smoothed. The app, the OrcaSlicer plugin and the command line all run the same code, so the same settings give the same parts.
-
-Details, with diagrams: [How it works](https://d-carrigg.github.io/mesh-splitter/how-it-works/).
-
-## AI part naming (optional)
-
-Splitting runs entirely on your machine. Optionally, you can send the result to an AI vision model. It suggests a name for each part and points out bad cuts, such as stray fragments, slivers or a feature split in two. Nothing changes until you click **Apply names**.
-
-It works in the browser version and inside the OrcaSlicer plugin, with OpenAI, OpenRouter, Anthropic Claude, or any OpenAI-compatible server, including local ones such as LM Studio and Ollama (no key, nothing leaves your computer). Nothing is sent until you click **Name parts**, and only to the provider you pick. There is no telemetry. **Check**, which runs the same cut checks locally without AI, works in both.
-
-1. Open a mesh and split it.
-2. Open the AI panel (sparkle button), click the settings button, pick a provider, paste your key (none for local servers), and click **Save**.
-3. Click **Name parts**, read the suggested names and issues, then click **Apply names** to keep the names.
-
-The key is saved on your computer and is never sent to the page. Details: [AI part naming](https://d-carrigg.github.io/mesh-splitter/features/ai-naming/).
+Then ask, for example, "split figure.stl into head, body and base and give me a 3MF for OrcaSlicer". See the [Claude Code docs](https://d-carrigg.github.io/mesh-splitter/claude-code/).
 
 ## Development
 
@@ -113,7 +63,7 @@ The key is saved on your computer and is never sent to the page. Details: [AI pa
 - `server/`: local server behind `uv run mesh-splitter`, and the AI naming providers (`llm_providers.py`, also built into the plugin).
 - `docs/demo/`: script that records `docs/demo.gif` with headless Chromium and ffmpeg: `node docs/demo/record.mjs` (needs `npm ci` in `plugin/`). Steps, timing, camera and size are in `docs/demo/demo.config.json`. The meshes come from `prep_curling.py` and aren't in the repo. The same script makes the feature docs' images: `node docs/demo/record.mjs docs/features/demo/*.json`.
 - Hosted web app: `.github/workflows/web-app.yml` publishes `app/` to Azure Static Web Apps (Free plan) on each release, with the headers in `app/staticwebapp.config.json`. `app/llms.txt` ([llmstxt.org](https://llmstxt.org/) format, served at `/llms.txt`) points AI assistants to the repo, docs, OrcaSlicer plugin, command line and Claude Code plugin; update it when those links or install steps change. There is no server there, so AI naming goes straight from the browser to the provider (`app/llm-direct.js`, a port of `server/llm_providers.py`; `node --test test/llm-direct.test.mjs`). Each PR that changes `app/` also gets a preview copy (`.github/workflows/web-app-preview.yml`): the link is posted as a PR comment, and the preview is deleted when the PR closes. The Free plan allows 3 previews at once; past that, the comment says none is available and the check still passes.
-- Docs site: `mkdocs.yml` + `docs/`, built with MkDocs Material and deployed to [GitHub Pages](https://d-carrigg.github.io/mesh-splitter/) by `.github/workflows/docs.yml` on every merge to `main`. Preview locally with `pip install mkdocs-material && mkdocs serve`.
+- Docs site: `mkdocs.yml` + `docs/`, built with MkDocs Material and deployed to [GitHub Pages](https://d-carrigg.github.io/mesh-splitter/) by `.github/workflows/docs.yml` on every merge to `main`. Preview locally with `pip install mkdocs-material mkdocs-redirects && mkdocs serve`.
 
 The OrcaCloud listing description lives in `plugin/DESCRIPTION.md`. Each release sends it to OrcaCloud and replaces the listing's description, so edit the file, not **Edit plugin**. Images use repo paths. `test/description.test.mjs` checks its length, images and docs links.
 
