@@ -1,4 +1,4 @@
-![Splitting a curling-stone figure, picking the eyes as a part, and replacing them with a flipped version](https://raw.githubusercontent.com/d-carrigg/mesh-splitter/main/docs/demo.gif)
+![Splitting a curling-stone figure, picking the eyes as a part, and replacing them with a flipped version](../docs/demo.gif)
 
 Split one solid mesh into separate, color-coded parts to edit it, color it, or print it in several filaments, right inside OrcaSlicer. Scale, rotate, or completely replace sections of the mesh for easy customization of single or multi-material prints. If you have ever been asked to print a part and customize "just this one thing," you may like this plugin.
 
