@@ -17,8 +17,9 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 
 const server = createServer((req, res) => {
   const rel = decodeURIComponent(new URL(req.url, "http://x").pathname).replace(/\/$/, "/index.html");
-  const file = path.join(app, rel);
-  if (!file.startsWith(app + path.sep) || !existsSync(file)) { res.writeHead(404).end(); return; }
+  const ex = rel.match(/^\/examples\/(bear|robot|rocket)_parts\.3mf$/); // the deploy copies these next to the page
+  const file = ex ? path.join(root, "examples", ex[1], `${ex[1]}_parts.3mf`) : path.join(app, rel);
+  if (!(ex || file.startsWith(app + path.sep)) || !existsSync(file)) { res.writeHead(404).end(); return; }
   let body = readFileSync(file);
   if (file.endsWith(".html")) body = body.toString().replace("</body>", CLOUDFLARE + "</body>");
   res.writeHead(200, { ...config.globalHeaders, "Content-Type": TYPES[path.extname(file)] || "application/octet-stream" }).end(body);

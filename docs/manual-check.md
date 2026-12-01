@@ -19,7 +19,7 @@ A hands-on pass over every feature, run on request ("check the whole app") rathe
 
 | # | Do | Expect |
 |---|---|---|
-| 1.1 | Open the app with no model. | Empty view with "Drop an STL or 3MF here" and **Open…**. No export or editing until a model is open. 📷 |
+| 1.1 | Open the app with no model. | Home screen: the robot example on a plate, its parts easing apart and back together, with **Open…**, the Bear / Robot / Rocket examples and up to 5 recent files. **Open this example** opens it split. No export or editing until a model is open. 📷 |
 | 1.2 | **Open…** in the drop area (or Ctrl+O), pick `robot.stl`. | Model loads standing on the grid, framed. Header shows the name, faces and `1 shell`. It is auto split at once: several colored parts in the list (`Part 1`, `Part 2`, …), each with a filament slot. The status bar reports the split. 📷 |
 | 1.3 | Check the model's position. | Whole model sits on the plate as one piece. No part is stretched or moved on its own. |
 | 1.4 | Drag the model onto the view instead (drop a file). | Same result as 1.2. |
@@ -130,7 +130,7 @@ A hands-on pass over every feature, run on request ("check the whole app") rathe
 | # | Do | Expect |
 |---|---|---|
 | 10.1 | Start OrcaSlicer with the plugin installed. | It loads with no error; the **Mesh Splitter** tab is there. |
-| 10.2 | Put one object on the plate, open the tab. | The page shows the plugin UI (no browser top bar); the single object opens by itself and is auto split. With several objects, they are listed under **From the plate** in the Open menu. 📷 compare with `orca-plate-menu.png` |
+| 10.2 | Put one object on the plate, open the tab. | The page shows the plugin UI (no browser top bar); the single object opens by itself, split, on the home screen ("Your model, split into N parts"); **Start with this model** opens the editor. With several objects, they are listed under **From the plate** in the Open menu. 📷 compare with `orca-plate-menu.png` |
 | 10.3 | Print as **One part**. Turn a part on its joint with **Heal joint** on. **Send to Orca**. | OrcaSlicer asks how to open the file: pick **Open as project**. The model is added next to the original: one object, one part, on the original's filament, with the turned part. No added filaments. 📷 |
 | 10.4 | Print as **Painted**, **Send to Orca** again. | One object, one part, painted with the parts' colors. OrcaSlicer has the extra filaments it needs. 📷 |
 | 10.5 | Print as **Parts**, **Send to Orca**. | The model is placed next to the original with one part per split part, each on its own filament. 📷 |

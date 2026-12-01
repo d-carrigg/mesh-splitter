@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import socket
 import subprocess
@@ -54,6 +55,9 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Location", PAGE)
             self.end_headers()
             return
+        m = re.fullmatch(r"/app/examples/(bear|robot|rocket)_parts\.3mf", path)
+        if m:  # the home screen's examples, from examples/<name>/ (the web app deploy copies them next to the page)
+            self.path = f"/examples/{m.group(1)}/{m.group(1)}_parts.3mf"
         if path == "/api/llm/status":
             self._json(200, llm_review.status())
             return
