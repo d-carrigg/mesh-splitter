@@ -5,6 +5,7 @@ Split a mesh without opening the app: for batch jobs, scripts, or a quick split 
 - [Setup](#setup)
 - [Examples](#examples)
 - [Methods](#methods)
+- [Cut and plates](#cut-and-plates)
 - [Outputs](#outputs)
 - [Settings](#settings)
 - [Seeds file](#seeds-file)
@@ -85,6 +86,26 @@ uv run mesh-splitter split figure.stl --merge "Body=Part 1,Part 4" --merge "Head
 ```
 
 Moves, rotations, scaling and replacements from a session are not applied: those parts are written in their original position and shape, and it prints a note naming them.
+
+## Cut and plates
+
+For a model [too big for the bed](split-to-fit.md). These run after the method and any `--merge`.
+
+| Option | What it does |
+| --- | --- |
+| `--fit-plate [MM]` | **Split to fit**: cuts each part too big for an MM bed (default 256, a Bambu Lab X1 or P1) where it's narrowest, then writes the pieces on plates (`<name>_plates.3mf` unless `--plates` names the file). Faces in no part become one more part first. |
+| `--cut "PART:AXIS=MM"` | The **Cut** tool: cuts PART across X, Y or Z at MM, in the mesh's coordinates. The piece below the plane is "PART 1", the one above "PART 2". It refuses a plane that runs into a seam where PART meets another part. Repeat it for more cuts. |
+| `--plates FILE` | Plates 3MF: each part on its own, laid flat and packed on plates, with OrcaSlicer's X1 Carbon / Generic PLA settings, so OrcaSlicer and Bambu Studio open it as a project with the plates as laid out. |
+
+```
+# A 600 mm figure on an X1: cut, laid flat, packed
+uv run mesh-splitter split statue.stl --shells --fit-plate
+
+# A 180 mm bed, and a cut of your own first
+uv run mesh-splitter split statue.stl --shells --cut "Shell 1:z=300" --fit-plate 180 --plates statue_plates.3mf
+```
+
+Connectors aren't added on the command line yet: add them in the app.
 
 ## Outputs
 
