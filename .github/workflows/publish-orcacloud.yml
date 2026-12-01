@@ -2,7 +2,8 @@ name: Publish to OrcaCloud
 
 # Runs when a vX.Y.Z GitHub release is published (by Release Please or by hand). It builds the plugin at that
 # version, attaches the file to the release, and publishes it to the OrcaCloud Plugin Hub with the release
-# notes as the changelog (converted to plain text by release_notes.py). Auth is GitHub OIDC (no secrets): the plugin on OrcaCloud
+# notes as the changelog (converted to plain text by release_notes.py) and plugin/DESCRIPTION.md as the listing's
+# description (OrcaCloud's "Keep the description in the repository"; images by repo path, since the repo is public). Auth is GitHub OIDC (no secrets): the plugin on OrcaCloud
 # must have this repository connected under Edit plugin > GitHub publishing.
 # The official name and key need the repo Actions variable MESH_SPLITTER_NAME=meshsplitter (see build.py);
 # without it the plugin is built and published as "Mesh Splitter (unofficial copy)".
@@ -21,6 +22,7 @@ jobs:
     env:
       TAG: ${{ github.ref_name }}
       MESH_SPLITTER_NAME: ${{ vars.MESH_SPLITTER_NAME }}   # read by build.py
+      DESCRIPTION_FILE: plugin/DESCRIPTION.md   # replaces the OrcaCloud description on each release; checked by test/description.test.mjs
     defaults:
       run:
         working-directory: plugin
@@ -66,7 +68,9 @@ jobs:
           version="${TAG#v}"
           changelog="$(cat ../changelog.txt)"
           metadata="$(jq -cn --arg version "$version" --arg changelog "$changelog" \
-            '{version: $version} + (if $changelog == "" then {} else {changelog: $changelog} end)')"
+            --rawfile description "../$DESCRIPTION_FILE" --arg description_path "$DESCRIPTION_FILE" \
+            '{version: $version, description: $description, description_path: $description_path}
+              + (if $changelog == "" then {} else {changelog: $changelog} end)')"
           status="$(curl -sS -o response.json -w '%{http_code}' \
             -H "Authorization: Bearer $oidc_token" \
             --form-string "metadata=$metadata" -F "files=@$WHL" \
