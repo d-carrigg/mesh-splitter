@@ -68,6 +68,28 @@ export function planeCut(S, i, pl, opts = {}) {
   return k;
 }
 
+// Whether plane pl runs into one of part i's seams (a vertex where it meets another part on each side of the plane).
+// Such a cut would leave a cap that isn't flat, so it isn't made.
+export function crossesSeam(S, i, pl, verts = seamVerts(S, i)) {
+  const { n, d } = pl;
+  let plus = false, minus = false;
+  for (const v of verts) { const s = dot(n, S.pos, v) - d; if (s > 0.05) plus = true; else if (s < -0.05) minus = true; if (plus && minus) return true; }
+  return false;
+}
+// The vertices where part i meets another part.
+export function seamVerts(S, i) {
+  const nV = S.nV, lab = new Map(), T = S.tri, out = new Set();
+  for (let f = 0; f < S.nF; f++) for (let c = 0; c < 3; c++) lab.set(T[3*f+c] * nV + T[3*f+(c+1)%3], S.labels[f]);
+  for (let f = 0; f < S.nF; f++) {
+    if (S.labels[f] !== i) continue;
+    for (let c = 0; c < 3; c++) {
+      const a = T[3*f+c], b = T[3*f+(c+1)%3], o = lab.get(b * nV + a);
+      if (o !== undefined && o !== i) { out.add(a); out.add(b); }
+    }
+  }
+  return [...out];
+}
+
 // Where plane pl crosses the faces of part i (labels): its outlines as closed loops of points, the way the + side's
 // cut face runs, with each loop's area (signed, + for an outline, - for a hole) and length.
 export function section(S, i, pl) {
@@ -265,7 +287,7 @@ function bestCut(S, i, bed, reach, M) {
   const v = partPoints(S, i, null); if (!v.length) return null;
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let k = 0; k < v.length; k += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], v[k+c]); hi[c] = Math.max(hi[c], v[k+c]); }
-  const axes = [0, 1, 2].sort((a, b) => (hi[b] - lo[b]) - (hi[a] - lo[a]));
+  const axes = [0, 1, 2].sort((a, b) => (hi[b] - lo[b]) - (hi[a] - lo[a])), sv = seamVerts(S, i);
   for (const ax of axes) {
     const L = hi[ax] - lo[ax]; if (L < 2) continue;
     const pieces = Math.max(2, Math.ceil(L / reach)), n = [0, 0, 0]; n[ax] = 1;
@@ -276,7 +298,7 @@ function bestCut(S, i, bed, reach, M) {
     for (let t = t0; t <= t1 + 1e-9; t += step) {
       const loops = section(S, i, { n, d: t }); if (!loops.length) continue;
       const big = loops.reduce((m, l) => (Math.abs(l.area) > Math.abs(m.area) ? l : m)), outs = loops.filter((l) => Math.sign(l.area) === Math.sign(big.area));
-      if (outs.some((l) => inRadius(l) < PIN_ROOM)) continue;
+      if (outs.some((l) => inRadius(l) < PIN_ROOM) || crossesSeam(S, i, { n, d: t }, sv)) continue;
       cand.push({ t, len: loops.reduce((s, l) => s + l.len, 0) });
     }
     cand.sort((a, b) => a.len - b.len);

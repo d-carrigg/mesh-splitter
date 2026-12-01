@@ -324,6 +324,14 @@ export function plateOrigin(k, n, bed) { // PartPlateList::compute_shape_positio
   const root = Math.sqrt(Math.max(1, n)), cols = Math.round(root) + (root > Math.round(root) ? 1 : 0);
   return [(k % cols) * bed.w * (1 + PLATE_GAP), -Math.floor(k / cols) * bed.d * (1 + PLATE_GAP)];
 }
+// Project settings (settings: a full OrcaSlicer config with one filament, keys: its per-filament settings) for
+// filament slots 1..top, each filament in colors[slot] when given.
+export function withFilaments(settings, keys, top, colors = {}) {
+  const s = { ...settings };
+  for (const k of keys) if (Array.isArray(s[k])) s[k] = Array(top).fill(s[k][0]);
+  s.filament_colour = Array.from({ length: top }, (_, j) => colors[j + 1] || "#F2F2F2");
+  return s;
+}
 export function plates3MF(name, pieces, opts = {}) {
   const bed = opts.bed || { w: 256, d: 256 }, n = Math.max(1, ...pieces.map((p) => p.plate + 1));
   const objs = [], items = [], cfg = [], byPlate = Array.from({ length: n }, () => []);
@@ -337,7 +345,7 @@ export function plates3MF(name, pieces, opts = {}) {
       t.push(`<triangle v1="${w.tri[i]}" v2="${w.tri[i+1]}" v3="${w.tri[i+2]}"/>`);
     if (!t.length) continue;
     const mesh = id, obj = id + 1; id += 2;
-    const [ox, oy] = plateOrigin(p.plate, n, bed);
+    const [ox, oy] = opts.local ? [0, 0] : plateOrigin(p.plate, n, bed); // local: each piece where it is on its own plate
     objs.push(`  <object id="${mesh}" type="model">\n   <mesh>\n    <vertices>\n${v.join("\n")}\n    </vertices>\n    <triangles>\n${t.join("\n")}\n    </triangles>\n   </mesh>\n  </object>`);
     objs.push(`  <object id="${obj}" type="model" name="${xmlEsc(p.name)}">\n   <components>\n    <component objectid="${mesh}"/>\n   </components>\n  </object>`);
     items.push(`  <item objectid="${obj}" transform="1 0 0 0 1 0 0 0 1 ${num(c[0] + ox)} ${num(c[1] + oy)} ${num(c[2])}" printable="1"/>`);

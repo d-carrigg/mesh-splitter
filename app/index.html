@@ -80,6 +80,13 @@
 
 <div id="view">
   <div id="toast" hidden title="Click to dismiss"></div>
+  <div id="fitBar" class="float card" hidden>
+    <span id="fitText"></span>
+    <label class="small" title="Width and depth of your printer's bed (256 mm: Bambu Lab X1, P1)">Bed <input id="bedSize" type="number" min="50" max="1000" step="1"> mm</label>
+    <button id="fitGo" class="pri" title="Cut what's too big where it's narrowest, add connectors, and lay the pieces out on plates">Split to fit</button>
+    <button id="fitClose" data-icon="x" title="Not now"></button>
+  </div>
+  <div id="viewSw" class="float" hidden><span class="seg"><button data-v="model" title="The model, put together">Model</button><button data-v="plates" title="The pieces laid out on plates, the way they print">Plates</button></span><span id="platesInfo" class="small"></span></div>
   <div id="newProj" class="float card" hidden>
     <b>OrcaSlicer has a new project</b>
     <span id="newProjText" class="small"></span>
@@ -114,6 +121,7 @@
       <button data-gz="translate" data-icon="move" title="Move (W). Shift snaps to 1 mm"></button>
       <button data-gz="rotate" data-icon="rotate" title="Rotate (E). Shift snaps to 15°"></button>
       <button data-gz="scale" data-icon="scale" title="Scale (R): corner box = all axes, arrows = one axis. Shift snaps to 5%"></button>
+      <button data-gz="cut" data-icon="cut" title="Cut: split the selected part in two along a plane, with connectors on the cut"></button>
       <button data-gz="conn" data-icon="connector" title="Connectors: a peg and a matching hole where two parts meet, for parts printed separately"></button>
     </span>
     <span class="sep"></span>
@@ -196,6 +204,18 @@
       <span class="small">Stretches the part near its cut so it stays flush with its neighbor.</span>
     </div>
     <div class="ft"><span class="spacer"></span><button id="xfReset" data-icon="reset" title="Reset this part's transform">Reset</button><button id="xfDone">Done</button></div>
+  </div>
+
+  <div id="cutPanel" class="float gp" hidden>
+    <h3>Cut</h3>
+    <span id="cutHint" class="small">Click the part to cut.</span>
+    <div id="cutRows">
+      <div class="row"><span class="lbl">Across</span><span class="seg" id="cutAxis"><button data-v="0" title="Cut across X (a plane facing left and right)">X</button><button data-v="1" title="Cut across Y (a plane facing front and back)">Y</button><button data-v="2" title="Cut across Z (a level plane)">Z</button></span></div>
+      <div class="row"><input id="cutPos" type="range" min="0" max="1000" step="1" title="Where the plane crosses the part"><span><input id="cutAt" type="number" step="0.5" title="The plane's position (mm)"> <span class="small">mm</span></span></div>
+    </div>
+    <span id="cutWarn" class="small warn" hidden>The cut runs into a seam where this part meets another one. Move it clear of the seam.</span>
+    <span class="small">The cut gets connectors sized to it.</span>
+    <div class="ft"><span class="spacer"></span><button id="cutGo" class="pri">Cut</button><button id="cutDone">Done</button></div>
   </div>
 
   <div id="connPanel" class="float gp" hidden>

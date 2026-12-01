@@ -82,3 +82,17 @@ test("a flat cap is right on a concave outline", () => {
   }
   assert.ok(Math.abs(area - 500) < 1e-9, `area ${area}`);
 });
+
+test("a cut that runs into a seam is refused, one clear of it isn't", () => {
+  const S = load(1), b = S.G.bbox, mid = (b[2] + b[5]) / 2;
+  planeCut(S, 1, { n: [0, 0, 1], d: mid });
+  assert.ok(core.crossesSeam(S, 1, { n: [1, 0, 0], d: 0 })); // along the rocket: through the ring where the halves meet
+  assert.ok(!core.crossesSeam(S, 1, { n: [0, 0, 1], d: mid - 10 })); // across it, below the ring
+});
+
+test("project settings repeat the one filament for every slot the pieces use", () => {
+  const s = core.withFilaments({ filament_type: ["PLA"], nozzle_temperature: ["220"], layer_height: "0.2" }, ["filament_type", "nozzle_temperature"], 3, { 2: "#00FF00" });
+  assert.deepEqual(s.filament_type, ["PLA", "PLA", "PLA"]);
+  assert.deepEqual(s.filament_colour, ["#F2F2F2", "#00FF00", "#F2F2F2"]);
+  assert.equal(s.layer_height, "0.2");
+});
