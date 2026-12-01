@@ -1376,8 +1376,10 @@ function setTrim(js, on) {
 // The geometry is built into the cut's cap (connLoopTris), not by CSG, so the parts stay closed and manifold.
 const CONN_SIDES = { circle: 48, square: 4, hex: 6, triangle: 3 };
 const CONN_TAPER = 0.6; // frustum: the tip is this fraction of the base
-const CONN_WALL = 0.8; // mm of material the fit check wants around a hole
-const CONN_MAX = 12; // largest pin Add gives a seam, mm
+// mm of material the fit check wants around a hole: about two wall lines each for the hole and for the part's outer
+// surface (0.42-0.45 mm lines on a 0.4 mm nozzle). Any thinner and the two merge into one weak skin.
+const CONN_WALL = 2;
+const CONN_MAX = 10; // largest pin Add gives a seam, mm
 let connOn = false; // true while building files whose parts print apart
 const V3 = THREE.Vector3;
 
@@ -1583,7 +1585,9 @@ function connPlan(c, s, d, depth) {
   const pin = seamPin(s); if (pin.why) return { why: pin.why };
   const [ca, cb] = seamCuts(s), plug = !!c.peg, plugOn = plug ? (S.parts[s.a].uid === c.peg ? s.a : s.b) : -1, holeIn = plug ? (plugOn === s.a ? s.b : s.a) : -1;
   const z = plugOn === s.b ? pin.n.clone().negate() : pin.n.clone(), [x, y] = planeBasis(z);
-  const F = new THREE.Matrix4().makeBasis(x, y, z).setPosition(pin.C);
+  // at the connector's point (a seam can take several), on the seam's plane; without one, at the seam's pin
+  const at = c.p ? new V3(...c.p) : pin.C.clone(); at.addScaledVector(pin.n, -at.clone().sub(pin.C).dot(pin.n));
+  const F = new THREE.Matrix4().makeBasis(x, y, z).setPosition(at);
   const r = d / 2, h = depth, cl = Math.max(0, c.clr), dz = cl + 0.2, tip = plug && c.style === "frustum" ? CONN_TAPER : 1;
   const hole = (z1) => ({ hole: true, shape: c.shape, r0: r + cl, r1: r * (1 + (tip - 1) * Math.abs(z1) / h) + cl, z1 });
   const spec = new Map(), base = { s, F, spec, cut: new Map([[s.a, ca], [s.b, cb]]), plugOn, holeIn, dowel: !plug };
@@ -1649,7 +1653,7 @@ function connFitWhy(pl) {
   }
   return bad.length ? `The ${bad.length > 1 ? "holes break" : "hole breaks"} out of ${bad.join(" and ")} (or leave less than ${CONN_WALL} mm of wall): make it smaller or shallower.` : "";
 }
-const connGeoKey = (c, d, depth) => `${c.peg ?? ""}|${c.shape}|${c.style}|${c.clr}|${d}|${depth}`;
+const connGeoKey = (c, d, depth) => `${c.peg ?? ""}|${c.shape}|${c.style}|${c.clr}|${d}|${depth}|${c.p ? c.p.join(",") : ""}`;
 function connFitCached(c, s, d, depth) { // connFitWhy, cached on the seam
   const k = connGeoKey(c, d, depth);
   if (!s.fits.has(k)) s.fits.set(k, connFitWhy(connPlan(c, s, d, depth)));
@@ -1709,8 +1713,7 @@ function connState() {
       for (const [u] of s.edges) { const dd = P.distanceToSquared(new V3(S.pos[3*u], S.pos[3*u+1], S.pos[3*u+2])); if (dd < bd) { bd = dd; e.s = s; } }
     }
     const s = e.s; if (!s) return;
-    if (bySeam.has(s)) { e.state = "bad"; e.why = "This seam already has a connector."; return; }
-    bySeam.set(s, e);
+    if (!bySeam.has(s)) bySeam.set(s, e); // a seam can take several: spaced apart below
     e.pl = connPlan(c, s, c.d, c.depth);
     e.why = connGate(s) || connFitCached(c, s, c.d, c.depth);
     for (const [j, sp] of e.pl.spec) { // with others in the same cut: apart by CONN_WALL, and the cut still lays out with all of them
@@ -1804,14 +1807,72 @@ function connPegSide(c, s) {
   const better = A.d !== B.d ? (A.d > B.d ? s.a : s.b) : A.depth !== B.depth ? (A.depth > B.depth ? s.a : s.b) : cnt[s.a] <= cnt[s.b] ? s.a : s.b;
   return S.parts[better].uid;
 }
-// A connector on seam s with connAdd's settings, the largest that fits (connAutoSize); null when that's under
-// connAdd.min. Its parts get uids.
+// Whether seam s is a flat cut on both sides (a plane cut): its pieces print lying on it, so it takes dowels.
+function flatSeam(s) {
+  const flat = (cut) => {
+    if (!cut || cut.P.length < 3) return false;
+    const n = newell(cut.P).normalize(), d0 = n.dot(cut.P[0]); let size = 0;
+    for (const p of cut.P) size = Math.max(size, p.distanceTo(cut.P[0]));
+    return cut.P.every((p) => Math.abs(n.dot(p) - d0) < Math.max(0.02, size * 1e-4));
+  };
+  const [ca, cb] = seamCuts(s); return flat(ca) && flat(cb);
+}
+// The connectors Add gives seam s, by geometry (docs: Connectors):
+//  - type: dowels on a flat cut (flatSeam: its pieces lie on it, where a peg can't stand; a dowel printed lying down
+//    has its lines along the pin, across the shear), else the Connectors tool's type
+//  - size: d = the cut's inscribed width / 5 (0.5 mm steps, 4-10 mm, down to 3 mm when nothing bigger fits), as deep as
+//    1.5 d (6-15 mm), else 1.0 d
+//  - count: two pins fix the parts in the plane, and each one more adds fit error: two, as far apart as the cut allows,
+//    plus one per 80 mm of cut past the first 80 mm, at most 4; one when two don't fit d + 2 x clearance + CONN_WALL apart
+//  - place: at least d/2 + clearance + CONN_WALL from the cut's edge; the first two the farthest-apart pair, more by
+//    farthest-point sampling; a lone pin at the seam's pin (the point farthest from the edge)
+// [] when not even a 3 mm pin (or connAdd.min) fits. Its parts get uids.
 function connNew(s) {
-  const pin = seamPin(s); if (pin.why) return null;
-  const c = { a: uidOf(s.a), b: uidOf(s.b), p: pin.C.toArray().map((v) => +v.toFixed(3)), peg: null, shape: connAdd.shape, style: connAdd.style, d: 0, depth: 0, clr: connAdd.clr };
-  if (connAdd.type === "plug") c.peg = connPegSide(c, s);
-  const { d, depth } = connAutoSize(c, s);
-  return d && d >= connAdd.min ? Object.assign(c, { d, depth }) : null;
+  const pin = seamPin(s); if (pin.why) return [];
+  const [ca] = seamCuts(s), [x, y] = planeBasis(pin.n), O = pin.C;
+  const P2 = ca.P.map((p) => { const d = p.clone().sub(O); return [d.dot(x), d.dot(y)]; });
+  const H = core.hull2(P2); let len = 0;
+  for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) len = Math.max(len, Math.hypot(H[i][0] - H[j][0], H[i][1] - H[j][1]));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [u, v] of P2) { x0 = Math.min(x0, u); y0 = Math.min(y0, v); x1 = Math.max(x1, u); y1 = Math.max(y1, v); }
+  const N = 36, grid = [];
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+    const u = x0 + (x1 - x0) * i / N, v = y0 + (y1 - y0) * j / N;
+    if (inPoly(P2, u, v)) grid.push([u, v, polyDist(P2, u, v)]);
+  }
+  const dowel = flatSeam(s) || connAdd.type === "dowel", clr = connAdd.clr, W = 2 * pin.D;
+  const base = { a: uidOf(s.a), b: uidOf(s.b), peg: null, shape: connAdd.shape, style: connAdd.style, clr };
+  if (!dowel) base.peg = connPegSide({ ...base, p: pin.C.toArray() }, s);
+  const top = Math.min(CONN_MAX, Math.max(4, Math.round(W / 5 * 2) / 2));
+  for (let d = top; d >= Math.max(3, connAdd.min); d -= 0.5) {
+    const m = d / 2 + clr + CONN_WALL, sep = d + 2 * clr + CONN_WALL, R = grid.filter((g) => g[2] >= m);
+    if (!R.length) continue;
+    let pick = [];
+    let fa = null, fd = -1;
+    for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const dd = Math.hypot(R[i][0] - R[j][0], R[i][1] - R[j][1]); if (dd > fd) { fd = dd; fa = [R[i], R[j]]; } }
+    if (fa && fd >= sep) {
+      const want = Math.min(4, 2 + Math.floor(Math.max(0, len - 80) / 80));
+      pick = fa.slice();
+      while (pick.length < want) {
+        let best = null, bd = -1;
+        for (const g of R) { const dd = Math.min(...pick.map((q) => Math.hypot(g[0] - q[0], g[1] - q[1]))); if (dd > bd) { bd = dd; best = g; } }
+        if (!best || bd < sep) break;
+        pick.push(best);
+      }
+    }
+    const pts = pick.length ? pick.map(([u, v]) => O.clone().addScaledVector(x, u).addScaledVector(y, v)) : [pin.C.clone()];
+    const out = [];
+    for (const P of pts) {
+      const c = { ...base, p: P.toArray().map((v) => +v.toFixed(3)), d, depth: 0 };
+      for (const depth of [Math.max(6, Math.min(15, Math.round(1.5 * d * 2) / 2)), Math.max(3, Math.round(d * 2) / 2)]) {
+        if (!connFitCached(c, s, d, depth)) { c.depth = depth; break; }
+      }
+      if (!c.depth) break;
+      out.push(c);
+    }
+    if (out.length === pts.length) return out;
+  }
+  return [];
 }
 function setConns(next, msg) { pushUndo(); S.conns = next; afterEdit(msg); }
 // Add: a connector with connAdd's settings on each of seams ss, in place of any connector they had.
@@ -1821,7 +1882,7 @@ function addConns(ss, what = "") {
   let small = 0;
   for (const s of ss) {
     const why = connGate(s); if (why) { cant.push(why); continue; }
-    const c = connNew(s); if (c) add.push(c); else small++;
+    const cs = connNew(s); if (cs.length) add.push(...cs); else small++;
   }
   setConns([...S.conns.filter((_, k) => !on.has(st.list[k].s)), ...add], `Added ${plural(add.length, "connector")}${what}` +
     (small ? `; ${plural(small, "seam")} too small` : "") + (cant.length ? `; ${cant.length > 1 ? `${cant.length} seams can't take one` : cant[0]}` : ""));
