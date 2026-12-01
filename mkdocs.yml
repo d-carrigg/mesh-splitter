@@ -15,14 +15,15 @@ exclude_docs: |
 nav:
   - Home: index.md
   - Docs:
+      - Get started: get-started.md
       - Splitting: features/splitting.md
       - Editing parts: features/editing-parts.md
-      - AI part naming: features/ai-naming.md
       - Move, rotate, scale and heal: features/transforms.md
       - Exporting: features/exporting.md
+      - AI part naming: features/ai-naming.md
       - Command line: features/command-line.md
-      - Examples: examples.md
       - How it works: how-it-works.md
+  - Examples: examples.md
   - Claude Code: features/claude-code.md
   - GitHub: https://github.com/d-carrigg/mesh-splitter
 theme:
