@@ -1,6 +1,11 @@
-# Claude Code
+# Claude Code plugin
 
-Let [Claude Code](https://code.claude.com/docs) split meshes for you. Describe the parts you want ("split the head, body and base into separate colors"), and Claude runs the Mesh Splitter [command line](guide.md#command-line) to split the model and export it. It uses the same splitting code as the app and the OrcaSlicer plugin, so the same settings give the same parts.
+Let [Claude Code](https://code.claude.com/docs) split meshes for you. Describe the parts you want ("split the head, body and base into separate colors"), and Claude runs the Mesh Splitter [command line](command-line.md) to split the model and export it. It uses the same splitting code as the app and the OrcaSlicer plugin, so the same settings give the same parts.
+
+- [Install](#install)
+- [Use it](#use-it)
+- [What Claude can do](#what-claude-can-do)
+- [Update or remove](#update-or-remove)
 
 ## Install
 
@@ -38,11 +43,11 @@ Claude asks before running the command the first time, unless you allow it. It t
 
 | Ask for | Claude uses |
 | --- | --- |
-| A number of parts, or "split it at the creases" | [Auto split](guide.md#auto-split) (`--auto`) |
+| A number of parts, or "split it at the creases" | [Auto split](splitting.md#auto-split) (`--auto`) |
 | Named parts (head, body, base) | An auto split, with its parts grouped and renamed (`--merge`) from their positions and sizes (`--report`), or seed points (`--seeds`) |
-| One part per separate piece | [Split by shells](guide.md#split-by-shells) (`--shells`) |
+| One part per separate piece | [Split by shells](splitting.md#split-by-shells) (`--shells`) |
 | Finishing a split you saved in the app | `--session` |
-| A multi-part 3MF, painted 3MF, per-part STLs or one merged STL | The [command line outputs](guide.md#command-line) |
+| A multi-part 3MF, painted 3MF, per-part STLs or one merged STL | The [command line outputs](command-line.md#outputs) |
 
 Claude can't see the model. It finds parts from their positions and sizes, so check the result in your slicer. Moving, rotating, scaling, healing joints and replacing parts are done in the app: ask Claude for a session file (`--save-session`), then open it in the app with **Load session** to keep editing.
 

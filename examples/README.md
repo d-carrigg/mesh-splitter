@@ -1,6 +1,6 @@
 # Examples
 
-Three test models in different styles, with the split made for each. The [docs home page](https://d-carrigg.github.io/mesh-splitter/) shows them.
+Three test models in different styles, with the split made for each. The [Examples page](https://d-carrigg.github.io/mesh-splitter/examples/) in the docs shows them.
 
 | Folder | Model | Style | Split |
 | --- | --- | --- | --- |
@@ -11,7 +11,7 @@ Three test models in different styles, with the split made for each. The [docs h
 Each folder has:
 
 - `<name>.stl`: the model.
-- `<name>.seeds.json`: seed points for the [command line](../docs/guide.md#seeds-file) (robot and bear).
+- `<name>.seeds.json`: seed points for the [command line](../docs/features/command-line.md#seeds-file) (robot and bear).
 - `<name>.split.json`: the finished session. Open the STL in the app, then **Open > Load session…**.
 - `<name>_parts.3mf`: the multi-part 3MF from **Export 3MF**, with transforms and heal applied.
 

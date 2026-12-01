@@ -13,12 +13,10 @@ const links = (md) => [...md.matchAll(/(!?)\[[^\]]*\]\(([^)\s]+)\)/g)].map(([, b
 
 // Same ids MkDocs' toc extension gives headings: lowercase, punctuation dropped, spaces to dashes.
 const slug = (h) => h.trim().toLowerCase().replace(/[^\w\s-]/g, "").trim().replace(/[\s-]+/g, "-");
-// Old page addresses that mkdocs.yml's redirects plugin forwards (anchors are kept).
-const redirects = Object.fromEntries([...read("mkdocs.yml").matchAll(/^ {8}([\w/.-]+\.md): ([\w/.-]+\.md)$/gm)].map(([, from, to]) => [from, to]));
 function docsTarget(url) {
   const [path, anchor] = url.slice(DOCS_SITE.length).split("#");
   const page = path.replace(/\/$/, "") || "index";
-  const md = [`${page}.md`, `${page}/index.md`].map((f) => redirects[f] || f).find((f) => existsSync(new URL(`docs/${f}`, root)));
+  const md = [`${page}.md`, `${page}/index.md`].find((f) => existsSync(new URL(`docs/${f}`, root)));
   if (!md) return `no docs page for ${url}`;
   const file = `docs/${md}`;
   if (!anchor) return null;

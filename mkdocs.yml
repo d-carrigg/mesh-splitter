@@ -14,23 +14,17 @@ exclude_docs: |
   screenshot.png
 nav:
   - Home: index.md
-  - Docs: guide.md
-  - Claude Code: claude-code.md
+  - Docs:
+      - Splitting: features/splitting.md
+      - Editing parts: features/editing-parts.md
+      - AI part naming: features/ai-naming.md
+      - Move, rotate, scale and heal: features/transforms.md
+      - Exporting: features/exporting.md
+      - Command line: features/command-line.md
+      - Examples: examples.md
+      - How it works: how-it-works.md
+  - Claude Code: features/claude-code.md
   - GitHub: https://github.com/d-carrigg/mesh-splitter
-plugins:
-  - search
-  # Old page addresses (linked from the app, OrcaCloud and elsewhere) land on the page that has their content now.
-  - redirects:
-      redirect_maps:
-        features/splitting.md: guide.md
-        features/editing-parts.md: guide.md
-        features/transforms.md: guide.md
-        features/exporting.md: guide.md
-        features/command-line.md: guide.md
-        features/ai-naming.md: guide.md
-        features/claude-code.md: claude-code.md
-        how-it-works.md: guide.md
-        examples.md: index.md
 theme:
   name: material
   logo: assets/logo.png
