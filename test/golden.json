@@ -171,6 +171,30 @@
    }
   }
  },
+ "rocket split to fit a 64 mm bed, on plates": {
+  "log": "546f8d188cb5942b",
+  "files": {
+   "rocket_plates.3mf": {
+    "_rels/.rels": "465f67e7a55f044d",
+    "[Content_Types].xml": "e1c3af6da2b2500c",
+    "3D/3dmodel.model": "0a6c91f83d7d6d94",
+    "Metadata/model_settings.config": "81721067edfa8317",
+    "Metadata/project_settings.config": "6336f2f17e1fcb8b"
+   },
+   "rocket_plates.json": "e07d17365b740bb0"
+  }
+ },
+ "rocket cut across Z": {
+  "log": "289e6eb447dfa165",
+  "files": {
+   "rocket_cut.3mf": {
+    "_rels/.rels": "465f67e7a55f044d",
+    "[Content_Types].xml": "e1c3af6da2b2500c",
+    "3D/3dmodel.model": "535c0ace27b0252c",
+    "Metadata/model_settings.config": "f931b9fdfd0950dd"
+   }
+  }
+ },
  "3MF input (robot parts)": {
   "log": "f575ccf8ebda2532",
   "files": {
