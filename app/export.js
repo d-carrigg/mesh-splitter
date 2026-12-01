@@ -76,6 +76,61 @@ ${tr.join("\n")}
   return zipSync({ "[Content_Types].xml": CONTENT_TYPES(), "_rels/.rels": RELS(), "3D/3dmodel.model": strToU8(model) }, { level: 6 });
 }
 
+// The cap over loop lp ([[a, b], ...] vertex index pairs into P): flat (flatCap) when it lies in a plane, else a fan
+// from its middle. Pushes triangles (flat xyz) into out.
+export function capLoop(P, lp, out) {
+  const R = new Float64Array(3 * lp.length);
+  lp.forEach(([a], k) => { R[3*k] = P[3*a]; R[3*k+1] = P[3*a+1]; R[3*k+2] = P[3*a+2]; });
+  const F = flatCap(R), at = (k) => [R[3*k], R[3*k+1], R[3*k+2]];
+  if (F) { for (const [a, b, c] of F) out.push(...at(a), ...at(b), ...at(c)); return; }
+  let cx = 0, cy = 0, cz = 0;
+  for (const [v] of lp) { cx += P[3*v]; cy += P[3*v+1]; cz += P[3*v+2]; }
+  cx /= lp.length; cy /= lp.length; cz /= lp.length;
+  for (const [a, b] of lp) out.push(P[3*b], P[3*b+1], P[3*b+2], P[3*a], P[3*a+1], P[3*a+2], cx, cy, cz);
+}
+// A flat cap over a boundary loop that lies in a plane (a plane cut, a flat-bottomed part): ear clipping, so it is
+// right for any outline shape, where the fan from the middle folds over a concave one (an L, a crescent). R: the
+// loop's points in order (flat xyz). Index triples into R, wound like the fan cap (facing back along the loop's
+// Newell normal); null when the loop isn't flat or doesn't clip cleanly (the caller falls back to the fan).
+export function flatCap(R) {
+  const n = R.length / 3; if (n < 3) return null;
+  let nx = 0, ny = 0, nz = 0, lo = Infinity, hi = -Infinity;
+  for (let k = 0; k < n; k++) {
+    const j = (k + 1) % n, [x, y, z] = [R[3*k], R[3*k+1], R[3*k+2]], [X, Y, Z] = [R[3*j], R[3*j+1], R[3*j+2]];
+    nx += (y - Y) * (z + Z); ny += (z - Z) * (x + X); nz += (x - X) * (y + Y);
+  }
+  const l = Math.hypot(nx, ny, nz); if (!(l > 0)) return null;
+  nx /= l; ny /= l; nz /= l;
+  let size = 0;
+  for (let k = 0; k < n; k++) { const d = nx * R[3*k] + ny * R[3*k+1] + nz * R[3*k+2]; lo = Math.min(lo, d); hi = Math.max(hi, d); size = Math.max(size, Math.hypot(R[3*k] - R[0], R[3*k+1] - R[1], R[3*k+2] - R[2])); }
+  if (hi - lo > Math.max(1e-3, size * 1e-4)) return null;
+  const h = Math.abs(nz) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  let ux = h[1] * nz - h[2] * ny, uy = h[2] * nx - h[0] * nz, uz = h[0] * ny - h[1] * nx; const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+  const vx = ny * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - ny * ux;
+  const X = new Float64Array(n), Y = new Float64Array(n);
+  for (let k = 0; k < n; k++) { X[k] = ux * R[3*k] + uy * R[3*k+1] + uz * R[3*k+2]; Y[k] = vx * R[3*k] + vy * R[3*k+1] + vz * R[3*k+2]; }
+  const cr = (a, b, c) => (X[b] - X[a]) * (Y[c] - Y[a]) - (Y[b] - Y[a]) * (X[c] - X[a]);
+  const eps = 1e-12 * size * size;
+  const inside = (a, b, c, p) => cr(a, b, p) > eps && cr(b, c, p) > eps && cr(c, a, p) > eps;
+  const idx = Array.from({ length: n }, (_, k) => k), out = [];
+  let guard = 0;
+  while (idx.length > 3 && guard++ < 4 * n * n) {
+    let cut = false;
+    for (let q = 0; q < idx.length; q++) {
+      const a = idx[(q + idx.length - 1) % idx.length], b = idx[q], c = idx[(q + 1) % idx.length];
+      const c0 = cr(a, b, c);
+      if (c0 <= eps) { if (Math.abs(c0) <= eps && idx.length > 3) { idx.splice(q, 1); out.push([a, c, b]); cut = true; break; } continue; }
+      let ear = true;
+      for (const p of idx) if (p !== a && p !== b && p !== c && inside(a, b, c, p)) { ear = false; break; }
+      if (!ear) continue;
+      out.push([a, c, b]); idx.splice(q, 1); cut = true; break;
+    }
+    if (!cut) return null;
+  }
+  if (idx.length === 3) { const [a, b, c] = idx; if (cr(a, b, c) < -eps) return null; out.push([a, c, b]); }
+  return out;
+}
+
 // One closed mesh per part: the part's faces plus a fan cap over each open boundary loop.
 export function meshOf(S, inSet) {
   const tri = [], triLab = [];
@@ -100,10 +155,7 @@ export function meshOf(S, inSet) {
       } while (a !== start && guard++ < 1e7);
       if (loop.length < 3) continue;
       loops++; loopList.push(loop);
-      let cx = 0, cy = 0, cz = 0;
-      for (const [v] of loop) { cx += S.pos[3*v]; cy += S.pos[3*v+1]; cz += S.pos[3*v+2]; }
-      cx /= loop.length; cy /= loop.length; cz /= loop.length;
-      for (const [a2, b2] of loop) caps.push(S.pos[3*b2], S.pos[3*b2+1], S.pos[3*b2+2], S.pos[3*a2], S.pos[3*a2+1], S.pos[3*a2+2], cx, cy, cz);
+      capLoop(S.pos, loop, caps);
     }
   }
   return { verts: verts.concat(caps), loops, loopList, triLab, nFaceVerts: verts.length };
@@ -183,10 +235,7 @@ export function closedPart(S, i, pockets = new Map()) {
     const nbs = new Map(); for (const [a, b] of lp) { const n = tw.get(b * nV + a); if (n !== undefined) nbs.set(n, (nbs.get(n) || 0) + 1); }
     const nb = [...nbs].sort((x, y) => y[1] - x[1])[0]?.[0], np = nb !== undefined ? pk(nb) : null;
     if (np && np.key === key) { parts.push(reverseSoup(np.tris)); continue; }
-    const fan = []; let cx = 0, cy = 0, cz = 0;
-    for (const [v] of lp) { cx += S.pos[3*v]; cy += S.pos[3*v+1]; cz += S.pos[3*v+2]; }
-    cx /= lp.length; cy /= lp.length; cz /= lp.length;
-    for (const [a, b] of lp) fan.push(S.pos[3*b], S.pos[3*b+1], S.pos[3*b+2], S.pos[3*a], S.pos[3*a+1], S.pos[3*a+2], cx, cy, cz);
+    const fan = []; capLoop(S.pos, lp, fan);
     parts.push(Float32Array.from(fan));
   }
   const out = new Float32Array(parts.reduce((n, a) => n + a.length, 0)); let o = 0;

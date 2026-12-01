@@ -1060,7 +1060,11 @@ function planTris(pl, ctx, out = []) {
     const cs = ctx.conn.get(core.loopKey(lp));
     if (cs && connLoopTris(lp, ring0, cs, flip, out, ctx.hash)) return out;
   }
-  if (kind === "fan" || kind === "under") { ringTris([ring0], cen(ring0), flip, out); return out; }
+  if (kind === "fan" || kind === "under") { // a flat cut (a plane cut) gets a flat cap that's right on any outline
+    const F = core.flatCap(ring0);
+    if (F) { for (const t of F) { const [a, b, c] = flip ? [t[0], t[2], t[1]] : t; for (const k of [a, b, c]) out.push(ring0[3*k], ring0[3*k+1], ring0[3*k+2]); } return out; }
+    ringTris([ring0], cen(ring0), flip, out); return out;
+  }
   if (kind === "patch") {
     const cntF = (l) => (l > 0 ? partCountsCached(ctx)[l] : 0);
     // the bigger side continues its surface; the smaller gets a flat face. So does the bigger side while the neighbor is
