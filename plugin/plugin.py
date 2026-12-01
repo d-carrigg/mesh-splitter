@@ -17,7 +17,7 @@ this file. Install the wheel from Plugins > Install local plugin, then tick Acti
   page --orca.postMessage({cmd: 'objects'})--------------> plugin: list plate objects
   page --orca.postMessage({cmd: 'mesh', index})----------> plugin: world-space mesh, base64 chunks
   page --orca.postMessage({cmd: 'example', name})--------> plugin: an example model shipped with the plugin
-                                                           (examples/<name>_parts.3mf), base64 chunks
+                                                           (examples/<name>.msx), base64 chunks
   page --orca.postMessage({cmd: 'save', id, name, ...})--> plugin: ask where to save it (Windows' Save As dialog;
                                                            Downloads elsewhere) and write it, or with a `mode`
                                                            hand the split to OrcaSlicer (send_to_orca below)
@@ -269,12 +269,12 @@ EXAMPLES = ("bear", "robot", "rocket")
 
 
 def example_bytes(name):
-    """An example model for the home screen: examples/<name>_parts.3mf in the plugin package, or in the repo's
-    examples/<name>/ folder when plugin.py runs from a checkout."""
+    """An example model for the home screen: examples/<name>.msx in the plugin package (build.py compact_example),
+    or the 3MF in the repo's examples/<name>/ folder when plugin.py runs from a checkout. The page reads both."""
     if name not in EXAMPLES:
         raise ValueError(f"No example named {name!r}")
     here = os.path.dirname(os.path.abspath(__file__))
-    for path in (os.path.join(here, "examples", f"{name}_parts.3mf"),
+    for path in (os.path.join(here, "examples", f"{name}.msx"),
                  os.path.join(here, os.pardir, "examples", name, f"{name}_parts.3mf")):
         if os.path.isfile(path):
             with open(path, "rb") as f:

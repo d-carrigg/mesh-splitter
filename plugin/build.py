@@ -9,7 +9,9 @@ name and key and its page does not say "Official build"; only the official repo'
 mesh_splitter_any, so existing installs keep updating.
 
 The wheel holds the package mesh_splitter_any/ (__init__.py = plugin.py with llm_providers inlined, handoff.py,
-project3mf.py and savedialog.py for Send to Orca and file exports, page.html = the bundled page) and its .dist-info. Everything is plain text, so a reviewer can read it as shipped. OrcaSlicer
+project3mf.py and savedialog.py for Send to Orca and file exports, page.html = the bundled page, examples/*.msx = the
+home screen's example models, compacted from examples/) and its .dist-info. Code and the page are plain text, so a
+reviewer can read them as shipped. OrcaSlicer
 installs .whl plugins (Plugins > Install local plugin) and imports the package named in top_level.txt.
 The file name has no version so the local plugin key, and with it the plugin's saved settings, stay the same
 across updates.
@@ -20,14 +22,18 @@ app/main.js (three, three-mesh-bvh, fflate from node_modules, versions pinned in
 importmap), and app/styles.css is inlined, since the page can't load files next to it.
 """
 import argparse
+import array
 import base64
 import hashlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -135,6 +141,56 @@ def as_copy(src, page):
 BLOB_RE = re.compile(r"[A-Za-z0-9+/=]{200,}")
 PY_MAX = 200_000
 EXAMPLES = ("bear", "robot", "rocket")  # plugin.py EXAMPLES
+EXAMPLE_MAGIC = b"MSX1"  # app/mesh.js parseExample
+EXAMPLE_SCALE = 100_000  # 3MF coordinates have 5 decimals: stored as exact integers of 0.00001 mm
+
+
+def compact_example(data):
+    """A multi-part 3MF as a compact file for the plugin's home screen, about 40% smaller than the 3MF and lossless:
+    "MSX1", a uint32 length, a JSON header {scale, parts: [{name, filament, v, t}]}, then zlib of int32s: each
+    part's x, y and z as differences from the previous vertex, then each part's triangle corners as differences
+    from the previous corner. Parts are in the order app/mesh.js parse3MF reads them."""
+    z = zipfile.ZipFile(io.BytesIO(data))
+    ns = "{http://schemas.microsoft.com/3dmanufacturing/core/2015/02}"
+    model = ET.fromstring(z.read("3D/3dmodel.model"))
+    objs = {o.get("id"): o for o in model.iter(ns + "object")}
+    cfg = {}
+    if "Metadata/model_settings.config" in z.namelist():
+        for part in ET.fromstring(z.read("Metadata/model_settings.config")).iter("part"):
+            md = {m.get("key"): m.get("value") for m in part.iter("metadata")}
+            cfg[part.get("id")] = {"name": md.get("name"), "filament": int(md.get("extruder") or 0)}
+    parts, pos, tri = [], [], []
+
+    def add(oid):
+        o = objs[oid]
+        mesh = o.find(ns + "mesh")
+        if mesh is not None:
+            v = [[round(float(e.get(k)) * EXAMPLE_SCALE) for k in "xyz"] for e in mesh.iter(ns + "vertex")]
+            t = [int(e.get(k)) for e in mesh.iter(ns + "triangle") for k in ("v1", "v2", "v3")]
+            for k in range(3):
+                prev = 0
+                for p in v:
+                    pos.append(p[k] - prev); prev = p[k]
+            prev = 0
+            for c in t:
+                tri.append(c - prev); prev = c
+            c = cfg.get(oid, {})
+            parts.append({"name": c.get("name") or o.get("name") or "", "filament": c.get("filament", 0), "v": len(v), "t": len(t) // 3})
+        comps = o.find(ns + "components")
+        for c in (comps if comps is not None else []):
+            if c.get("transform") or c.get("{http://schemas.microsoft.com/3dmanufacturing/production/2015/06}path"):
+                sys.exit("compact_example: components with transforms or paths are not supported")
+            add(c.get("objectid"))
+
+    for it in model.iter(ns + "item"):
+        if it.get("transform"):
+            sys.exit("compact_example: build items with transforms are not supported")
+        add(it.get("objectid"))
+    body = array.array("i", pos + tri)
+    if sys.byteorder != "little":
+        body.byteswap()
+    head = json.dumps({"scale": EXAMPLE_SCALE, "parts": parts}, ensure_ascii=False).encode("utf-8")
+    return EXAMPLE_MAGIC + len(head).to_bytes(4, "little") + head + zlib.compress(body.tobytes(), 9)
 
 
 def review_risks(files):
@@ -174,8 +230,8 @@ def write_wheel(out, src, page, version, package):
         info + "LICENSE": (HERE.parent / "LICENSE").read_text(encoding="utf-8"),
     }
     review_risks(files)
-    # The home screen's example models, as the plain 3MF files from examples/ (plugin.py example_bytes)
-    files.update({f"{package}/examples/{n}_parts.3mf": (HERE.parent / "examples" / n / f"{n}_parts.3mf").read_bytes() for n in EXAMPLES})
+    # The home screen's example models, compacted from the 3MF files in examples/ (plugin.py example_bytes)
+    files.update({f"{package}/examples/{n}.msx": compact_example((HERE.parent / "examples" / n / f"{n}_parts.3mf").read_bytes()) for n in EXAMPLES})
     record = ""
     for name, text in files.items():
         data = text if isinstance(text, bytes) else text.encode("utf-8")

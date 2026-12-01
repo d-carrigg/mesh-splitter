@@ -340,7 +340,7 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(sorted(z.namelist()), sorted([
                 "mesh_splitter_any/__init__.py", "mesh_splitter_any/page.html",
                 "mesh_splitter_any/handoff.py", "mesh_splitter_any/project3mf.py", "mesh_splitter_any/savedialog.py",
-                *[f"mesh_splitter_any/examples/{n}_parts.3mf" for n in ("bear", "robot", "rocket")],
+                *[f"mesh_splitter_any/examples/{n}.msx" for n in ("bear", "robot", "rocket")],
                 info + "METADATA", info + "WHEEL", info + "top_level.txt", info + "RECORD", info + "LICENSE"]))
             meta = z.read(info + "METADATA").decode()
             for line in ("Name: Mesh Splitter", "Version: 9.9.9", "Author: d-carrigg", "License: MIT", "Requires-Dist: numpy"):
@@ -362,7 +362,9 @@ class BuildTests(unittest.TestCase):
             self.assertNotIn('type="importmap"', html)
             self.assertLess(len(html.encode()), 1_800_000)
             self.assertIn("Official build by", html)
-            self.assertEqual(mod.example_bytes("robot"), (HERE.parent / "examples" / "robot" / "robot_parts.3mf").read_bytes())
+            robot = (HERE.parent / "examples" / "robot" / "robot_parts.3mf").read_bytes()
+            self.assertEqual(mod.example_bytes("robot"), __import__("build").compact_example(robot))
+            self.assertLess(out.stat().st_size, 1_200_000)  # the examples ship compacted (the 3MFs alone are 1.4 MB)
 
     def test_build_without_official_flag_is_an_unofficial_copy(self):
         import subprocess, zipfile

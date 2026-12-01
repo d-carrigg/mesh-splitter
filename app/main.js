@@ -4069,9 +4069,11 @@ function partSoups() {
 // The examples ship with the app: next to the page on the web, inside the plugin in OrcaSlicer.
 function exampleData(name) {
   return (HOME.data[name] ||= (ORCA.on ? orcaFile(name) : fetch(`examples/${name}_parts.3mf`).then((r) => { if (!r.ok) throw new Error(`examples/${name}_parts.3mf: ${r.status}`); return r.arrayBuffer(); }))
-    .then((buf) => ({ buf, parts: groupSoups(parse3MF(buf)) }))
+    .then((buf) => ({ buf, parts: groupSoups(exampleRaw(buf)) }))
     .catch((e) => { delete HOME.data[name]; throw e; }));
 }
+// The plugin sends its compact copy of an example (plugin/build.py compact_example); the web app fetches the 3MF
+const exampleRaw = (buf) => (core.isExample(buf) ? core.parseExample(buf) : parse3MF(buf));
 function orcaFile(name) {
   return new Promise((res, rej) => {
     const req = `${ORCA.nonce}-x${++ORCA.req}`;
@@ -4135,7 +4137,7 @@ async function homeThumbs() {
 $("exOpen").onclick = async () => {
   const name = HOME.ex; if (!name) return;
   busy(true);
-  try { const d = await exampleData(name); await loadArrayBuffer(`${name}.3mf`, d.buf.slice(0)); } catch (e) { console.error(e); alert(e.message); }
+  try { const d = await exampleData(name); loadRaw(`${name}.3mf`, exampleRaw(d.buf)); } catch (e) { console.error(e); alert(e.message); }
   busy(false);
 };
 $("homeStart").onclick = () => setHome(null);

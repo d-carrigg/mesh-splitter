@@ -1,5 +1,5 @@
 // Reading meshes (STL, 3MF), welding, long-edge refinement, inside-out repair, and a new split of a loaded mesh.
-import { unzipSync, strFromU8 } from "fflate";
+import { unzipSync, unzlibSync, strFromU8 } from "fflate";
 import { buildGraph, components } from "./graph.js";
 import { UNASSIGNED_COLOR, newPart } from "./parts.js";
 
@@ -100,6 +100,29 @@ export function parse3MF(buf, parseXml) {
     groups = meshes.map((m) => ({ name: cfg[m.objectId]?.name || m.name, filament: cfg[m.objectId]?.filament || 0, count: m.triCount }));
   }
   return { pos: new Float32Array(pos), tri: new Uint32Array(tri), groups, source: { type: "3mf", files, meshes, painted } };
+}
+
+// The plugin's compact example file (plugin/build.py compact_example): the same parts as the example's 3MF, smaller.
+// Returns what parse3MF does, with the part names and filaments, so the example opens the same way.
+export const isExample = (buf) => buf.byteLength > 8 && strFromU8(new Uint8Array(buf, 0, 4)) === "MSX1";
+export function parseExample(buf) {
+  const u8 = new Uint8Array(buf), n = new DataView(buf).getUint32(4, true);
+  const head = JSON.parse(strFromU8(u8.subarray(8, 8 + n)));
+  const z = unzlibSync(u8.subarray(8 + n)), d = new Int32Array(z.buffer, z.byteOffset, z.byteLength >> 2);
+  const nV = head.parts.reduce((a, p) => a + p.v, 0), nT = head.parts.reduce((a, p) => a + p.t, 0);
+  const pos = new Float32Array(nV * 3), tri = new Uint32Array(nT * 3);
+  let i = 0, v0 = 0;
+  for (const p of head.parts) { // x, y, z of each vertex: differences from the part's previous vertex
+    for (let k = 0; k < 3; k++) for (let j = 0, x = 0; j < p.v; j++) { x += d[i++]; pos[3 * (v0 + j) + k] = x / head.scale; }
+    v0 += p.v;
+  }
+  v0 = 0; let t = 0;
+  for (const p of head.parts) { // triangle corners: differences from the part's previous corner, indices within the part
+    for (let j = 0, c = 0; j < p.t * 3; j++) { c += d[i++]; tri[t++] = v0 + c; }
+    v0 += p.v;
+  }
+  const groups = head.parts.map((p) => ({ name: p.name, filament: p.filament, count: p.t }));
+  return { pos, tri, groups: groups.length > 1 ? groups : undefined, source: { type: "example" } };
 }
 
 // Merge coincident vertices so faces share edges. Face order is preserved (needed to write paint back).
