@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesh Splitter Home</title>
+<style>
+/* OrcaSlicer 2.5 dark theme tokens (same as app/styles.css) */
+:root { color-scheme:dark;
+  --bg:#2D2D31; --head:#36363C; --canvas:#5C5C63; --bed:#4B4B53; --tb:#42454B; --gp:#39393D; --in:#404046; --btn:#3E3E45; --btn2:#46464E;
+  --line:#4A4A51; --sep:#4C4C55; --fg:#EFEFF0; --lbl:#B2B3B5; --mute:#909090; --acc:#009688; --acch:#26A69A; --sel:#223C3C; --hov:#323236; }
+* { box-sizing:border-box; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:12.5px/1.35 system-ui,"Segoe UI",sans-serif; }
+body { display:grid; grid-template-rows:auto 1fr; overflow:hidden; }
+svg.i { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+a { color:var(--acch); text-decoration:none; }
+a:hover { text-decoration:underline; }
+.plugin .webOnly { display:none !important; }
+body:not(.plugin) .pluginOnly { display:none !important; }
+
+/* Web app bar */
+#top { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; background:#2D2D30; border-bottom:1px solid #242428; }
+#top h1 { font-size:13px; font-weight:600; margin:0; }
+#top img { width:18px; height:18px; }
+.plugin #top { display:none; }
+body.plugin { grid-template-rows:1fr; }
+
+#home { display:grid; grid-template-columns:232px 1fr; min-height:0; }
+
+/* Left column, like Orca's Home tab nav */
+#nav { background:var(--gp); border-right:1px solid #2A2A2E; display:flex; flex-direction:column; min-height:0; }
+.brand { display:flex; align-items:center; gap:10px; padding:16px 16px 14px; }
+.brand img { width:36px; height:36px; border-radius:4px; background:#2A2A2E; }
+.brand b { display:block; font-size:14px; font-weight:600; }
+.brand span { color:var(--mute); font-size:11.5px; }
+.acts { display:flex; flex-direction:column; gap:6px; padding:0 12px 14px; }
+button { font:inherit; color:var(--fg); background:var(--btn2); border:1px solid #55555E; border-radius:3px; padding:6px 10px; display:inline-flex; align-items:center; gap:7px; cursor:pointer; }
+button:hover { background:#50505A; }
+button.primary { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }
+button.primary:hover { background:var(--acch); }
+.acts button { width:100%; justify-content:flex-start; padding:8px 10px; }
+.acts .kbd { margin-left:auto; font-weight:400; font-size:11px; opacity:.75; }
+.sect { display:flex; align-items:center; gap:7px; height:28px; padding:0 14px; background:var(--head); color:var(--fg); font-weight:600; font-size:12.5px; border-top:1px solid #2F2F34; border-bottom:1px solid #2F2F34; }
+.sect svg { color:var(--lbl); }
+.links { list-style:none; margin:0; padding:4px 0 10px; }
+.links li a { display:flex; align-items:center; gap:9px; padding:7px 16px; color:var(--lbl); font-size:12.5px; }
+.links li a:hover { background:var(--hov); color:var(--fg); text-decoration:none; }
+.links li a.on { color:var(--fg); background:var(--sel); box-shadow:inset 3px 0 0 var(--acc); }
+.links li a .ext { margin-left:auto; width:11px; height:11px; opacity:.55; }
+.navFoot { margin-top:auto; padding:12px 14px 14px; border-top:1px solid var(--sep); display:flex; flex-direction:column; gap:8px; color:var(--mute); font-size:11.5px; }
+.navFoot .local { display:flex; gap:8px; color:var(--lbl); line-height:1.4; }
+.navFoot .local svg { color:var(--acch); margin-top:1px; width:14px; height:14px; }
+
+/* Main */
+#main { display:flex; flex-direction:column; min-width:0; min-height:0; }
+
+/* Prepare-like canvas with an empty build plate */
+#stage { position:relative; flex:1; min-height:0; background:radial-gradient(120% 90% at 50% 40%, #64646B 0%, var(--canvas) 55%, #55555C 100%); overflow:hidden; }
+#tools { position:absolute; top:10px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:2px; padding:3px; background:var(--tb); border-radius:4px; box-shadow:0 1px 3px #0005; z-index:3; }
+#tools button { background:none; border:none; border-radius:3px; padding:5px; color:#D6D6D9; }
+#tools button:hover { background:#50535A; }
+#tools button.lbl { padding:5px 9px 5px 7px; font-size:12px; }
+#tools button[disabled] { color:#8A8B90; cursor:default; }
+#tools button[disabled]:hover { background:none; }
+#tools .sep { width:1px; height:18px; background:#5A5D64; margin:0 4px; }
+#scene { position:absolute; inset:0; perspective:1500px; perspective-origin:50% 8%; }
+#bed { position:absolute; left:50%; top:52%; width:var(--bedW); height:var(--bedW); margin-left:calc(var(--bedW) / -2); margin-top:calc(var(--bedW) / -2);
+  transform:rotateX(58deg); transform-style:preserve-3d; background-color:var(--bed);
+  background-image:linear-gradient(#5E5E67 1px, transparent 1px), linear-gradient(90deg, #5E5E67 1px, transparent 1px),
+                   linear-gradient(#55555D 1px, transparent 1px), linear-gradient(90deg, #55555D 1px, transparent 1px);
+  background-size:calc(var(--bedW) / 5) calc(var(--bedW) / 5), calc(var(--bedW) / 5) calc(var(--bedW) / 5), calc(var(--bedW) / 25) calc(var(--bedW) / 25), calc(var(--bedW) / 25) calc(var(--bedW) / 25);
+  background-position:-1px -1px; outline:2px solid #6A6A73; box-shadow:0 0 0 1px #3E3E45, 0 40px 80px #0004; }
+:root { --bedW:620px; }
+.plugin { --bedW:520px; }
+#bed .target { position:absolute; inset:9%; border:3px dashed var(--acch); border-radius:10px; background:rgba(0,150,136,.10); }
+#bed .ax { position:absolute; left:0; bottom:0; height:3px; width:14%; background:#E04848; }
+#bed .ay { position:absolute; left:0; bottom:0; width:3px; height:14%; background:#46C15A; }
+#bed .num { position:absolute; right:-44px; bottom:-6px; font:600 26px/1 system-ui,sans-serif; color:#C9783A; opacity:.9; }
+#drop { position:absolute; left:50%; top:52%; transform:translate(-50%, -50%); display:flex; flex-direction:column; align-items:center; text-align:center; gap:8px; z-index:2; width:460px; }
+#drop .ico { width:54px; height:54px; border-radius:50%; display:grid; place-items:center; background:rgba(0,150,136,.18); color:#7FE0D4; border:1px solid rgba(38,166,154,.55); }
+#drop .ico svg { width:26px; height:26px; stroke-width:1.7; }
+#drop h2 { margin:4px 0 0; font-size:20px; font-weight:600; letter-spacing:.1px; text-shadow:0 1px 2px #0006; }
+#drop p { margin:0; color:#D6D6D9; font-size:13px; text-shadow:0 1px 2px #0006; max-width:400px; }
+#drop .row { display:flex; gap:8px; margin-top:8px; }
+#drop .row button { padding:7px 14px; font-size:13px; }
+#drop .fmt { margin-top:2px; font-size:11.5px; color:#C4C4C8; }
+#hint { position:absolute; left:12px; bottom:9px; color:#D0D0D3; font-size:12px; text-shadow:0 1px 2px #0008; display:flex; gap:8px; align-items:center; }
+#hint .dot { width:7px; height:7px; border-radius:50%; background:var(--acch); }
+.cube { position:absolute; right:16px; bottom:14px; width:58px; height:58px; display:grid; grid-template-rows:1fr 1fr; gap:2px; opacity:.85; }
+.cube div { background:#6E6E76; border-radius:2px; color:#2D2D31; font-size:10px; font-weight:700; display:grid; place-items:center; }
+.cube div:last-child { background:#7E7E86; }
+
+/* Bottom panel: recent / examples */
+#lib { flex:none; height:var(--libH); background:var(--bg); border-top:1px solid #242428; display:flex; flex-direction:column; min-height:0; }
+:root { --libH:318px; } .plugin { --libH:262px; }
+.tabs { display:flex; align-items:stretch; height:34px; padding:0 14px; gap:2px; background:var(--head); border-bottom:1px solid #2A2A2E; }
+.tabs a { display:flex; align-items:center; gap:7px; padding:0 12px; color:var(--lbl); font-weight:600; border-bottom:2px solid transparent; }
+.tabs a:hover { text-decoration:none; color:var(--fg); }
+.tabs a.on { color:var(--fg); border-bottom-color:var(--acc); }
+.tabs a .n { font-weight:400; color:var(--mute); font-size:11.5px; }
+.tabs .sp { flex:1; }
+.tabs .tool { align-self:center; font-weight:400; color:var(--lbl); font-size:12px; display:flex; align-items:center; gap:6px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(var(--cardW), 1fr)); gap:12px; padding:14px; overflow:hidden; align-content:start; }
+:root { --cardW:184px; } .plugin { --cardW:168px; }
+.card { background:var(--gp); border:1px solid #2F2F34; border-radius:4px; overflow:hidden; display:flex; flex-direction:column; cursor:pointer; }
+.card:hover, .card.hl { border-color:var(--acch); box-shadow:0 0 0 1px var(--acch); }
+.thumb { position:relative; aspect-ratio:4 / 3; background:var(--canvas); overflow:hidden; }
+.thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+.thumb .tag { position:absolute; left:6px; top:6px; font-size:10.5px; font-weight:600; padding:1px 6px; border-radius:2px; background:#2D2D31D9; color:var(--fg); }
+.thumb .tag.acc { background:var(--acc); color:#fff; }
+.meta { padding:7px 9px 8px; display:flex; flex-direction:column; gap:2px; }
+.meta b { font-weight:600; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.meta span { color:var(--mute); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.card.new { border:1px dashed #6A6A73; background:transparent; align-items:center; justify-content:center; gap:8px; color:var(--lbl); }
+.card.new .plus { width:44px; height:44px; border-radius:4px; display:grid; place-items:center; background:var(--btn2); color:var(--fg); }
+.card.new .plus svg { width:22px; height:22px; }
+.card.new b { color:var(--fg); font-weight:600; }
+.card.new span { font-size:11.5px; color:var(--mute); }
+</style>
+</head>
+<body>
+<header id="top"><img src="../../../docs/assets/logo.png" alt=""><h1>Mesh Splitter</h1></header>
+
+<div id="home">
+  <aside id="nav">
+    <div class="brand">
+      <img src="../../../docs/assets/logo.png" alt="">
+      <div><b>Mesh Splitter</b><span>Split one mesh into parts</span></div>
+    </div>
+    <div class="acts">
+      <button class="primary"><svg class="i" viewBox="0 0 24 24"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9.5A1.5 1.5 0 0 0 19.5 8H12l-2-2.5H4.5A1.5 1.5 0 0 0 3 7Z"/><path d="M12 11v6M9.5 13.5 12 11l2.5 2.5"/></svg>Open…<span class="kbd">Ctrl+O</span></button>
+      <button class="pluginOnly"><svg class="i" viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/><path d="M12 3v7.5M9 7.5 12 10.5l3-3"/></svg>From plate</button>
+    </div>
+    <div class="sect"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Start</div>
+    <ul class="links">
+      <li><a class="on" href="#"><svg class="i" viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1Z"/></svg>Home</a></li>
+      <li><a href="#"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>Recent files</a></li>
+      <li><a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>Example models</a></li>
+    </ul>
+    <div class="sect"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 17v.01"/></svg>Help</div>
+    <ul class="links">
+      <li><a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M5 4.5h9l5 5V19.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z"/><path d="M14 4.5v5h5M8 13h8M8 16.5h6"/></svg>Docs<svg class="i ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
+      <li class="webOnly"><a href="#"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/><path d="M16.5 4v6M13.5 7h6"/><rect x="4" y="13" width="7" height="7" rx="1"/></svg>OrcaSlicer plugin<svg class="i ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
+      <li><a href="#"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="m7.5 10 3 2.5-3 2.5M12.5 15h4"/></svg>Claude Code plugin<svg class="i ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
+      <li><a href="#"><svg class="i" viewBox="0 0 24 24"><path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13"/></svg>GitHub<svg class="i ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
+    </ul>
+    <div class="navFoot">
+      <div class="local"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.5" rx="1.5"/><path d="M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/></svg><span>Everything runs locally <span class="webOnly">in your browser</span><span class="pluginOnly">on this computer</span>. Nothing is uploaded unless you choose AI naming.</span></div>
+      <div>Official build by <a href="#">@dcarrigg</a>. Get it only from OrcaCloud (@dcarrigg) or GitHub.</div>
+    </div>
+  </aside>
+
+  <main id="main">
+    <section id="stage">
+      <div id="tools">
+        <button class="lbl" title="Open STL / 3MF (Ctrl+O)"><svg class="i" viewBox="0 0 24 24"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9.5A1.5 1.5 0 0 0 19.5 8H12l-2-2.5H4.5A1.5 1.5 0 0 0 3 7Z"/></svg>Open</button>
+        <button class="lbl pluginOnly" title="Take the model on Orca's plate"><svg class="i" viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/><path d="M12 3v7.5M9 7.5 12 10.5l3-3"/></svg>From plate</button>
+        <span class="sep"></span>
+        <button disabled title="Split"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M12 3v18M4 7.5l16 9"/></svg></button>
+        <button disabled title="Move"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></button>
+        <button disabled title="Rotate"><svg class="i" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4v4h-4"/></svg></button>
+        <button disabled title="Scale"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="10" width="10" height="10" rx="1"/><path d="M13 4h7v7M20 4l-7 7"/></svg></button>
+        <button disabled title="Connectors"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="8" width="7" height="8" rx="1"/><path d="M10 10.5h4v3h-4"/><path d="M21 8h-5.5a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1H21"/></svg></button>
+      </div>
+      <div id="scene">
+        <div id="bed"><div class="target"></div><div class="ax"></div><div class="ay"></div><div class="num">01</div></div>
+      </div>
+      <div id="drop">
+        <div class="ico"><svg class="i" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 14v4.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V14"/></svg></div>
+        <h2>Drop an STL or 3MF on the plate</h2>
+        <p>Mesh Splitter splits it into color-coded parts on load. Adjust them, then print in several filaments.</p>
+        <div class="row">
+          <button class="primary"><svg class="i" viewBox="0 0 24 24"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9.5A1.5 1.5 0 0 0 19.5 8H12l-2-2.5H4.5A1.5 1.5 0 0 0 3 7Z"/></svg>Open…</button>
+          <button class="pluginOnly"><svg class="i" viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/><path d="M12 3v7.5M9 7.5 12 10.5l3-3"/></svg>From plate</button>
+          <button class="webOnly"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>Try an example</button>
+        </div>
+      </div>
+      <div id="hint"><span class="dot"></span>Ready. Plate is empty.</div>
+      <div class="cube"><div>Top</div><div>Front</div></div>
+    </section>
+
+    <section id="lib">
+      <nav class="tabs">
+        <a href="#" id="tRecent"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>Recent <span class="n">5</span></a>
+        <a href="#" id="tEx"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>Examples <span class="n">3</span></a>
+        <span class="sp"></span>
+        <span class="tool" id="tTool"></span>
+      </nav>
+      <div class="grid" id="gRecent">
+        <div class="card new"><div class="plus"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div><b>Open file…</b><span>STL or 3MF</span></div>
+        <div class="card hl"><div class="thumb"><img src="../../../docs/examples/img/robot-model.png" alt=""><span class="tag acc">12 parts</span></div><div class="meta"><b>robot.stl</b><span>Today, 9:41 AM · 1.7 MB</span></div></div>
+        <div class="card"><div class="thumb"><img src="../../../docs/examples/img/bear-wave.png" alt=""><span class="tag">9 parts</span></div><div class="meta"><b>bear.stl</b><span>Yesterday · 2.3 MB</span></div></div>
+        <div class="card"><div class="thumb"><img src="../../../docs/examples/img/rocket-lift-off.png" alt=""><span class="tag">7 parts</span></div><div class="meta"><b>rocket_parts.3mf</b><span>Nov 27 · 940 KB</span></div></div>
+        <div class="card"><div class="thumb"><img src="../../../docs/examples/img/robot-top-hat.png" alt=""><span class="tag">13 parts</span></div><div class="meta"><b>robot-top-hat.stl</b><span>Nov 24 · 1.8 MB</span></div></div>
+        <div class="card"><div class="thumb"><img src="../../../docs/examples/img/bear-big-ears.png" alt=""><span class="tag">9 parts</span></div><div class="meta"><b>bear-big-ears.stl</b><span>Nov 20 · 2.4 MB</span></div></div>
+      </div>
+      <div class="grid" id="gEx">
+        <div class="card hl"><div class="thumb"><img src="../../../docs/examples/img/robot-model.png" alt=""><span class="tag acc">12 parts</span></div><div class="meta"><b>Robot</b><span>Hard-surface, sharp creases</span></div></div>
+        <div class="card"><div class="thumb"><img src="../../../docs/examples/img/bear-model.png" alt=""><span class="tag">9 parts</span></div><div class="meta"><b>Teddy bear</b><span>Organic, soft creases</span></div></div>
+        <div class="card"><div class="thumb"><img src="../../../docs/examples/img/rocket-model.png" alt=""><span class="tag">7 parts</span></div><div class="meta"><b>Rocket</b><span>Two shells, thin fins</span></div></div>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+const q = new URLSearchParams(location.search);
+const plugin = q.get('mode') === 'plugin';
+document.body.classList.toggle('plugin', plugin);
+const tab = q.get('tab') || (plugin ? 'examples' : 'recent');
+const ex = tab === 'examples';
+document.getElementById('tRecent').classList.toggle('on', !ex);
+document.getElementById('tEx').classList.toggle('on', ex);
+document.getElementById('gRecent').hidden = ex;
+document.getElementById('gEx').hidden = !ex;
+document.getElementById('tTool').innerHTML = ex
+  ? 'Made for this app · MIT license'
+  : '<svg class="i" viewBox="0 0 24 24" style="width:13px;height:13px"><path d="M4 7h16M7 12h10M10 17h4"/></svg>Last opened';
+</script>
+<style>[hidden]{display:none !important;}</style>
+</body>
+</html>

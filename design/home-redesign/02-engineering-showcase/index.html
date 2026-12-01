@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesh Splitter</title>
+<style>
+:root{
+  --bg:#191B20; --bg2:#1E2127; --panel:#22252C; --panel2:#272A32; --line:#30343D; --line2:#3A3F49;
+  --fg:#EFEFF0; --lbl:#B2B3B5; --mute:#8A8C92; --dim:#62656C;
+  --acc:#009688; --acch:#26A69A; --glow:#4FD1C5; --amber:#F2B84B;
+  --grid:rgba(38,166,154,.07); --grid2:rgba(38,166,154,.14);
+  --mono:"JetBrains Mono","SF Mono",ui-monospace,Menlo,Consolas,"DejaVu Sans Mono",monospace;
+  --sans:system-ui,"Segoe UI",Inter,"Helvetica Neue",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:13px/1.4 var(--sans);-webkit-font-smoothing:antialiased}
+body{display:flex;flex-direction:column;overflow:hidden}
+a{color:var(--acch);text-decoration:none}
+a:hover{text-decoration:underline}
+.mono{font-family:var(--mono)}
+
+/* app bar (web only) */
+#top{flex:none;height:32px;display:flex;align-items:center;gap:10px;padding:0 14px;background:#2D2D30;border-bottom:1px solid #242428}
+#top h1{margin:0;font-size:13px;font-weight:600}
+#top .ver{font:10.5px var(--mono);color:var(--mute);letter-spacing:.06em}
+#top .sp{flex:1}
+#top .st{font:10.5px var(--mono);color:var(--mute);display:flex;align-items:center;gap:6px;letter-spacing:.06em}
+#top .st i{width:6px;height:6px;border-radius:50%;background:var(--acch);box-shadow:0 0 6px var(--glow)}
+body.plugin #top{display:none}
+
+/* blueprint canvas */
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;
+  background:
+    linear-gradient(var(--grid2) 1px,transparent 1px) 0 0/100px 100px,
+    linear-gradient(90deg,var(--grid2) 1px,transparent 1px) 0 0/100px 100px,
+    linear-gradient(var(--grid) 1px,transparent 1px) 0 0/20px 20px,
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/20px 20px,
+    radial-gradient(1200px 700px at 68% 38%,#1F2A2E 0%,var(--bg) 70%);
+}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px);mix-blend-mode:screen}
+/* frame ticks / sheet border */
+.sheet{position:absolute;inset:14px;border:1px solid var(--line);pointer-events:none}
+.sheet .tk{position:absolute;font:9.5px var(--mono);color:var(--dim);letter-spacing:.1em}
+.sheet .tk.t{top:-1px;transform:translate(-50%,-100%);padding-bottom:1px}
+.sheet .tk.l{left:-1px;transform:translate(-100%,-50%);padding-right:3px}
+.ruler{position:absolute;pointer-events:none}
+.ruler.h{left:14px;right:14px;top:14px;height:6px;background:repeating-linear-gradient(90deg,var(--line2) 0 1px,transparent 1px 20px)}
+.ruler.v{top:14px;bottom:14px;left:14px;width:6px;background:repeating-linear-gradient(0deg,var(--line2) 0 1px,transparent 1px 20px)}
+
+#layout{position:absolute;inset:28px 36px 0 40px;display:grid;grid-template-columns:600px 1fr;grid-template-rows:1fr auto auto;column-gap:36px}
+
+/* left: hero + drop */
+#hero{grid-column:1;grid-row:1;display:flex;flex-direction:column;justify-content:center;min-height:0;padding:8px 0 10px}
+.eyebrow{font:11px var(--mono);letter-spacing:.18em;color:var(--acch);display:flex;align-items:center;gap:10px;text-transform:uppercase}
+.eyebrow::before{content:"";width:22px;height:1px;background:var(--acch);box-shadow:0 0 6px var(--glow)}
+h2.head{margin:12px 0 10px;font-size:40px;line-height:1.08;font-weight:650;letter-spacing:-.02em}
+h2.head em{font-style:normal;color:var(--glow);text-shadow:0 0 22px rgba(79,209,197,.35)}
+.lede{margin:0 0 22px;color:var(--lbl);font-size:15px;max-width:520px;line-height:1.5}
+
+#drop{position:relative;padding:26px 28px 22px;background:linear-gradient(180deg,rgba(38,166,154,.07),rgba(38,166,154,.02));border:1px dashed rgba(79,209,197,.35)}
+#drop .br{position:absolute;width:18px;height:18px;border-color:var(--glow);border-style:solid;filter:drop-shadow(0 0 4px rgba(79,209,197,.6))}
+#drop .br.a{top:-2px;left:-2px;border-width:2px 0 0 2px}
+#drop .br.b{top:-2px;right:-2px;border-width:2px 2px 0 0}
+#drop .br.c{bottom:-2px;left:-2px;border-width:0 0 2px 2px}
+#drop .br.d{bottom:-2px;right:-2px;border-width:0 2px 2px 0}
+#drop .lab{position:absolute;top:-8px;left:28px;padding:0 8px;background:var(--bg);font:10px var(--mono);letter-spacing:.16em;color:var(--acch)}
+#drop .coord{position:absolute;bottom:-8px;right:28px;padding:0 8px;background:var(--bg);font:10px var(--mono);letter-spacing:.1em;color:var(--dim)}
+.droprow{display:flex;align-items:center;gap:22px}
+.xh{position:relative;flex:none;width:84px;height:84px;border-radius:50%;border:1px solid rgba(79,209,197,.4);display:grid;place-items:center}
+.xh::before,.xh::after{content:"";position:absolute;background:rgba(79,209,197,.55)}
+.xh::before{left:-10px;right:-10px;top:50%;height:1px}
+.xh::after{top:-10px;bottom:-10px;left:50%;width:1px}
+.xh .ring{position:absolute;inset:14px;border-radius:50%;border:1px dashed rgba(79,209,197,.35)}
+.xh svg{position:relative;z-index:1;width:30px;height:30px;fill:var(--bg);stroke:var(--glow);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dtxt b{display:block;font-size:20px;font-weight:600;letter-spacing:-.01em}
+.dtxt span{font:11.5px var(--mono);color:var(--mute);letter-spacing:.06em}
+.actions{display:flex;gap:10px;margin-top:20px;align-items:center}
+.btn{font:600 14px var(--sans);border-radius:6px;padding:11px 20px;border:1px solid var(--line2);background:#2B2F37;color:var(--fg);display:inline-flex;align-items:center;gap:9px;cursor:pointer}
+.btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn.pri{background:var(--acc);border-color:var(--acch);color:#fff;box-shadow:0 0 0 1px rgba(79,209,197,.25),0 6px 24px -6px rgba(0,150,136,.7)}
+.btn kbd{font:10.5px var(--mono);padding:1px 5px;border-radius:3px;background:rgba(0,0,0,.22);color:rgba(255,255,255,.8);margin-left:2px}
+.btn.from{display:none}
+body.plugin .btn.from{display:inline-flex}
+.try{margin-left:auto;font:10.5px var(--mono);color:var(--mute);letter-spacing:.08em;display:flex;align-items:center;gap:8px}
+.ex{display:flex;align-items:center;gap:6px;padding:3px 9px 3px 3px;border:1px solid var(--line2);border-radius:4px;background:var(--panel);color:var(--lbl);font:11px var(--mono);letter-spacing:0;cursor:pointer}
+.ex img{width:22px;height:22px;object-fit:cover;object-position:50% 40%;border-radius:2px}
+.ex small{color:var(--dim)}
+
+.local{display:flex;align-items:center;gap:9px;margin:16px 0 0;color:var(--lbl);font-size:12.5px}
+.local svg{width:15px;height:15px;fill:none;stroke:var(--acch);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.local .tag{font:10px var(--mono);letter-spacing:.12em;color:var(--acch);border:1px solid rgba(38,166,154,.4);padding:1px 6px;border-radius:3px}
+.local .sub{color:var(--mute)}
+
+/* right: annotated viewport */
+#view{grid-column:2;grid-row:1 / span 1;position:relative;min-height:0;margin-top:6px}
+#view .vp{position:absolute;inset:0 0 10px 0;border:1px solid var(--line);background:rgba(25,27,32,.55)}
+#view .vphead{position:absolute;left:0;right:0;top:0;height:28px;display:flex;align-items:center;gap:14px;padding:0 12px;border-bottom:1px solid var(--line);font:10.5px var(--mono);color:var(--mute);letter-spacing:.08em;background:rgba(34,37,44,.7)}
+#view .vphead b{color:var(--fg);font-weight:500}
+#view .vphead .ex-tag{color:var(--amber);border:1px solid rgba(242,184,75,.45);padding:0 6px;border-radius:3px;letter-spacing:.12em}
+#view .vphead .sp{flex:1}
+#view .vphead .rec{display:flex;align-items:center;gap:6px}
+#view .vphead .rec i{width:6px;height:6px;border-radius:50%;background:var(--glow);box-shadow:0 0 8px var(--glow)}
+#art{position:absolute;inset:28px 0 0 0}
+#art svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.dim{stroke:var(--glow);stroke-width:1;fill:none;opacity:.8}
+.ext{stroke:var(--glow);stroke-width:.8;stroke-dasharray:2 3;opacity:.45}
+.dimt{font:11px var(--mono);fill:var(--glow);letter-spacing:.06em}
+.ldr{fill:none;stroke-width:1}
+.ct{font:11px var(--mono);fill:var(--fg)}
+.cs{font:10px var(--mono);fill:var(--mute)}
+.axis text{font:10px var(--mono);letter-spacing:.1em}
+/* readout card */
+.readout{position:absolute;left:14px;bottom:16px;width:236px;background:rgba(30,33,39,.92);border:1px solid var(--line2);font:11px var(--mono);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.readout h4{margin:0;padding:7px 10px;font:10px var(--mono);letter-spacing:.16em;color:var(--acch);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.readout h4 span{color:var(--amber)}
+.readout dl{margin:0;padding:6px 10px 8px;display:grid;grid-template-columns:auto 1fr;gap:4px 10px}
+.readout dt{color:var(--mute)}
+.readout dd{margin:0;text-align:right;color:var(--fg)}
+.readout dd.big{font-size:20px;line-height:1;color:var(--glow);text-shadow:0 0 14px rgba(79,209,197,.4)}
+.readout .bar{display:flex;height:6px;margin:0 10px 6px;gap:1px}
+.readout .bar i{display:block;height:100%}
+.readout .foot{padding:5px 10px 7px;border-top:1px solid var(--line);color:var(--dim);font-size:9.5px;letter-spacing:.04em}
+
+/* bottom band */
+#band{grid-column:1 / -1;grid-row:2;display:grid;grid-template-columns:1fr 520px;gap:20px;padding:12px 0 0}
+.card{border:1px solid var(--line);background:rgba(30,33,39,.72);position:relative}
+.card > h3{margin:0;padding:8px 12px;border-bottom:1px solid var(--line);font:10.5px var(--mono);letter-spacing:.16em;color:var(--lbl);display:flex;justify-content:space-between}
+.card > h3 span{color:var(--dim)}
+/* pipeline */
+.pipe{display:grid;grid-template-columns:repeat(4,1fr);padding:16px 16px 14px;gap:0;position:relative}
+.node{position:relative;padding:0 14px 0 0}
+.node .n{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.node .dot{width:30px;height:30px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;background:var(--bg2);position:relative;z-index:1;flex:none}
+.node .dot svg{width:15px;height:15px;fill:none;stroke:var(--lbl);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.node.on .dot{border-color:var(--glow);box-shadow:0 0 0 3px rgba(79,209,197,.12),0 0 16px rgba(79,209,197,.4)}
+.node.on .dot svg{stroke:var(--glow)}
+.node .idx{font:10px var(--mono);color:var(--dim);letter-spacing:.1em}
+.node b{display:block;font-size:13.5px;font-weight:600;margin-bottom:3px}
+.node p{margin:0;color:var(--mute);font-size:11.5px;line-height:1.4}
+.node .wire{position:absolute;left:66px;right:6px;top:15px;height:1px;background:repeating-linear-gradient(90deg,var(--line2) 0 4px,transparent 4px 7px)}
+.node .wire::after{content:"";position:absolute;right:-2px;top:-3px;border:3.5px solid transparent;border-left:5px solid var(--line2);border-right:0}
+.node.on .wire{background:linear-gradient(90deg,var(--glow),rgba(79,209,197,.15));box-shadow:0 0 6px rgba(79,209,197,.5)}
+.node:last-child .wire{display:none}
+.node .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.node .chips span{font:9.5px var(--mono);color:var(--lbl);border:1px solid var(--line2);padding:0 5px;border-radius:3px;letter-spacing:.04em}
+/* spec sheet */
+.spec{width:100%;border-collapse:collapse;font-size:12px}
+.spec td{padding:5px 12px;border-bottom:1px solid rgba(48,52,61,.7);vertical-align:top}
+.spec tr:last-child td{border-bottom:0}
+.spec td:first-child{width:118px;font:10px var(--mono);letter-spacing:.12em;color:var(--mute);padding-top:7px}
+.spec td:last-child{color:var(--fg)}
+.spec .m{color:var(--mute)}
+.spec .ok{font:9.5px var(--mono);color:var(--acch);border:1px solid rgba(38,166,154,.4);padding:0 5px;border-radius:3px;margin-left:4px;letter-spacing:.06em}
+.spec .opt{font:9.5px var(--mono);color:var(--amber);border:1px solid rgba(242,184,75,.4);padding:0 5px;border-radius:3px;margin-left:4px;letter-spacing:.06em}
+
+/* title block footer */
+#foot{grid-column:1 / -1;grid-row:3;display:grid;grid-template-columns:auto 1fr auto;align-items:stretch;margin:12px 0 22px;border:1px solid var(--line);background:rgba(30,33,39,.72);font-size:12px}
+#foot > div{padding:8px 14px;display:flex;align-items:center;gap:16px}
+#foot > div + div{border-left:1px solid var(--line)}
+#foot .k{font:10px var(--mono);color:var(--dim);letter-spacing:.14em}
+#foot nav{display:flex;gap:18px}
+#foot nav a{font-size:12.5px}
+#foot nav a .k{margin-right:5px}
+#foot .official{color:var(--mute)}
+
+/* ---------- plugin tab (1280x760) ---------- */
+body.plugin #layout{inset:24px 28px 0 32px;grid-template-columns:520px 1fr;column-gap:28px}
+body.plugin h2.head{font-size:32px;margin:10px 0 8px}
+body.plugin .lede{font-size:13.5px;margin-bottom:16px}
+body.plugin #drop{padding:20px 22px 18px}
+body.plugin .xh{width:68px;height:68px}
+body.plugin .dtxt b{font-size:18px}
+body.plugin .actions{margin-top:16px}
+body.plugin .btn{padding:10px 16px;font-size:13.5px}
+body.plugin .try{display:none}
+body.plugin .examples{display:flex}
+body.plugin #band{grid-template-columns:1fr;padding-top:10px}
+body.plugin #band .specc{display:none}
+body.plugin .pipe{padding:12px 14px 10px}
+body.plugin .node p{display:none}
+body.plugin .node .chips{margin-top:2px}
+body.plugin #foot{margin:10px 0 16px}
+body.plugin #foot > div{padding:6px 12px}
+body.plugin .readout{width:178px;bottom:10px;left:10px;font-size:10.5px}
+body.plugin .readout dd.big{font-size:17px}
+body.plugin .readout h4{letter-spacing:.08em;font-size:9.5px}
+body.plugin .readout .foot{display:none}
+.examples{display:none;align-items:center;gap:8px;margin-top:12px;font:10.5px var(--mono);color:var(--mute);letter-spacing:.08em}
+body.plugin .local .sub{display:none}
+</style>
+</head>
+<body>
+<header id="top">
+  <h1>Mesh Splitter</h1>
+  <span class="sp"></span>
+  <span class="st"><i></i>LOCAL · NO UPLOAD</span>
+</header>
+
+<main id="stage">
+  <div class="ruler h"></div><div class="ruler v"></div>
+  <div class="sheet">
+    <span class="tk t" style="left:25%">A</span><span class="tk t" style="left:50%">B</span><span class="tk t" style="left:75%">C</span>
+    <span class="tk l" style="top:33%">1</span><span class="tk l" style="top:66%">2</span>
+  </div>
+
+  <div id="layout">
+    <!-- HERO / PRIMARY ACTION -->
+    <section id="hero">
+      <div class="eyebrow">Mesh Splitter · Home</div>
+      <h2 class="head">One mesh in.<br><em>Print-ready parts</em> out.</h2>
+      <p class="lede">Open an STL or 3MF and it splits into color-coded parts on its own. Adjust anything, then export a multi-part 3MF<span class="orca-only"> or send it to Orca</span>.</p>
+
+      <div id="drop" aria-label="Drop zone">
+        <i class="br a"></i><i class="br b"></i><i class="br c"></i><i class="br d"></i>
+        <span class="lab">INPUT · DROP TARGET</span>
+        <span class="coord">STL · 3MF</span>
+        <div class="droprow">
+          <div class="xh"><span class="ring"></span>
+            <svg viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>
+          </div>
+          <div class="dtxt">
+            <b>Drop an STL or 3MF here</b>
+            <span>or open a file from your computer</span>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn pri"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open…<kbd>Ctrl O</kbd></button>
+          <button class="btn from"><svg viewBox="0 0 24 24"><rect x="3" y="14" width="18" height="6" rx="1"/><path d="M12 3v8M8.5 7.5 12 11l3.5-3.5"/></svg>From plate</button>
+          <div class="try">TRY
+            <span class="ex"><img src="../../../docs/examples/img/robot-model.png" alt="">robot</span>
+            <span class="ex"><img src="../../../docs/examples/img/bear-model.png" alt="">bear</span>
+            <span class="ex"><img src="../../../docs/examples/img/rocket-model.png" alt="">rocket</span>
+          </div>
+        </div>
+      </div>
+      <div class="examples">TRY AN EXAMPLE
+        <span class="ex"><img src="../../../docs/examples/img/robot-model.png" alt="">robot <small>12 parts</small></span>
+        <span class="ex"><img src="../../../docs/examples/img/bear-model.png" alt="">bear <small>9</small></span>
+        <span class="ex"><img src="../../../docs/examples/img/rocket-model.png" alt="">rocket <small>7</small></span>
+      </div>
+
+      <p class="local">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <span class="tag">LOCAL</span>
+        <span>Everything runs <span class="where">in your browser</span>. Nothing is uploaded unless you choose AI naming. <span class="sub">Local models via <a href="#">LM Studio</a> work too.</span></span>
+      </p>
+    </section>
+
+    <!-- ANNOTATED VIEWPORT -->
+    <section id="view" aria-label="Example: a split model">
+      <div class="vp">
+        <div class="vphead">
+          <span class="ex-tag">EXAMPLE</span>
+          <span><b>curler.stl</b></span><span>AUTO SPLIT</span>
+          <span class="sp"></span>
+          <span>PERSP · ISO</span>
+          <span class="rec"><i></i>FIG. 01</span>
+        </div>
+        <div id="art">
+          <svg id="annot" viewBox="0 0 900 700" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <radialGradient id="halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#4FD1C5" stop-opacity=".16"/><stop offset="1" stop-color="#4FD1C5" stop-opacity="0"/></radialGradient>
+              <marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 1 7 4 0 7z" fill="#4FD1C5"/></marker>
+            </defs>
+            <g transform="translate(60 0)">
+            <!-- turntable ellipses -->
+            <ellipse cx="430" cy="640" rx="250" ry="38" fill="none" stroke="#3A3F49" stroke-dasharray="3 4"/>
+            <ellipse cx="430" cy="640" rx="170" ry="24" fill="none" stroke="#30343D"/>
+            <circle cx="430" cy="360" r="300" fill="url(#halo)"/>
+            <!-- model: image is 920x1210 -->
+            <image href="curler.png" x="235" y="92" width="400" height="526"/>
+            <!-- bbox corners -->
+            <g stroke="#4FD1C5" stroke-width="1.2" fill="none" opacity=".7">
+              <path d="M250 112v-14h14M620 112v-14h-14M250 598v14h14M620 598v14h-14"/>
+            </g>
+            <!-- width dim (X 186 mm) -->
+            <line class="ext" x1="250" y1="98" x2="250" y2="56"/><line class="ext" x1="620" y1="98" x2="620" y2="56"/>
+            <line class="dim" x1="252" y1="64" x2="618" y2="64" marker-start="url(#ar)" marker-end="url(#ar)"/>
+            <rect x="388" y="55" width="94" height="18" fill="#191B20"/>
+            <text class="dimt" x="435" y="68" text-anchor="middle">186.0 mm</text>
+            <!-- height dim (Y 256 mm) -->
+            <line class="ext" x1="250" y1="98" x2="196" y2="98"/><line class="ext" x1="250" y1="612" x2="196" y2="612"/>
+            <line class="dim" x1="204" y1="100" x2="204" y2="610" marker-start="url(#ar)" marker-end="url(#ar)"/>
+            <rect x="195" y="308" width="18" height="94" fill="#191B20"/>
+            <text class="dimt" transform="translate(208 355) rotate(-90)" text-anchor="middle">256.0 mm</text>
+            <!-- depth note -->
+            <text class="dimt" x="640" y="630" opacity=".8">D 151.0 mm</text>
+            <line class="ext" x1="620" y1="612" x2="638" y2="625"/>
+
+            <!-- callouts (part, faces) -->
+            <g class="cl">
+              <!-- Handle -->
+              <circle cx="470" cy="135" r="3.5" fill="#F58231" stroke="#191B20"/>
+              <path class="ldr" stroke="#F58231" d="M470 135 L540 100 H690"/>
+              <text class="ct" x="694" y="98">P04 HANDLE</text><text class="cs" x="694" y="111">6,463 faces · F5</text>
+              <!-- Stone -->
+              <circle cx="560" cy="240" r="3.5" fill="#E6194B" stroke="#191B20"/>
+              <path class="ldr" stroke="#E6194B" d="M560 240 L600 200 H690"/>
+              <text class="ct" x="694" y="198">P01 STONE</text><text class="cs" x="694" y="211">77,659 faces · F2</text>
+              <!-- Right arm -->
+              <circle cx="540" cy="355" r="3.5" fill="#4363D8" stroke="#191B20"/>
+              <path class="ldr" stroke="#4363D8" d="M540 355 L620 330 H690"/>
+              <text class="ct" x="694" y="328">P03 RIGHT ARM</text><text class="cs" x="694" y="341">8,516 faces · F4</text>
+              <!-- Right foot -->
+              <circle cx="575" cy="425" r="3.5" fill="#FABED4" stroke="#191B20"/>
+              <path class="ldr" stroke="#FABED4" d="M575 425 L640 450 H690"/>
+              <text class="ct" x="694" y="448">P09 RIGHT FOOT</text><text class="cs" x="694" y="461">2,573 faces · F10</text>
+              <!-- Left arm -->
+              <circle cx="313" cy="192" r="3.5" fill="#F032E6" stroke="#191B20"/>
+              <path class="ldr" stroke="#F032E6" d="M313 192 L190 170 H40"/>
+              <text class="ct" x="40" y="164">P07 LEFT ARM</text><text class="cs" x="40" y="184">3,805 faces · F8</text>
+              <!-- Left hand -->
+              <circle cx="300" cy="278" r="3.5" fill="#911EB4" stroke="#191B20"/>
+              <path class="ldr" stroke="#911EB4" d="M300 278 L180 260 H40"/>
+              <text class="ct" x="40" y="254">P05 LEFT HAND</text><text class="cs" x="40" y="274">5,499 faces · F6</text>
+              <!-- Broom head -->
+              <circle cx="518" cy="548" r="3.5" fill="#3CB44B" stroke="#191B20"/>
+              <path class="ldr" stroke="#3CB44B" d="M518 548 L650 548 H690"/>
+              <text class="ct" x="694" y="546">P02 BROOM HEAD</text><text class="cs" x="694" y="559">9,939 faces · F3</text>
+            </g>
+            </g>
+            <!-- axis gizmo -->
+            <g class="axis" transform="translate(860 650)">
+              <line x1="0" y1="0" x2="34" y2="0" stroke="#E6194B" stroke-width="1.6"/><text x="38" y="4" fill="#E6194B">X</text>
+              <line x1="0" y1="0" x2="0" y2="-34" stroke="#3CB44B" stroke-width="1.6"/><text x="-4" y="-40" fill="#3CB44B">Y</text>
+              <line x1="0" y1="0" x2="-20" y2="16" stroke="#4363D8" stroke-width="1.6"/><text x="-32" y="26" fill="#4363D8">Z</text>
+            </g>
+          </svg>
+
+          <div class="readout">
+            <h4>SPLIT READOUT <span>EXAMPLE</span></h4>
+            <dl>
+              <dt>INPUT</dt><dd>curler.stl</dd>
+              <dt>SHELLS</dt><dd>1</dd>
+              <dt>FACES</dt><dd>114,234</dd>
+              <dt>BBOX</dt><dd>186×256×151 mm</dd>
+              <dt>PARTS</dt><dd class="big">10</dd>
+            </dl>
+            <div class="bar" title="Faces per part">
+              <i style="flex:77659;background:#E6194B"></i><i style="flex:9939;background:#3CB44B"></i><i style="flex:8516;background:#4363D8"></i><i style="flex:6463;background:#F58231"></i><i style="flex:5499;background:#911EB4"></i><i style="flex:5053;background:#42D4F4"></i><i style="flex:3805;background:#F032E6"></i><i style="flex:2938;background:#BFEF45"></i><i style="flex:2573;background:#FABED4"></i><i style="flex:1545;background:#469990"></i>
+            </div>
+            <div class="foot">Example values from the curler figure in the docs. Your model will differ.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PIPELINE + SPEC -->
+    <section id="band">
+      <div class="card">
+        <h3>PROCESS · CLICK, ADJUST, PRINT <span>4 STEPS</span></h3>
+        <div class="pipe">
+          <div class="node on">
+            <div class="n"><span class="dot"><svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg></span><span class="idx">01</span></div>
+            <i class="wire"></i>
+            <b>Load</b><p>Drop or open one STL or 3MF.</p>
+            <div class="chips"><span>STL</span><span>3MF</span></div>
+          </div>
+          <div class="node">
+            <div class="n"><span class="dot"><svg viewBox="0 0 24 24"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9z"/><path d="M12 3v18M4 7.5l16 9"/></svg></span><span class="idx">02</span></div>
+            <i class="wire"></i>
+            <b>Auto split</b><p>Color-coded parts the moment it opens.</p>
+            <div class="chips"><span>AUTOMATIC</span></div>
+          </div>
+          <div class="node">
+            <div class="n"><span class="dot"><svg viewBox="0 0 24 24"><path d="M5 9 2 12l3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/></svg></span><span class="idx">03</span></div>
+            <i class="wire"></i>
+            <b>Adjust</b><p>Rename, recolor, move, add connectors, split to fit.</p>
+            <div class="chips"><span>FILAMENT</span><span>CONNECTORS</span></div>
+          </div>
+          <div class="node">
+            <div class="n"><span class="dot"><svg viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="1"/><path d="M7 14h10v7H7z"/></svg></span><span class="idx">04</span></div>
+            <i class="wire"></i>
+            <b>Print</b><p>Multi-part 3MF, or send straight to Orca.</p>
+            <div class="chips"><span>3MF</span><span>SEND TO ORCA</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="card specc">
+        <h3>SPECIFICATIONS <span>SHEET 1/1</span></h3>
+        <table class="spec">
+          <tr><td>INPUT</td><td>One mesh: STL or 3MF</td></tr>
+          <tr><td>SPLIT</td><td>Automatic on load <span class="m">· or from seeds, paint, shells</span></td></tr>
+          <tr><td>EDIT</td><td>Rename · recolor · filament · move/rotate/scale · connectors per seam · split to fit plates</td></tr>
+          <tr><td>OUTPUT</td><td>Multi-part 3MF <span class="ok">ORCASLICER</span> <span class="ok">BAMBU STUDIO</span></td></tr>
+          <tr><td>PRIVACY</td><td>Runs locally <span class="m">· AI part naming</span> <span class="opt">OPTIONAL · OFF</span></td></tr>
+        </table>
+      </div>
+    </section>
+
+    <!-- TITLE BLOCK -->
+    <footer id="foot">
+      <div><span class="k">REF</span>
+        <nav>
+          <a href="#">OrcaSlicer plugin</a>
+          <a href="#">Docs</a>
+          <a href="#">Claude Code plugin</a>
+          <a href="#">GitHub</a>
+        </nav>
+      </div>
+      <div class="official"><span class="k">BUILD</span><span>Official build by <a href="#">@dcarrigg</a>. Get it only from OrcaCloud (@dcarrigg) or GitHub.</span></div>
+      <div><span class="k">DWG</span><span class="mono" style="color:var(--mute);font-size:11px">MS-HOME-01</span></div>
+    </footer>
+  </div>
+</main>
+<script>
+  if (/plugin/.test(location.hash)) {
+    document.body.classList.add('plugin');
+    document.querySelectorAll('.where').forEach(e => e.textContent = 'inside OrcaSlicer');
+  } else {
+    document.querySelectorAll('.orca-only').forEach(e => e.remove());
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesh Splitter home: Maker studio</title>
+<style>
+/* Direction 4: Maker studio. Warm workshop dark that still sits inside OrcaSlicer's dark UI,
+   with filament-spool colors as accents and Orca's teal for the primary action. */
+:root {
+  color-scheme: dark;
+  --bg: #221F1D;          /* warm charcoal, pegboard */
+  --peg: rgba(255,236,214,.055);
+  --bar: #1A1817;
+  --surface: #2D2926;
+  --surface2: #37322E;
+  --raise: #3F3934;
+  --line: #48423C;
+  --fg: #F5EFE7;
+  --mute: #BDB3A8;
+  --dim: #8F867C;
+  --acc: #009688;
+  --acch: #26A69A;
+  /* filament spools */
+  --coral: #F2654B; --sun: #F6B93B; --teal: #1FA79A; --sky: #3D8BEA;
+  --grape: #8E5BD9; --mint: #5CC98A; --pink: #F07AAE; --orange: #F28C28; --slate: #59606E; --cream: #F1E6D2;
+  --r-lg: 22px; --r-md: 16px; --r-sm: 10px;
+  --shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 10px 30px -12px rgba(0,0,0,.55);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg);
+  background-image: radial-gradient(var(--peg) 1.6px, transparent 1.7px);
+  background-size: 22px 22px;
+  background-position: 11px 11px;
+  color: var(--fg);
+  font: 14px/1.45 Inter, system-ui, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+a { color: var(--acch); text-decoration: none; }
+a:hover { text-decoration: underline; }
+svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- app bar (web only) ---------- */
+#top { height: 44px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 20px; background: var(--bar); border-bottom: 1px solid #13110F; }
+#top img { width: 22px; height: 22px; border-radius: 6px; }
+#top b { font-size: 14px; font-weight: 600; letter-spacing: .1px; }
+#top .spools { display: flex; gap: 4px; margin-left: 6px; }
+#top .spools i { width: 6px; height: 6px; border-radius: 50%; }
+body.plugin #top { display: none; }
+
+/* ---------- layout ---------- */
+main { flex: 1; min-height: 0; width: 100%; max-width: 1440px; margin: 0 auto; padding: 28px 40px 18px; display: flex; flex-direction: column; gap: 26px; }
+.hero { display: grid; grid-template-columns: 1.32fr 1fr; grid-template-rows: minmax(0, 1fr); gap: 22px; height: 360px; flex: none; }
+
+/* ---------- drop zone ---------- */
+.drop { position: relative; border-radius: var(--r-lg); background:
+    radial-gradient(120% 90% at 18% 0%, rgba(246,185,59,.10), transparent 55%),
+    radial-gradient(90% 80% at 100% 100%, rgba(31,167,154,.10), transparent 60%),
+    var(--surface);
+  box-shadow: var(--shadow); padding: 34px 40px 26px; display: flex; flex-direction: column; overflow: hidden; }
+.drop > svg.border { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.drop > svg.border rect { fill: none; stroke: url(#filament); stroke-width: 2.5; stroke-dasharray: 11 9; width: calc(100% - 3px); height: calc(100% - 3px); animation: march 12s linear infinite; }
+@keyframes march { to { stroke-dashoffset: -400; } }
+.drop .eyebrow { display: inline-flex; align-items: center; gap: 8px; color: var(--mute); font-size: 13px; font-weight: 500; }
+.drop .eyebrow .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--sun); box-shadow: 0 0 0 4px rgba(246,185,59,.15); }
+.drop h1 { margin: 12px 0 10px; font: 700 40px/1.08 "Inter Display", Inter, system-ui, sans-serif; letter-spacing: -.6px; max-width: 450px; }
+.drop h1 em { font-style: normal; background: linear-gradient(90deg, var(--coral), var(--sun) 45%, var(--teal)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.drop p.lead { margin: 0; color: var(--mute); font-size: 16px; max-width: 430px; }
+.actions { display: flex; align-items: center; gap: 12px; margin-top: 24px; }
+.btn { appearance: none; border: 0; font: 600 15px/1 Inter, system-ui, sans-serif; color: var(--fg); background: var(--raise); border-radius: 12px; height: 46px; padding: 0 20px; display: inline-flex; align-items: center; gap: 9px; cursor: pointer; box-shadow: 0 1px 0 rgba(255,255,255,.07) inset, 0 3px 0 #1d1a18; transition: transform .12s, box-shadow .12s, background .12s; }
+.btn:hover { background: #48413B; }
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(255,255,255,.07) inset, 0 1px 0 #1d1a18; }
+.btn.primary { background: var(--acc); color: #fff; box-shadow: 0 1px 0 rgba(255,255,255,.22) inset, 0 3px 0 #00675D; }
+.btn.primary:hover { background: #07A394; }
+.btn .k { font: 500 12px/1 "JetBrains Mono", ui-monospace, monospace; color: rgba(255,255,255,.7); background: rgba(0,0,0,.18); padding: 4px 6px; border-radius: 6px; margin-left: 2px; }
+.btn.plate { display: none; }
+body.plugin .btn.plate { display: inline-flex; }
+.or { color: var(--dim); font-size: 13px; }
+.local { margin-top: auto; display: flex; align-items: center; gap: 9px; color: var(--mute); font-size: 13px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.06); }
+.local svg { color: var(--acch); }
+.local .sub { color: var(--dim); }
+
+/* spool cluster */
+.spoolart { position: absolute; right: 30px; top: 50%; width: 260px; height: 250px; transform: translateY(-58%); pointer-events: none; }
+.spoolart .s { position: absolute; filter: drop-shadow(0 12px 14px rgba(0,0,0,.45)); }
+.spoolart .s svg { display: block; width: 100%; height: 100%; }
+.spoolart .s1 { width: 132px; height: 132px; right: 92px; top: 18px; animation: bob 6s ease-in-out infinite; }
+.spoolart .s2 { width: 104px; height: 104px; right: 6px; top: 96px; animation: bob 6s ease-in-out -2s infinite; }
+.spoolart .s3 { width: 86px; height: 86px; right: 148px; top: 146px; animation: bob 6s ease-in-out -4s infinite; }
+.spoolart .s svg .hub { transform-origin: 50% 50%; animation: spin 18s linear infinite; }
+@keyframes bob { 50% { transform: translateY(-6px); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spoolart .strand { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+/* ---------- how it works ---------- */
+.how { border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow); padding: 20px 20px 18px; display: flex; flex-direction: column; min-width: 0; }
+.how header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+.how h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.how header span { color: var(--dim); font-size: 12.5px; }
+.screen { position: relative; flex: 1; min-height: 0; border-radius: 12px; overflow: hidden; background: #1E2024; border: 1px solid #141518; }
+.screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 40%; display: block; }
+.screen .live { position: absolute; left: 10px; top: 10px; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: #fff; background: rgba(20,18,17,.72); backdrop-filter: blur(6px); padding: 5px 9px 5px 8px; border-radius: 999px; }
+.screen .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--coral); animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.steps { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+.step { position: relative; border-radius: 12px; padding: 10px 11px 12px; background: var(--surface2); overflow: hidden; }
+.step .n { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14px; }
+.step .n b { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; color: #231F1C; background: var(--c); }
+.step p { margin: 4px 0 0; color: var(--mute); font-size: 12px; line-height: 1.35; }
+.step .bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--c); transform-origin: left; transform: scaleX(0); animation: fill 9s linear infinite; }
+.step:nth-child(1) { --c: var(--coral); } .step:nth-child(2) { --c: var(--sun); } .step:nth-child(3) { --c: var(--teal); }
+.step:nth-child(2) .bar { animation-name: fill2; } .step:nth-child(3) .bar { animation-name: fill3; }
+@keyframes fill  { 0% { transform: scaleX(0); } 33.3% { transform: scaleX(1); } 33.4%, 100% { transform: scaleX(0); } }
+@keyframes fill2 { 0%, 33.3% { transform: scaleX(0); } 66.6% { transform: scaleX(1); } 66.7%, 100% { transform: scaleX(0); } }
+@keyframes fill3 { 0%, 66.6% { transform: scaleX(0); } 99.9% { transform: scaleX(1); } 100% { transform: scaleX(0); } }
+
+/* ---------- section heads ---------- */
+.sec-h { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.sec-h h2 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.1px; }
+.sec-h .tag { color: var(--dim); font-size: 13px; }
+.sec-h .sp { flex: 1; }
+.sec-h a { font-size: 13px; font-weight: 500; }
+.sec-h .chip { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(var(--coral) 0 25%, var(--sun) 0 50%, var(--teal) 0 75%, var(--sky) 0); position: relative; }
+.sec-h .chip::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--bg); }
+
+/* ---------- example cards ---------- */
+.examples .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.ex { --c: var(--sun); position: relative; border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow); cursor: pointer; transition: transform .22s cubic-bezier(.2,.8,.2,1.2), box-shadow .22s, background .22s; outline: 0; }
+.ex .stage { position: relative; height: 188px; border-radius: var(--r-md) var(--r-md) 0 0; overflow: hidden;
+  background: radial-gradient(70% 70% at 50% 62%, color-mix(in srgb, var(--c) 22%, transparent), transparent 70%), var(--surface2); }
+.ex .stage::after { content: ""; position: absolute; left: 50%; bottom: 14px; width: 48%; height: 14px; transform: translateX(-50%); border-radius: 50%; background: rgba(0,0,0,.35); filter: blur(6px); }
+.ex .stage img { position: absolute; left: 50%; top: 50%; height: 92%; transform: translate(-50%, -50%); z-index: 1; transition: opacity .35s, transform .45s cubic-bezier(.2,.8,.2,1.2); }
+.ex .after { opacity: 0; transform: translate(-50%, -50%) scale(.96); }
+.ex .badge { position: absolute; z-index: 2; left: 12px; top: 12px; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 999px; background: rgba(26,24,23,.72); backdrop-filter: blur(6px); color: var(--mute); }
+.ex .badge .b2 { display: none; color: var(--fg); }
+.ex .mini { position: absolute; z-index: 2; left: 12px; bottom: 12px; width: 58px; height: 58px; border-radius: 12px; background: rgba(26,24,23,.6); border: 1px solid rgba(255,255,255,.08); opacity: 0; transform: scale(.6); transform-origin: left bottom; transition: opacity .3s .1s, transform .35s .1s cubic-bezier(.2,.8,.2,1.3); }
+.ex .mini img { position: static; width: 100%; height: 100%; transform: none; object-fit: contain; padding: 4px; }
+.ex .mini span { position: absolute; left: 0; right: 0; bottom: -18px; text-align: center; font-size: 10.5px; color: var(--mute); }
+.ex .info { display: flex; align-items: center; gap: 10px; padding: 12px 14px 14px; }
+.ex .info .t { flex: 1; min-width: 0; }
+.ex .info b { display: block; font-size: 15px; font-weight: 650; }
+.ex .info small { display: block; color: var(--dim); font-size: 12.5px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ex .dots { display: flex; margin-top: 6px; height: 12px; }
+.ex .dots i { width: 12px; height: 12px; border-radius: 50%; margin-right: -3px; border: 2px solid var(--surface); }
+.ex .go { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--raise); color: var(--mute); transition: background .2s, color .2s, width .25s; flex: none; overflow: hidden; white-space: nowrap; font-weight: 600; font-size: 13.5px; }
+.ex .go span { display: none; }
+
+.ex:hover, .ex.is-hover, .ex:focus-visible { transform: translateY(-6px) rotate(-.6deg); background: #332E2A; box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 22px 40px -16px rgba(0,0,0,.7), 0 0 0 2px color-mix(in srgb, var(--c) 70%, transparent); }
+.ex:hover .after, .ex.is-hover .after, .ex:focus-visible .after { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+.ex:hover .before, .ex.is-hover .before, .ex:focus-visible .before { opacity: 0; }
+.ex:hover .mini, .ex.is-hover .mini, .ex:focus-visible .mini { opacity: 1; transform: none; }
+.ex:hover .badge .b1, .ex.is-hover .badge .b1 { display: none; }
+.ex:hover .badge .b2, .ex.is-hover .badge .b2 { display: inline; }
+.ex:hover .go, .ex.is-hover .go { width: 104px; border-radius: 999px; background: var(--acc); color: #fff; gap: 6px; display: flex; justify-content: center; }
+.ex:hover .go span, .ex.is-hover .go span { display: inline; }
+
+/* ---------- recent ---------- */
+.lower { display: grid; grid-template-columns: 1fr; gap: 26px; }
+.recent .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.rc { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); cursor: pointer; min-width: 0; transition: background .15s; }
+.rc:hover { background: var(--surface2); }
+.rc .th { width: 52px; height: 52px; border-radius: 10px; overflow: hidden; flex: none; background: #4B4B53; }
+.rc .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rc .t { min-width: 0; flex: 1; }
+.rc b { display: block; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc small { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 12px; white-space: nowrap; }
+.rc small .sw { display: inline-flex; }
+.rc small .sw i { width: 8px; height: 8px; border-radius: 50%; margin-right: -2px; box-shadow: 0 0 0 1.5px var(--surface); }
+.rc .open { color: var(--dim); }
+
+/* ---------- footer ---------- */
+footer { margin-top: auto; display: flex; align-items: center; gap: 20px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.06); font-size: 13px; color: var(--dim); }
+footer nav { display: flex; gap: 18px; }
+footer nav a { display: inline-flex; align-items: center; gap: 6px; color: var(--mute); }
+footer nav a svg { color: var(--dim); width: 14px; height: 14px; }
+footer nav a:hover { color: var(--acch); }
+footer .sp { flex: 1; }
+footer .official a { color: var(--acch); }
+
+/* fake cursor for the hover screenshot */
+.cursor { position: absolute; z-index: 5; width: 22px; height: 26px; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+
+/* ---------- plugin tab (1280x760, no app bar) ---------- */
+body.plugin main { padding: 20px 28px 12px; gap: 18px; }
+body.plugin .hero { height: 304px; gap: 18px; grid-template-columns: 1.3fr 1fr; }
+body.plugin .drop { padding: 26px 30px 18px; }
+body.plugin .drop h1 { font-size: 32px; margin: 10px 0 8px; max-width: 430px; }
+body.plugin .drop p.lead { font-size: 14.5px; max-width: 430px; }
+body.plugin .local .sub { display: none; }
+body.plugin .actions { margin-top: 18px; gap: 10px; }
+body.plugin .btn { height: 42px; font-size: 14px; padding: 0 16px; }
+body.plugin .spoolart { transform: translateY(-60%) scale(.72); transform-origin: right center; right: 18px; }
+body.plugin .how { padding: 14px 14px 12px; }
+body.plugin .how header { margin-bottom: 9px; }
+body.plugin .steps { margin-top: 9px; gap: 6px; }
+body.plugin .step { padding: 8px 9px 10px; }
+body.plugin .step p { font-size: 11.5px; }
+body.plugin .sec-h { margin-bottom: 10px; }
+body.plugin .sec-h h2 { font-size: 16px; }
+body.plugin .examples .grid { gap: 14px; }
+body.plugin .ex .stage { height: 138px; }
+body.plugin .ex .mini { width: 46px; height: 46px; }
+body.plugin .ex .info { padding: 9px 12px 11px; }
+body.plugin .ex .info b { font-size: 14px; }
+body.plugin .ex .go { width: 34px; height: 34px; }
+body.plugin .ex.is-hover .go, body.plugin .ex:hover .go { width: 96px; }
+body.plugin .lower { grid-template-columns: 1fr; }
+body.plugin .recent .row { gap: 10px; }
+body.plugin .rc { padding: 6px 10px 6px 6px; }
+body.plugin .rc .th { width: 42px; height: 42px; }
+body.plugin footer { padding-top: 10px; font-size: 12.5px; gap: 14px; }
+body.plugin footer nav { gap: 14px; }
+.only-plugin { display: none; } body.plugin .only-plugin { display: inline-flex; } body.plugin .only-web { display: none; }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="filament" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F2654B"/><stop offset=".33" stop-color="#F6B93B"/><stop offset=".66" stop-color="#1FA79A"/><stop offset="1" stop-color="#3D8BEA"/>
+    </linearGradient>
+    <!-- front view of a filament spool; filament color comes from currentColor -->
+    <symbol id="spool" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="48" fill="#3A3531"/>
+      <circle cx="50" cy="50" r="48" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>
+      <circle cx="50" cy="50" r="41" fill="currentColor"/>
+      <g fill="none" stroke="rgba(0,0,0,.16)" stroke-width="1"><circle cx="50" cy="50" r="37"/><circle cx="50" cy="50" r="33"/><circle cx="50" cy="50" r="29"/><circle cx="50" cy="50" r="25"/></g>
+      <path d="M50 9a41 41 0 0 1 35 20" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3" stroke-linecap="round"/>
+      <g class="hub">
+        <circle cx="50" cy="50" r="21" fill="#DCD3C7"/>
+        <circle cx="50" cy="50" r="7" fill="#2A2623"/>
+        <circle cx="50" cy="35" r="4.5" fill="#B9AFA3"/><circle cx="63" cy="57.5" r="4.5" fill="#B9AFA3"/><circle cx="37" cy="57.5" r="4.5" fill="#B9AFA3"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<div id="top">
+  <img src="../../../docs/assets/logo.png" alt="">
+  <b>Mesh Splitter</b>
+  <span class="spools" aria-hidden="true"><i style="background:var(--coral)"></i><i style="background:var(--sun)"></i><i style="background:var(--teal)"></i></span>
+</div>
+
+<main>
+  <section class="hero">
+    <!-- Drop zone: primary action -->
+    <div class="drop" id="drop">
+      <svg class="border" aria-hidden="true"><rect x="1.5" y="1.5" rx="21" ry="21"/></svg>
+      <span class="eyebrow"><span class="dot"></span>Welcome to Mesh Splitter</span>
+      <h1>Drop a model, get <em>printable parts</em>.</h1>
+      <p class="lead">Drop an STL or 3MF here. It splits into color-coded parts on load, ready to recolor, tweak and print.</p>
+      <div class="actions">
+        <button class="btn primary"><svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open a model…<span class="k only-web">Ctrl O</span></button>
+        <button class="btn plate"><svg class="i" viewBox="0 0 24 24"><path d="M3 16l9 4 9-4-9-4z"/><path d="M12 12V4m-3 3 3-3 3 3"/></svg>From plate</button>
+        <span class="or">or drag a file onto this page</span>
+      </div>
+      <div class="local">
+        <svg class="i" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <span>Everything runs locally <span class="only-web">in your browser</span><span class="only-plugin">on this computer</span>. Nothing is uploaded unless you turn on AI naming<span class="sub"> (local models work too, via <a href="#">LM Studio</a>)</span>.</span>
+      </div>
+      <div class="spoolart" aria-hidden="true">
+        <div class="s s1" style="color:var(--coral)"><svg><use href="#spool"/></svg></div>
+        <div class="s s2" style="color:var(--teal)"><svg><use href="#spool"/></svg></div>
+        <div class="s s3" style="color:var(--sun)"><svg><use href="#spool"/></svg></div>
+      </div>
+    </div>
+
+    <!-- How it works -->
+    <div class="how">
+      <header><h2>How it works</h2><span>About a minute, start to plate</span></header>
+      <div class="screen">
+        <img src="../../../docs/demo.gif" alt="Mesh Splitter splitting a curling stone figure into parts">
+        <span class="live"><i></i>Demo</span>
+      </div>
+      <div class="steps">
+        <div class="step"><div class="n"><b>1</b>Click</div><p>Drop or pick a model. Parts appear on load.</p><span class="bar"></span></div>
+        <div class="step"><div class="n"><b>2</b>Adjust</div><p>Rename, recolor, move, add connectors.</p><span class="bar"></span></div>
+        <div class="step"><div class="n"><b>3</b>Print</div><p><span class="only-web">Export a multi-part 3MF.</span><span class="only-plugin">Send to Orca or export 3MF.</span></p><span class="bar"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="examples">
+    <div class="sec-h"><span class="chip"></span><h2>Try an example</h2><span class="tag">One click opens it, already split.</span><span class="sp"></span><a href="#">More examples in the docs →</a></div>
+    <div class="grid">
+      <div class="ex" tabindex="0" style="--c:var(--orange)">
+        <div class="stage">
+          <span class="badge"><span class="b1">1 mesh</span><span class="b2">9 parts</span></span>
+          <img class="before" src="assets/bear-before.png" alt="">
+          <img class="after" src="assets/bear-after.png" alt="">
+          <div class="mini"><img src="assets/bear-before.png" alt=""></div>
+        </div>
+        <div class="info"><div class="t"><b>Teddy bear</b><small>Soft shapes, 9 parts</small>
+          <div class="dots"><i style="background:var(--orange)"></i><i style="background:var(--sun)"></i><i style="background:var(--cream)"></i><i style="background:var(--grape)"></i><i style="background:var(--coral)"></i><i style="background:var(--teal)"></i></div></div>
+          <span class="go"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></svg><span>Split it</span></span></div>
+      </div>
+      <div class="ex is-hover" tabindex="0" style="--c:var(--sky)" id="hovered">
+        <div class="stage">
+          <span class="badge"><span class="b1">1 mesh</span><span class="b2">12 parts</span></span>
+          <img class="before" src="assets/robot-before.png" alt="">
+          <img class="after" src="assets/robot-after.png" alt="">
+          <div class="mini"><img src="assets/robot-before.png" alt=""></div>
+        </div>
+        <div class="info"><div class="t"><b>Robot</b><small>Boxy joints, 12 parts</small>
+          <div class="dots"><i style="background:var(--sky)"></i><i style="background:var(--coral)"></i><i style="background:var(--teal)"></i><i style="background:var(--sun)"></i><i style="background:var(--orange)"></i><i style="background:var(--grape)"></i><i style="background:var(--pink)"></i><i style="background:var(--slate)"></i></div></div>
+          <span class="go"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></svg><span>Split it</span></span></div>
+      </div>
+      <div class="ex" tabindex="0" style="--c:var(--coral)">
+        <div class="stage">
+          <span class="badge"><span class="b1">1 mesh</span><span class="b2">7 parts</span></span>
+          <img class="before" src="assets/rocket-before.png" alt="">
+          <img class="after" src="assets/rocket-after.png" alt="">
+          <div class="mini"><img src="assets/rocket-before.png" alt=""></div>
+        </div>
+        <div class="info"><div class="t"><b>Rocket</b><small>Fins and a stand, 7 parts</small>
+          <div class="dots"><i style="background:var(--cream)"></i><i style="background:var(--coral)"></i><i style="background:var(--sky)"></i><i style="background:var(--sun)"></i><i style="background:var(--slate)"></i></div></div>
+          <span class="go"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></svg><span>Split it</span></span></div>
+      </div>
+      <div class="ex" tabindex="0" style="--c:var(--pink)">
+        <div class="stage">
+          <span class="badge"><span class="b1">1 mesh</span><span class="b2">10 parts</span></span>
+          <img class="before" src="assets/curler-before.png" alt="">
+          <img class="after" src="assets/curler-after.png" alt="">
+          <div class="mini"><img src="assets/curler-before.png" alt=""></div>
+        </div>
+        <div class="info"><div class="t"><b>Curler</b><small>Detailed figure, 10 parts</small>
+          <div class="dots"><i style="background:#E8204A"></i><i style="background:#3CB54A"></i><i style="background:#4466E0"></i><i style="background:#F5883A"></i><i style="background:#9126B8"></i><i style="background:#40D0F0"></i><i style="background:#F8BBD0"></i></div></div>
+          <span class="go"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></svg><span>Split it</span></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="recent">
+    <div class="sec-h"><svg class="i" viewBox="0 0 24 24" style="color:var(--sun)"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h2>Recent</h2><span class="tag">Kept on this device</span><span class="sp"></span><a href="#">Clear</a></div>
+    <div class="row">
+      <div class="rc"><div class="th"><img src="../../../docs/examples/img/bear-wave.png" alt="" style="object-position:40% 30%"></div>
+        <div class="t"><b>teddy_wave.3mf</b><small><span class="sw"><i style="background:var(--orange)"></i><i style="background:var(--sun)"></i><i style="background:var(--teal)"></i></span>9 parts · 2 hours ago</small></div></div>
+      <div class="rc"><div class="th"><img src="../../../docs/examples/img/robot-crown.png" alt="" style="object-position:50% 25%"></div>
+        <div class="t"><b>robot_crown.stl</b><small><span class="sw"><i style="background:var(--sun)"></i><i style="background:var(--sky)"></i><i style="background:var(--coral)"></i></span>13 parts · Yesterday</small></div></div>
+      <div class="rc"><div class="th"><img src="../../../docs/examples/img/rocket-lift-off.png" alt="" style="object-position:50% 35%"></div>
+        <div class="t"><b>rocket_liftoff.stl</b><small><span class="sw"><i style="background:var(--cream)"></i><i style="background:var(--coral)"></i></span>7 parts · Nov 28</small></div></div>
+      <div class="rc"><div class="th" style="background:#202329"><img src="assets/curler-after.png" alt="" style="object-fit:contain;padding:3px"></div>
+        <div class="t"><b>curler.stl</b><small><span class="sw"><i style="background:#E8204A"></i><i style="background:#3CB54A"></i><i style="background:#4466E0"></i></span>10 parts · Nov 24</small></div></div>
+    </div>
+  </section>
+
+  <footer>
+    <nav>
+      <a href="#" class="only-web"><svg class="i" viewBox="0 0 24 24"><path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/></svg>OrcaSlicer plugin</a>
+      <a href="#" class="only-plugin"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Web app</a>
+      <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2z"/><path d="M8 7h6"/></svg>Docs</a>
+      <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="m8 9-4 3 4 3m8-6 4 3-4 3M14 5l-4 14"/></svg>Claude Code plugin</a>
+      <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M9 19c-4 1.5-4-2-6-2.5m12 4.5v-3.5a3 3 0 0 0-.9-2.4c3-.3 6.1-1.5 6.1-6.6a5.2 5.2 0 0 0-1.4-3.6 4.8 4.8 0 0 0-.1-3.6s-1.1-.3-3.7 1.4a12.8 12.8 0 0 0-6.7 0C5.7 1.6 4.6 1.9 4.6 1.9a4.8 4.8 0 0 0-.1 3.6A5.2 5.2 0 0 0 3 9.1c0 5.1 3.1 6.3 6.1 6.6a3 3 0 0 0-.9 2.4V22"/></svg>GitHub</a>
+    </nav>
+    <span class="sp"></span>
+    <span class="official">Official build by <a href="#">@dcarrigg</a>. Get it only from OrcaCloud (@dcarrigg) or GitHub.</span>
+  </footer>
+</main>
+
+<svg class="cursor" id="cursor" viewBox="0 0 22 26" aria-hidden="true" hidden><path d="M2 2v19l5-4.5 3.4 7.4 3.3-1.5-3.3-7.2H17z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  if (q.get('mode') === 'plugin') document.body.classList.add('plugin');
+  // Static screenshots: keep the robot card in its hover state and draw a cursor on its button.
+  if (q.get('shot')) {
+    const go = document.querySelector('#hovered .go'), c = document.getElementById('cursor');
+    requestAnimationFrame(() => setTimeout(() => {
+      const r = go.getBoundingClientRect();
+      c.hidden = false; c.style.left = (r.left + r.width * .86) + 'px'; c.style.top = (r.top + r.height * .55) + 'px';
+    }, 400));
+  } else {
+    // Live page: only real :hover drives the hover state.
+    document.querySelectorAll('.ex.is-hover').forEach(e => e.classList.remove('is-hover'));
+  }
+</script>
+</body>
+</html>

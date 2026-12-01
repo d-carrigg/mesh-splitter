@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesh Splitter</title>
+<!--
+  Direction 03, "Apple minimal".
+  One page, two skins: light for the hosted web app, dark inside OrcaSlicer (?mode=plugin).
+  Debug params for screenshots: ?mode=plugin  ?still (freeze on the split frame)  ?drag (show the drag-over state)
+-->
+<style>
+:root {
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter Display", "Inter", "Segoe UI Variable Display", system-ui, sans-serif;
+  --text: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+  /* light (web) */
+  --bg: #FBFBFD;
+  --fg: #1D1D1F;
+  --fg2: #6E6E73;
+  --fg3: #86868B;
+  --hair: #E8E8ED;
+  --acc: #00897B;      /* Orca teal, deepened for contrast on white (4.6:1) */
+  --acc-hover: #00796B;
+  --on-acc: #FFFFFF;
+  --ghost: rgba(0,0,0,.05);
+  --ghost-hover: rgba(0,0,0,.08);
+  --shadow: rgba(0,0,0,.20);
+  --bar: rgba(251,251,253,.8);
+  --drop: rgba(0,137,123,.06);
+}
+body.plugin {
+  /* dark (inside OrcaSlicer): sits on Orca's own panel color so the tab feels native */
+  --bg: #2D2D31;
+  --fg: #EFEFF0;
+  --fg2: #B2B3B5;
+  --fg3: #8E8E93;
+  --hair: #3C3C42;
+  --acc: #009688;
+  --acc-hover: #26A69A;
+  --ghost: rgba(255,255,255,.07);
+  --ghost-hover: rgba(255,255,255,.11);
+  --shadow: rgba(0,0,0,.55);
+  --drop: rgba(38,166,154,.08);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 400 15px/1.45 var(--text);
+  -webkit-font-smoothing: antialiased;
+  display: flex; flex-direction: column;
+}
+a { color: inherit; text-decoration: none; }
+a:hover { color: var(--fg); }
+
+/* Web app bar: present because the app needs it once a model is open. On the empty page it carries the name and nothing else. */
+#bar {
+  height: 48px; flex: none; display: flex; align-items: center; gap: 9px; padding: 0 22px;
+  background: var(--bar); backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--hair);
+  font: 600 14px/1 var(--font); letter-spacing: -.01em;
+}
+#bar img { width: 22px; height: 22px; border-radius: 6px; }
+body.plugin #bar { display: none; }
+
+/* The whole page is the drop target. */
+main {
+  flex: 1; position: relative; min-height: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 24px 24px 0;
+}
+main::after { /* drag-over state: a quiet full-bleed wash and a hairline inset, nothing dashed */
+  content: ""; position: absolute; inset: 14px; border-radius: 22px;
+  border: 1.5px solid var(--acc); background: var(--drop);
+  opacity: 0; transform: scale(.985); transition: opacity .2s, transform .2s; pointer-events: none;
+}
+body.dragging main::after { opacity: 1; transform: none; }
+
+/* Hero: the split model, floating. */
+.hero { position: relative; width: var(--hero-w); height: var(--hero-h); margin-bottom: var(--hero-gap); }
+.hero img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+  animation: float 7s ease-in-out infinite;
+}
+.hero::after { /* soft contact shadow */
+  content: ""; position: absolute; left: 50%; bottom: calc(var(--hero-h) * -0.06);
+  width: 62%; height: calc(var(--hero-h) * 0.07); transform: translateX(-50%);
+  background: radial-gradient(closest-side, var(--shadow), transparent);
+  filter: blur(6px); animation: shadow 7s ease-in-out infinite;
+}
+@keyframes float { 50% { transform: translateY(-8px); } }
+@keyframes shadow { 50% { transform: translateX(-50%) scale(.9); opacity: .75; } }
+body.still .hero img, body.still .hero::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .hero img, .hero::after { animation: none; } }
+
+h1 {
+  margin: 0; font: 600 var(--h1)/1.02 var(--font); letter-spacing: -.035em;
+}
+.lede { margin: var(--lede-gap) 0 0; font: 400 var(--lede)/1.35 var(--font); letter-spacing: -.01em; color: var(--fg2); max-width: 30em; }
+
+.actions { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: var(--act-gap); }
+.pill {
+  font: 500 16px/1 var(--text); letter-spacing: -.005em; border: 0; cursor: pointer;
+  height: 46px; padding: 0 26px; border-radius: 999px;
+  background: var(--acc); color: var(--on-acc); transition: background .15s, transform .1s;
+}
+.pill:hover { background: var(--acc-hover); }
+.pill:active { transform: scale(.98); }
+.pill.ghost { background: var(--ghost); color: var(--fg); }
+.pill.ghost:hover { background: var(--ghost-hover); }
+.pill:focus-visible { outline: 3px solid color-mix(in srgb, var(--acc) 45%, transparent); outline-offset: 2px; }
+#fromPlate { display: none; }
+body.plugin #fromPlate { display: inline-block; }
+
+.hint { margin-top: 16px; font-size: 13.5px; color: var(--fg3); }
+.hint a { color: var(--acc); }
+body.plugin .hint a { color: var(--acc-hover); }
+.hint a:hover { text-decoration: underline; }
+
+/* Footer: everything secondary, small and gray, in one quiet block. */
+footer {
+  flex: none; display: flex; flex-direction: column; align-items: center; gap: 7px;
+  padding: 0 24px var(--foot-pad); font-size: 12px; color: var(--fg3); text-align: center;
+}
+footer .local { display: flex; align-items: center; gap: 6px; color: var(--fg2); }
+footer .local svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+footer nav { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+footer nav a + a::before { content: "·"; margin-right: 6px; color: var(--fg3); opacity: .6; }
+footer .official { opacity: .8; }
+footer .official a { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: 2px; }
+
+/* Sizes: web */
+body { --hero-w: 400px; --hero-h: 440px; --hero-gap: 52px; --h1: 76px; --lede: 22px; --lede-gap: 16px; --act-gap: 34px; --foot-pad: 26px; }
+/* Sizes: OrcaSlicer tab, ~1280x760 */
+body.plugin { --hero-w: 250px; --hero-h: 274px; --hero-gap: 34px; --h1: 56px; --lede: 18px; --lede-gap: 12px; --act-gap: 26px; --foot-pad: 20px; }
+body.plugin .hint { margin-top: 13px; }
+@media (max-height: 820px) { body:not(.plugin) { --hero-w: 300px; --hero-h: 330px; --hero-gap: 40px; --h1: 60px; } }
+@media (max-width: 560px) { body { --h1: 46px; --lede: 18px; --hero-w: 240px; --hero-h: 264px; } .actions { flex-direction: column; } }
+</style>
+</head>
+<body>
+<header id="bar"><img src="../../../docs/assets/logo.png" alt="">Mesh Splitter</header>
+
+<main id="drop">
+  <div class="hero" aria-hidden="true"><img id="heroImg" src="hero/robot-11.webp" alt=""></div>
+  <h1>Click. Adjust. Print.</h1>
+  <p class="lede">Drop in one mesh. Get color-coded parts, ready to print.</p>
+  <div class="actions">
+    <button class="pill" id="dropOpen">Open a model</button>
+    <button class="pill ghost" id="fromPlate">From plate</button>
+  </div>
+  <p class="hint">STL or 3MF. Drop it anywhere, or <a href="#" id="tryExample">try the robot</a>.</p>
+</main>
+
+<footer>
+  <span class="local"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+    <span>Runs <span id="whereLocal">in your browser</span>. Nothing is uploaded unless you turn on AI naming.</span></span>
+  <nav>
+    <a id="linkOther" href="https://github.com/d-carrigg/mesh-splitter#install-in-orcaslicer">OrcaSlicer plugin</a>
+    <a href="https://d-carrigg.github.io/mesh-splitter/">Docs</a>
+    <a href="https://d-carrigg.github.io/mesh-splitter/features/claude-code/">Claude Code plugin</a>
+    <a href="https://github.com/d-carrigg/mesh-splitter">GitHub</a>
+  </nav>
+  <span class="official">Official build by <a href="https://github.com/d-carrigg/mesh-splitter#official-releases">@dcarrigg</a>. Get it only from OrcaCloud (@dcarrigg) or GitHub.</span>
+</footer>
+
+<script>
+const q = new URLSearchParams(location.search);
+const plugin = q.get('mode') === 'plugin';
+if (plugin) {
+  document.body.classList.add('plugin');
+  document.getElementById('whereLocal').textContent = 'in Orca';
+  const other = document.getElementById('linkOther');
+  other.textContent = 'Web app';
+  other.href = 'https://splitmesh.carrigg.dev/';
+}
+if (q.has('still')) document.body.classList.add('still');
+if (q.has('drag')) document.body.classList.add('dragging');
+
+/* Whole-page drop target. */
+let depth = 0;
+addEventListener('dragenter', e => { e.preventDefault(); if (++depth === 1) document.body.classList.add('dragging'); });
+addEventListener('dragleave', () => { if (--depth === 0) document.body.classList.remove('dragging'); });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); depth = 0; document.body.classList.remove('dragging'); });
+
+/* Hero: the robot comes apart into its parts, holds, and goes back together.
+   12 pre-rendered frames of examples/robot (built later with three.js from the real split). */
+const N = 12, frames = [...Array(N)].map((_, i) => `hero/robot-${String(i).padStart(2, '0')}.webp`);
+frames.forEach(src => { new Image().src = src; });
+const img = document.getElementById('heroImg');
+const still = q.has('still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!still) {
+  const hold0 = 1400, move = 1100, hold1 = 2600, cycle = 2 * (hold0 + move) + hold1 - hold0;
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  let last = -1, t0 = performance.now();
+  (function tick(now) {
+    const t = (now - t0) % (hold0 + move + hold1 + move);
+    let k;
+    if (t < hold0) k = 0;
+    else if (t < hold0 + move) k = ease((t - hold0) / move);
+    else if (t < hold0 + move + hold1) k = 1;
+    else k = 1 - ease((t - hold0 - move - hold1) / move);
+    const f = Math.round(k * (N - 1));
+    if (f !== last) { img.src = frames[f]; last = f; }
+    requestAnimationFrame(tick);
+  })(t0);
+}
+</script>
+</body>
+</html>
