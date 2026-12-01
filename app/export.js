@@ -312,3 +312,59 @@ ${cfg.join("\n")}
   }, { level: 6 });
   return { out, parts: kept };
 }
+
+// Pieces laid out on plates, as an OrcaSlicer / Bambu Studio project: each piece its own object (one part, on its
+// filament) at its place on its plate, the plates listed in Metadata/model_settings.config the way those slicers write
+// them, and the printer settings in Metadata/project_settings.config, so opening the file (File > Open, or Open as
+// project) keeps every plate and position. pieces: [{ name, filament, soup (closed, in its plate's bed coordinates),
+// plate (0-based) }]. opts.bed: { w, d } (mm); opts.settings: the project settings (JSON object) to write.
+// Returns { out: zip bytes, plates: number of plates }.
+export const PLATE_GAP = 1 / 5; // OrcaSlicer's LOGICAL_PART_PLATE_GAP: plates sit 1.2 bed widths apart
+export function plateOrigin(k, n, bed) { // PartPlateList::compute_shape_position
+  const root = Math.sqrt(Math.max(1, n)), cols = Math.round(root) + (root > Math.round(root) ? 1 : 0);
+  return [(k % cols) * bed.w * (1 + PLATE_GAP), -Math.floor(k / cols) * bed.d * (1 + PLATE_GAP)];
+}
+export function plates3MF(name, pieces, opts = {}) {
+  const bed = opts.bed || { w: 256, d: 256 }, n = Math.max(1, ...pieces.map((p) => p.plate + 1));
+  const objs = [], items = [], cfg = [], byPlate = Array.from({ length: n }, () => []);
+  let id = 1;
+  for (const p of pieces) {
+    const w = weld(p.soup, soupIndex(p.soup)), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < w.pos.length; i += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], w.pos[i+c]); hi[c] = Math.max(hi[c], w.pos[i+c]); }
+    const c = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]], v = [], t = [];
+    for (let i = 0; i < w.pos.length; i += 3) v.push(`<vertex x="${num(w.pos[i] - c[0])}" y="${num(w.pos[i+1] - c[1])}" z="${num(w.pos[i+2] - c[2])}"/>`);
+    for (let i = 0; i < w.tri.length; i += 3) if (w.tri[i] !== w.tri[i+1] && w.tri[i+1] !== w.tri[i+2] && w.tri[i] !== w.tri[i+2])
+      t.push(`<triangle v1="${w.tri[i]}" v2="${w.tri[i+1]}" v3="${w.tri[i+2]}"/>`);
+    if (!t.length) continue;
+    const mesh = id, obj = id + 1; id += 2;
+    const [ox, oy] = plateOrigin(p.plate, n, bed);
+    objs.push(`  <object id="${mesh}" type="model">\n   <mesh>\n    <vertices>\n${v.join("\n")}\n    </vertices>\n    <triangles>\n${t.join("\n")}\n    </triangles>\n   </mesh>\n  </object>`);
+    objs.push(`  <object id="${obj}" type="model" name="${xmlEsc(p.name)}">\n   <components>\n    <component objectid="${mesh}"/>\n   </components>\n  </object>`);
+    items.push(`  <item objectid="${obj}" transform="1 0 0 0 1 0 0 0 1 ${num(c[0] + ox)} ${num(c[1] + oy)} ${num(c[2])}" printable="1"/>`);
+    cfg.push(`  <object id="${obj}">\n    <metadata key="name" value="${xmlEsc(p.name)}"/>\n    <metadata key="extruder" value="${p.filament}"/>\n    <part id="${mesh}" subtype="normal_part">\n      <metadata key="name" value="${xmlEsc(p.name)}"/>\n      <metadata key="extruder" value="${p.filament}"/>\n    </part>\n  </object>`);
+    byPlate[p.plate].push(obj);
+  }
+  if (!items.length) throw new Error("No pieces with printable triangles to export.");
+  const plates = byPlate.map((ids, k) => `  <plate>\n    <metadata key="plater_id" value="${k + 1}"/>\n    <metadata key="plater_name" value=""/>\n    <metadata key="locked" value="false"/>\n` +
+    ids.map((o) => `    <model_instance>\n      <metadata key="object_id" value="${o}"/>\n      <metadata key="instance_id" value="0"/>\n      <metadata key="identify_id" value="${o}"/>\n    </model_instance>\n`).join("") + "  </plate>");
+  const model = `<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+ <metadata name="Application">MeshSplitter</metadata>
+ <metadata name="Title">${xmlEsc(name)}</metadata>
+ <resources>
+${objs.join("\n")}
+ </resources>
+ <build>
+${items.join("\n")}
+ </build>
+</model>`;
+  const config = `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n${cfg.join("\n")}\n${plates.join("\n")}\n</config>`;
+  const files = {
+    "[Content_Types].xml": CONTENT_TYPES('<Default Extension="config" ContentType="text/xml"/>'),
+    "_rels/.rels": RELS(),
+    "3D/3dmodel.model": strToU8(model),
+    "Metadata/model_settings.config": strToU8(config),
+  };
+  if (opts.settings) files["Metadata/project_settings.config"] = strToU8(JSON.stringify(opts.settings, null, 4));
+  return { out: zipSync(files, { level: 6 }), plates: n };
+}

@@ -14,6 +14,6 @@ export { DEFAULTS, buildGraph, components, Heap, computeBarrier, ensureBarrier }
 export { grow, segmentFromSeeds, autoSplit, splitShells } from "./segment.js";
 export { PALETTE, UNASSIGNED_COLOR, newPart, dropEmptyParts, partCounts } from "./parts.js";
 export { snapCreases, smoothCut } from "./boundary.js";
-export { safeName, paintCode, painted3MF, meshOf, seamArcs, loopKey, soupVolume, pocketShell, reverseSoup, closedPart, stlBinary, parts3MF, flatCap, capLoop } from "./export.js";
+export { safeName, paintCode, painted3MF, meshOf, seamArcs, loopKey, soupVolume, pocketShell, reverseSoup, closedPart, stlBinary, parts3MF, flatCap, capLoop, plates3MF, plateOrigin, PLATE_GAP } from "./export.js";
 export { b64, unb64, decodeSession, encodeSession } from "./session.js";
-export { X1_BED, planeCut, section, splitToFit, partFits, layFlat, flatFaces, footprint, packPlates, placeSoup, downR, mulR } from "./plates.js";
+export { X1_BED, planeCut, section, splitToFit, partFits, layFlat, flatFaces, footprint, packPlates, placeSoup, downR, mulR, hull2 } from "./plates.js";
