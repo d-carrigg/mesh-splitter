@@ -1,0 +1,495 @@
+<!doctype html>
+<!-- Round 2, direction 6x "Your plate, already split": the OrcaSlicer plugin home opens with the model
+     that is on Orca's plate, split into color-coded parts and exploding live on the plate.
+     Mockup only. ?v=6a | 6b | 6c | empty   ?phase=0.32 freezes the animation mid-explode. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesh Splitter</title>
+<style>
+:root { color-scheme:dark;
+  --bg:#2D2D31; --head:#36363C; --canvas:#5C5C63; --bed:#4B4B53; --tb:#42454B; --gp:#39393D; --in:#404046; --btn2:#46464E;
+  --line:#4A4A51; --sep:#4C4C55; --fg:#EFEFF0; --lbl:#B2B3B5; --mute:#909096; --acc:#009688; --acch:#26A69A; --sel:#223C3C; --hov:#323236;
+  --glass:rgba(38,38,43,.58); --glassLine:rgba(255,255,255,.09); --glassHi:rgba(255,255,255,.05); }
+* { box-sizing:border-box; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:13px/1.4 system-ui,"Segoe UI",-apple-system,sans-serif; overflow:hidden; }
+a { color:var(--acch); text-decoration:none; }
+a:hover { text-decoration:underline; }
+svg.i { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+[hidden] { display:none !important; }
+
+#stage { position:relative; overflow:hidden; background:radial-gradient(120% 90% at 62% 40%, #6A6A72 0%, #5C5C63 42%, #46464C 100%); }
+#gl { position:absolute; inset:0; width:100%; height:100%; display:block; }
+
+.glass { background:var(--glass); border:1px solid var(--glassLine); border-radius:16px;
+  backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%);
+  box-shadow:0 1px 0 var(--glassHi) inset, 0 18px 50px rgba(0,0,0,.28); }
+.btn { display:inline-flex; align-items:center; gap:8px; height:38px; padding:0 16px; border-radius:10px; border:1px solid transparent;
+  font:inherit; font-size:14px; font-weight:600; color:#fff; cursor:pointer; white-space:nowrap; }
+.btn svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.btn.primary { background:var(--acc); box-shadow:0 6px 18px rgba(0,150,136,.35); }
+.btn.primary:hover { background:var(--acch); }
+.btn.ghost { background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.12); color:var(--fg); }
+.btn.quiet { background:none; color:var(--lbl); padding:0 6px; font-weight:500; font-size:13px; }
+.btn.quiet:hover { color:var(--fg); text-decoration:underline; text-underline-offset:3px; }
+.eyebrow { display:flex; align-items:center; gap:8px; font-size:11.5px; font-weight:600; letter-spacing:.9px; text-transform:uppercase; color:var(--acch); }
+.eyebrow i { width:6px; height:6px; border-radius:50%; background:var(--acch); box-shadow:0 0 0 4px rgba(38,166,154,.18); }
+.local { display:flex; gap:9px; align-items:flex-start; color:var(--lbl); font-size:12px; line-height:1.45; }
+.local svg { width:14px; height:14px; flex:none; margin-top:1px; fill:none; stroke:var(--acch); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.file { display:inline-flex; align-items:center; gap:7px; font-size:12.5px; color:var(--fg); }
+.file svg { width:14px; height:14px; color:var(--acch); }
+.file span { color:var(--mute); }
+
+/* plate tag projected on the plate's front edge */
+.ptag { position:absolute; left:0; top:0; transform:translate(-50%,-50%); pointer-events:none; white-space:nowrap;
+  display:flex; align-items:center; gap:8px; padding:6px 13px 6px 10px; border-radius:999px; font-size:12.5px; color:var(--fg);
+  background:rgba(30,30,34,.6); border:1px solid rgba(255,255,255,.12); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+.ptag svg { width:14px; height:14px; fill:none; stroke:var(--acch); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.ptag b { font-weight:600; }
+.ptag span { color:var(--lbl); }
+.ptag.dashed { border:1px dashed rgba(38,166,154,.75); }
+
+/* shared foot */
+.foot { position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; justify-content:space-between; gap:20px; padding:8px 20px 10px;
+  font-size:12px; color:var(--mute); background:rgba(36,36,40,.62); border-top:1px solid rgba(255,255,255,.06);
+  backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+.foot nav { display:flex; gap:18px; }
+
+/* ---------------------------------------------------------------- 6A / empty: 05's layout */
+body.l05 #stage { position:absolute; inset:0; }
+#intro { position:absolute; left:28px; top:50%; transform:translateY(-56%); width:384px; padding:24px 24px 20px; }
+#intro .eyebrow { margin-bottom:12px; }
+#intro h2 { margin:0 0 10px; font-size:31px; line-height:1.1; font-weight:650; letter-spacing:-.5px; }
+#intro h2 span { color:var(--lbl); font-weight:500; }
+#intro .lede { margin:0 0 16px; color:var(--lbl); font-size:13.5px; line-height:1.5; }
+#intro .fileRow { display:flex; align-items:center; gap:10px; margin:0 0 16px; padding:9px 12px; border-radius:10px; background:rgba(0,0,0,.18); border:1px solid rgba(255,255,255,.06); }
+#intro .fileRow .thumb { width:30px; height:30px; border-radius:7px; display:grid; place-items:center; background:rgba(0,150,136,.18); color:#7FE0D4; }
+#intro .fileRow .thumb svg { width:17px; height:17px; }
+#intro .fileRow b { display:block; font-size:13px; font-weight:600; }
+#intro .fileRow small { display:block; color:var(--mute); font-size:11.5px; }
+#intro .actions { display:flex; gap:6px; align-items:center; }
+#intro .local { margin:18px 0 0; padding-top:14px; border-top:1px solid rgba(255,255,255,.08); }
+#intro .emptyNote { display:flex !important; gap:10px; align-items:flex-start; margin:0 0 16px; padding:10px 12px; border-radius:10px;
+  background:rgba(0,150,136,.12); border:1px dashed rgba(38,166,154,.6); color:var(--fg); font-size:12.5px; line-height:1.45; }
+#intro .emptyNote svg { width:18px; height:18px; color:#7FE0D4; margin-top:1px; }
+#intro .emptyNote span { color:var(--lbl); display:block; }
+
+#side { position:absolute; right:20px; top:18px; width:232px; padding:14px 14px 12px; }
+#side h3 { margin:0 0 9px; font-size:11px; font-weight:600; letter-spacing:.8px; text-transform:uppercase; color:var(--mute); }
+#side .sum { display:flex; justify-content:space-between; align-items:baseline; font-size:12.5px; margin-bottom:8px; }
+#side .sum span { color:var(--mute); }
+ul.legend { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; }
+ul.legend li { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--lbl); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+ul.legend li i { width:9px; height:9px; border-radius:3px; flex:none; box-shadow:0 0 0 1px rgba(0,0,0,.25) inset; }
+#side .note { margin:11px 0 0; padding-top:10px; border-top:1px solid rgba(255,255,255,.08); color:var(--mute); font-size:11.5px; line-height:1.4; }
+.chips { display:flex; gap:6px; margin-bottom:12px; }
+.chip { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; padding:7px 0 6px; border-radius:10px;
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08); color:var(--lbl); font:inherit; font-size:12px; }
+.chip img { width:36px; height:36px; object-fit:contain; }
+.chip[aria-pressed="true"] { background:rgba(0,150,136,.22); border-color:rgba(38,166,154,.75); color:var(--fg); }
+
+/* ---------------------------------------------------------------- 6B: Orca shell */
+body.l01 { display:grid; grid-template-columns:224px 1fr; }
+#nav { background:var(--gp); border-right:1px solid #2A2A2E; display:flex; flex-direction:column; min-height:0; font-size:12.5px; }
+#nav .brand { display:flex; align-items:center; gap:10px; padding:14px 14px 12px; }
+#nav .brand img { width:34px; height:34px; border-radius:4px; background:#2A2A2E; }
+#nav .brand b { display:block; font-size:14px; font-weight:600; }
+#nav .brand span { color:var(--mute); font-size:11.5px; }
+.obtn { font:inherit; font-size:12.5px; color:var(--fg); background:var(--btn2); border:1px solid #55555E; border-radius:3px; padding:6px 10px; display:inline-flex; align-items:center; gap:7px; cursor:pointer; white-space:nowrap; }
+.obtn.primary { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }
+.obtn.link { background:none; border-color:transparent; color:var(--lbl); }
+#nav .acts { display:flex; flex-direction:column; gap:6px; padding:0 12px 12px; }
+#nav .acts .obtn { width:100%; padding:7px 10px; }
+#nav .acts .kbd { margin-left:auto; font-size:11px; opacity:.7; }
+#nav .acts .live { margin-left:auto; font-size:10.5px; font-weight:600; color:#7FE0D4; display:flex; align-items:center; gap:5px; }
+#nav .acts .live::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--acch); }
+.sect { display:flex; align-items:center; gap:7px; height:27px; padding:0 14px; background:var(--head); font-weight:600; border-top:1px solid #2F2F34; border-bottom:1px solid #2F2F34; }
+.sect svg { color:var(--lbl); }
+.links { list-style:none; margin:0; padding:4px 0 8px; }
+.links a { display:flex; align-items:center; gap:9px; padding:6px 16px; color:var(--lbl); }
+.links a.on { color:var(--fg); background:var(--sel); box-shadow:inset 3px 0 0 var(--acc); }
+.links a .ext { margin-left:auto; width:11px; height:11px; opacity:.55; }
+.links a .n { margin-left:auto; font-size:11px; color:var(--mute); }
+#nav .navFoot { margin-top:auto; padding:11px 14px 12px; border-top:1px solid var(--sep); display:flex; flex-direction:column; gap:7px; color:var(--mute); font-size:11.5px; line-height:1.4; }
+#main { display:flex; flex-direction:column; min-width:0; min-height:0; }
+body.l01 #stage { flex:1; min-height:0; background:radial-gradient(120% 90% at 50% 40%, #66666D 0%, var(--canvas) 55%, #54545B 100%); }
+#tools { position:absolute; top:10px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:2px; padding:3px; background:var(--tb); border-radius:4px; box-shadow:0 1px 3px #0005; z-index:3; }
+#tools button { font:inherit; font-size:12px; background:none; border:none; border-radius:3px; padding:5px; color:#D6D6D9; display:inline-flex; align-items:center; gap:6px; }
+#tools button.lbl { padding:5px 9px 5px 7px; }
+#tools button.on { background:#50535A; }
+#tools .sep { width:1px; height:18px; background:#5A5D64; margin:0 4px; }
+#notice { position:absolute; right:14px; bottom:14px; width:330px; background:#2F2F33F2; border:1px solid #4A4A51; border-left:3px solid var(--acc); border-radius:4px;
+  box-shadow:0 6px 20px #0006; padding:11px 12px 11px 13px; z-index:3; }
+#notice .hd { display:flex; align-items:center; gap:7px; font-weight:600; font-size:12.5px; }
+#notice .hd svg { color:var(--acch); }
+#notice .hd .x { margin-left:auto; color:var(--mute); width:13px; height:13px; }
+#notice p { margin:6px 0 10px; color:var(--lbl); font-size:12.5px; line-height:1.45; }
+#notice p b { color:var(--fg); font-weight:600; }
+#notice p .arrow { color:var(--acch); }
+#notice .row { display:flex; gap:8px; align-items:center; }
+#status6b { position:absolute; left:12px; bottom:10px; color:#D0D0D3; font-size:12px; text-shadow:0 1px 2px #0008; display:flex; gap:8px; align-items:center; z-index:2; }
+#status6b .dot { width:7px; height:7px; border-radius:50%; background:var(--acch); }
+#tray { flex:none; height:168px; background:var(--bg); border-top:1px solid #242428; display:flex; flex-direction:column; }
+.tabs { display:flex; align-items:stretch; height:32px; padding:0 12px; gap:2px; background:var(--head); border-bottom:1px solid #2A2A2E; font-size:12.5px; }
+.tabs a { display:flex; align-items:center; gap:7px; padding:0 12px; color:var(--lbl); font-weight:600; border-bottom:2px solid transparent; }
+.tabs a.on { color:var(--fg); border-bottom-color:var(--acc); }
+.tabs a .n { font-weight:400; color:var(--mute); font-size:11.5px; }
+.tabs .sp { flex:1; }
+.tabs .tool { align-self:center; color:var(--mute); font-size:12px; }
+.pgrid { display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; padding:12px 12px; }
+.prow { display:flex; align-items:center; gap:9px; padding:7px 9px; background:var(--gp); border:1px solid #2F2F34; border-radius:4px; min-width:0; }
+.prow i { width:22px; height:22px; border-radius:4px; flex:none; display:grid; place-items:center; font-style:normal; font-size:10.5px; font-weight:700; color:#fff; text-shadow:0 1px 1px #0007; box-shadow:0 0 0 1px rgba(0,0,0,.3) inset; }
+.prow b { display:block; font-weight:600; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.prow small { display:block; color:var(--mute); font-size:11px; }
+
+/* ---------------------------------------------------------------- 6C: before / after */
+#c-head { position:absolute; left:28px; top:24px; width:430px; }
+#c-head .eyebrow { margin-bottom:10px; }
+#c-head h2 { margin:0 0 8px; font-size:30px; line-height:1.12; font-weight:650; letter-spacing:-.5px; text-shadow:0 2px 12px rgba(0,0,0,.25); }
+#c-head p { margin:0; color:#D4D4D8; font-size:13.5px; line-height:1.5; max-width:400px; text-shadow:0 1px 6px rgba(0,0,0,.3); }
+#c-bar { position:absolute; left:50%; bottom:54px; transform:translateX(-50%); display:flex; align-items:center; gap:14px; padding:10px 10px 10px 16px; border-radius:14px; }
+#c-bar .file { padding-right:6px; border-right:1px solid rgba(255,255,255,.1); margin-right:2px; height:28px; padding-right:16px; }
+#c-list { position:absolute; right:20px; top:20px; width:210px; padding:12px 8px 10px; }
+#c-list h3 { margin:0 6px 8px; font-size:11px; font-weight:600; letter-spacing:.8px; text-transform:uppercase; color:var(--mute); display:flex; justify-content:space-between; }
+#c-list h3 span { text-transform:none; letter-spacing:0; font-weight:500; }
+#c-list ul { list-style:none; margin:0; padding:0; }
+#c-list li { display:flex; align-items:center; gap:8px; padding:5px 7px; border-radius:7px; color:var(--lbl); font-size:12.5px; }
+#c-list li i { width:10px; height:10px; border-radius:3px; flex:none; }
+#c-list li .f { margin-left:auto; font-size:11px; color:var(--mute); }
+#c-list li.hov { background:rgba(255,255,255,.09); color:var(--fg); box-shadow:inset 0 0 0 1px rgba(255,255,255,.1); }
+#c-list li.hov .f { color:var(--lbl); }
+#c-list .tip { margin:8px 6px 0; padding-top:8px; border-top:1px solid rgba(255,255,255,.08); color:var(--mute); font-size:11.5px; line-height:1.4; }
+.mlabel { position:absolute; left:0; top:0; transform:translate(-50%,0); pointer-events:none; white-space:nowrap; text-align:center;
+  font-size:11.5px; color:#D0D0D4; text-shadow:0 1px 3px #000c, 0 0 8px #0008; }
+.mlabel b { display:block; color:var(--fg); font-size:12.5px; font-weight:600; margin-bottom:1px; }
+#c-arrow { position:absolute; left:0; top:0; transform:translate(-50%,-50%); pointer-events:none; width:44px; height:44px; border-radius:50%;
+  display:grid; place-items:center; background:rgba(30,30,34,.55); border:1px solid rgba(38,166,154,.6); color:#7FE0D4; backdrop-filter:blur(8px); }
+#c-arrow svg { width:20px; height:20px; }
+#c-foot { position:absolute; left:0; right:0; bottom:0; padding:8px 20px 10px; background:rgba(36,36,40,.62); border-top:1px solid rgba(255,255,255,.06); backdrop-filter:blur(14px); display:flex; justify-content:space-between; font-size:11.5px; color:#C4C4C8; text-shadow:0 1px 3px #0008; }
+#c-foot nav { display:flex; gap:16px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "../../../plugin/node_modules/three/build/three.module.js",
+  "three/addons/": "../../../plugin/node_modules/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+
+<!-- ============================================================ 6B: Orca shell (nav) -->
+<aside id="nav" class="v v6b flex">
+  <div class="brand"><img src="../../../docs/assets/logo.png" alt=""><div><b>Mesh Splitter</b><span>Split one mesh into parts</span></div></div>
+  <div class="acts">
+    <button class="obtn"><svg class="i" viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/><path d="M12 3v7.5M9 7.5 12 10.5l3-3"/></svg>From plate<span class="live">Loaded</span></button>
+    <button class="obtn"><svg class="i" viewBox="0 0 24 24"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9.5A1.5 1.5 0 0 0 19.5 8H12l-2-2.5H4.5A1.5 1.5 0 0 0 3 7Z"/></svg>Open a different file…</button>
+  </div>
+  <div class="sect"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Start</div>
+  <ul class="links">
+    <li><a class="on" href="#"><svg class="i" viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1Z"/></svg>Home</a></li>
+    <li><a href="#"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>Recent files<span class="n">5</span></a></li>
+    <li><a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>Example models<span class="n">3</span></a></li>
+  </ul>
+  <div class="sect"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 17v.01"/></svg>Help</div>
+  <ul class="links">
+    <li><a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M5 4.5h9l5 5V19.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z"/><path d="M14 4.5v5h5M8 13h8M8 16.5h6"/></svg>Docs<svg class="i ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
+    <li><a href="#"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/></svg>Web app<svg class="i ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
+    <li><a href="#"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="m7.5 10 3 2.5-3 2.5M12.5 15h4"/></svg>Claude Code plugin<svg class="i ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
+    <li><a href="#"><svg class="i" viewBox="0 0 24 24"><path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13"/></svg>GitHub<svg class="i ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
+  </ul>
+  <div class="navFoot">
+    <div class="local"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.5" rx="1.5"/><path d="M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/></svg><span>Everything runs locally on this computer. Nothing is uploaded unless you choose AI naming.</span></div>
+    <div>Official build by <a href="#">@dcarrigg</a>. Get it only from OrcaCloud (@dcarrigg) or GitHub.</div>
+  </div>
+</aside>
+
+<div id="main">
+<main id="stage">
+  <canvas id="gl"></canvas>
+
+  <!-- ============================================================ 6A -->
+  <section id="intro" class="glass v v6a vempty">
+    <div class="v v6a">
+      <div class="eyebrow"><i></i>From your Orca plate</div>
+      <h2>Your model,<br><span>split into 9 parts.</span></h2>
+      <p class="lede">Mesh Splitter took the model on your plate and colored each part. Rename, recolor or move them, then send it back to Orca.</p>
+      <div class="fileRow"><div class="thumb"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg></div>
+        <div><b>teddy_bear.3mf</b><small>1 object · 61,688 triangles · 9 parts</small></div></div>
+      <div class="actions">
+        <button class="btn primary"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>Start adjusting</button>
+        <button class="btn quiet">Open a different file…</button>
+      </div>
+    </div>
+    <div class="v vempty">
+      <div class="eyebrow"><i></i>Mesh Splitter</div>
+      <h2>Split it. Color it.<br><span>Print it.</span></h2>
+      <div class="emptyNote flex"><svg class="i" viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/><path d="M12 3v6M9 6.5 12 9.5l3-3"/></svg>
+        <div>Orca's plate is empty, so here is an example.<span>Add a model to Orca's plate and it shows up here, already split.</span></div></div>
+      <div class="actions">
+        <button class="btn primary"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open…</button>
+        <button class="btn ghost">Try this example</button>
+      </div>
+    </div>
+    <p class="local"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      <span>Everything runs locally on this computer. Nothing is uploaded unless you choose AI naming.</span></p>
+  </section>
+
+  <aside id="side" class="glass v v6a vempty">
+    <div class="v v6a">
+      <h3>Parts found</h3>
+      <div class="sum"><b>teddy_bear.3mf</b><span>9 parts</span></div>
+      <ul class="legend" id="legA"></ul>
+      <p class="note">Each color will print in its own filament. Change any of them on the next screen.</p>
+    </div>
+    <div class="v vempty">
+      <h3>Example models</h3>
+      <div class="chips">
+        <button class="chip"><img src="../../../docs/examples/img/bear-model.png" alt="">Bear</button>
+        <button class="chip" aria-pressed="true"><img src="../../../docs/examples/img/robot-model.png" alt="">Robot</button>
+        <button class="chip"><img src="../../../docs/examples/img/rocket-model.png" alt="">Rocket</button>
+      </div>
+      <div class="sum"><b>Robot</b><span>12 parts</span></div>
+      <ul class="legend" id="legE"></ul>
+    </div>
+  </aside>
+
+  <div class="ptag v v6a flex" id="tagA"><svg viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/><path d="M12 3v6M9 6.5 12 9.5l3-3"/></svg><b>teddy_bear.3mf</b><span>· from your plate</span></div>
+  <div class="ptag dashed v vempty flex" id="tagE"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>Example: robot · drop your own model here</span></div>
+
+  <footer class="foot v v6a vempty flex">
+    <nav><a href="#">Web app</a><a href="#">Docs</a><a href="#">Claude Code plugin</a><a href="#">GitHub</a></nav>
+    <span>Official build by <a href="#">@dcarrigg</a>. Get it only from OrcaCloud (@dcarrigg) or GitHub.</span>
+  </footer>
+
+  <!-- ============================================================ 6B -->
+  <div id="tools" class="v v6b flex">
+    <button class="lbl on"><svg class="i" viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/><path d="M12 3v7.5M9 7.5 12 10.5l3-3"/></svg>From plate</button>
+    <button class="lbl"><svg class="i" viewBox="0 0 24 24"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9.5A1.5 1.5 0 0 0 19.5 8H12l-2-2.5H4.5A1.5 1.5 0 0 0 3 7Z"/></svg>Open</button>
+    <span class="sep"></span>
+    <button><svg class="i" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M12 3v18M4 7.5l16 9"/></svg></button>
+    <button><svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></button>
+    <button><svg class="i" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4v4h-4"/></svg></button>
+    <button><svg class="i" viewBox="0 0 24 24"><rect x="4" y="10" width="10" height="10" rx="1"/><path d="M13 4h7v7M20 4l-7 7"/></svg></button>
+    <button><svg class="i" viewBox="0 0 24 24"><rect x="3" y="8" width="7" height="8" rx="1"/><path d="M10 10.5h4v3h-4"/><path d="M21 8h-5.5a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1H21"/></svg></button>
+  </div>
+  <div id="notice" class="v v6b">
+    <div class="hd"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M11 12h1v5h1"/></svg>Found 1 object on your plate
+      <svg class="i x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></div>
+    <p><b>teddy_bear.3mf</b> <span class="arrow">→</span> split into <b>9 parts</b>. Each part has its own color and filament.</p>
+    <div class="row">
+      <button class="obtn primary">Use these parts</button>
+      <button class="obtn link">Open a different file…</button>
+    </div>
+  </div>
+  <div id="status6b" class="v v6b flex"><span class="dot"></span>Plate 1 · 1 object · moved onto the bed as one piece</div>
+
+  <!-- ============================================================ 6C -->
+  <div id="c-head" class="v v6c">
+    <div class="eyebrow"><i></i>From your Orca plate</div>
+    <h2>Your teddy bear,<br>ready in 9 parts.</h2>
+    <p>Left is the model as it sits on your plate. Right is the same model split into colored parts. Point at a part to find it.</p>
+  </div>
+  <aside id="c-list" class="glass v v6c">
+    <h3>Parts <span>9</span></h3>
+    <ul id="legC"></ul>
+    <p class="tip">Names and colors are a first guess. You can change both.</p>
+  </aside>
+  <div class="mlabel v v6c" id="lblBefore"><b>On your plate</b>teddy_bear.3mf · 1 object</div>
+  <div class="mlabel v v6c" id="lblAfter"><b>Split</b>9 parts · 9 filaments</div>
+  <div id="c-arrow" class="v v6c"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></div>
+  <div id="c-bar" class="glass v v6c flex">
+    <span class="file"><svg class="i" viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/><path d="M12 3v6M9 6.5 12 9.5l3-3"/></svg><b>teddy_bear.3mf</b><span>· from your plate</span></span>
+    <button class="btn primary"><svg viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>Start adjusting</button>
+    <button class="btn quiet">Open a different file…</button>
+  </div>
+  <div id="c-foot" class="v v6c flex">
+    <span class="local"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Runs locally on this computer. Nothing is uploaded unless you choose AI naming.</span>
+    <nav><a href="#">Docs</a><a href="#">Web app</a><a href="#">GitHub</a><span>Official build by <a href="#">@dcarrigg</a></span></nav>
+  </div>
+</main>
+
+<section id="tray" class="v v6b flex">
+  <nav class="tabs">
+    <a href="#" class="on"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M12 3v18M4 7.5l16 9"/></svg>Parts <span class="n">9</span></a>
+    <a href="#"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>Recent <span class="n">5</span></a>
+    <a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>Examples <span class="n">3</span></a>
+    <span class="sp"></span><span class="tool">teddy_bear.3mf · from your plate</span>
+  </nav>
+  <div class="pgrid" id="legB"></div>
+</section>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { ThreeMFLoader } from "three/addons/loaders/3MFLoader.js";
+import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
+
+const q = new URLSearchParams(location.search);
+const V = q.get("v") || "6a";
+const FROZEN = q.has("phase") ? parseFloat(q.get("phase")) : null;
+document.body.dataset.v = V;
+document.body.classList.add(V === "6b" ? "l01" : "l05");
+// keep only this variant's elements
+document.querySelectorAll(".v").forEach(el => { if (!el.classList.contains("v" + V)) el.remove(); });
+
+// Part colors from examples/<name>/<name>.split.json
+const BEAR = { file:"../../../examples/bear/bear_parts.3mf", colors:{ "Body":"#e6194b","Head":"#3cb44b","Snout":"#4363d8","Left ear":"#f58231","Right ear":"#911eb4","Left arm":"#42d4f4","Right arm":"#f032e6","Left leg":"#bfef45","Right leg":"#fabed4" } };
+const ROBOT = { file:"../../../examples/robot/robot_parts.3mf", colors:{ "Head":"#e6194b","Antenna":"#3cb44b","Torso":"#4363d8","Left arm":"#f58231","Left hand":"#911eb4","Wrench":"#42d4f4","Right arm":"#f032e6","Right hand":"#bfef45","Left leg":"#fabed4","Right leg":"#469990","Left foot":"#dcbeff","Right foot":"#9a6324" } };
+const M = V === "empty" ? ROBOT : BEAR;
+const HOVER = V === "6c" ? "Left arm" : null;
+
+const ent = Object.entries(M.colors);
+const li = ([n, c]) => `<li><i style="background:${c}"></i>${n}</li>`;
+const _legA = document.getElementById("legA"); if (_legA) _legA.innerHTML = ent.map(li).join("");
+const _legE = document.getElementById("legE"); if (_legE) _legE.innerHTML = ent.map(li).join("");
+const _legB = document.getElementById("legB"); if (_legB) _legB.innerHTML = ent.map(([n, c], k) => `<div class="prow"><i style="background:${c}">${k + 1}</i><div><b>${n}</b><small>Filament ${k + 1}</small></div></div>`).join("");
+const _legC = document.getElementById("legC"); if (_legC) _legC.innerHTML = ent.map(([n, c], k) => `<li class="${n === HOVER ? "hov" : ""}"><i style="background:${c}"></i>${n}<span class="f">F${k + 1}</span></li>`).join("");
+
+// ---------------------------------------------------------------- scene
+const stage = document.getElementById("stage");
+const canvas = document.getElementById("gl");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(28, 1, 1, 5000);
+scene.add(new THREE.HemisphereLight(0xf4f6ff, 0x3a3a40, 1.5));
+const key = new THREE.DirectionalLight(0xffffff, 2.3);
+key.position.set(-160, 320, 220); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left:-180, right:180, top:180, bottom:-180, near:50, far:900 });
+key.shadow.radius = 6; key.shadow.bias = -0.0005; scene.add(key);
+const rim = new THREE.DirectionalLight(0x9fe8e0, 1.1); rim.position.set(220, 140, -260); scene.add(rim);
+
+const PLATE = 256;
+function plateTexture(dashed) {
+  const c = document.createElement("canvas"); c.width = c.height = 1024;
+  const g = c.getContext("2d"), s = 1024 / PLATE;
+  g.fillStyle = "#4B4B53"; g.fillRect(0, 0, 1024, 1024);
+  for (let mm = 0; mm <= PLATE; mm += 10) {
+    g.strokeStyle = mm % 50 === 0 ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.07)";
+    g.lineWidth = mm % 50 === 0 ? 2 : 1.2;
+    g.beginPath(); g.moveTo(mm * s, 0); g.lineTo(mm * s, 1024); g.moveTo(0, mm * s); g.lineTo(1024, mm * s); g.stroke();
+  }
+  if (dashed) { g.strokeStyle = "rgba(38,166,154,.85)"; g.lineWidth = 6; g.setLineDash([26, 18]); g.beginPath(); g.roundRect(22, 22, 980, 980, 26); g.stroke(); }
+  else { // Orca's plate number and axes
+    g.fillStyle = "rgba(201,120,58,.85)"; g.font = "600 64px system-ui"; g.fillText("01", 40, 990);
+    g.fillStyle = "#E04848"; g.fillRect(0, 1018, 150, 6); g.fillStyle = "#46C15A"; g.fillRect(0, 874, 6, 150);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const side = () => new THREE.MeshStandardMaterial({ color:0x3a3a41, roughness:.9 });
+const plate = new THREE.Mesh(new THREE.BoxGeometry(PLATE, 4, PLATE), [side(), side(),
+  new THREE.MeshStandardMaterial({ map:plateTexture(V === "empty"), roughness:.85 }), new THREE.MeshStandardMaterial({ color:0x2e2e33 }), side(), side()]);
+plate.position.y = -2; plate.receiveShadow = true; scene.add(plate);
+const glow = new THREE.Mesh(new THREE.PlaneGeometry(PLATE * 1.9, PLATE * 1.9), new THREE.MeshBasicMaterial({ transparent:true, depthWrite:false,
+  map:(() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+    const gr = g.createRadialGradient(128,128,20,128,128,128); gr.addColorStop(0,"rgba(0,0,0,.45)"); gr.addColorStop(1,"rgba(0,0,0,0)");
+    g.fillStyle = gr; g.fillRect(0,0,256,256); return new THREE.CanvasTexture(c); })() }));
+glow.rotation.x = -Math.PI / 2; glow.position.y = -4.2; scene.add(glow);
+
+const turntable = new THREE.Group(); scene.add(turntable);
+let parts = [], ghost = null, bounds = new THREE.Box3();
+const SPLIT_X = V === "6c" ? 58 : 0, BEFORE_X = -62;
+
+const src = await new ThreeMFLoader().loadAsync(M.file);
+src.updateMatrixWorld(true);
+const meshes = []; src.traverse(o => { if (o.isMesh) meshes.push(o); });
+const box = new THREE.Box3();
+const items = meshes.map(m => {
+  let g = m.geometry.clone().applyMatrix4(m.matrixWorld);
+  g.rotateX(-Math.PI / 2);
+  g = toCreasedNormals(g, Math.PI / 5);
+  g.computeBoundingBox(); box.union(g.boundingBox);
+  return { g, name:m.name };
+});
+const ctr = box.getCenter(new THREE.Vector3());
+const H0 = box.max.y - box.min.y;
+const splitGroup = new THREE.Group(); splitGroup.position.x = SPLIT_X; turntable.add(splitGroup);
+for (const { g, name } of items) {
+  g.translate(-ctr.x, -box.min.y, -ctr.z); // one rigid move of the whole model onto the plate; no part is reshaped
+  g.computeBoundingBox();
+  const c = g.boundingBox.getCenter(new THREE.Vector3());
+  const mat = new THREE.MeshStandardMaterial({ color:M.colors[name] || "#9aa0a8", roughness:.5, metalness:.02 });
+  const mesh = new THREE.Mesh(g, mat); mesh.castShadow = mesh.receiveShadow = true;
+  const core = new THREE.Vector3(0, H0 * .5, 0);
+  const d = c.clone().sub(core); d.y *= 1.15;
+  const len = d.length() || 1;
+  const off = d.normalize().multiplyScalar(9 + len * (V === "6c" ? .3 : .36));
+  if (name === HOVER) { off.y += 16; off.multiplyScalar(1.12); mat.emissive.set(M.colors[name]).multiplyScalar(.28); }
+  parts.push({ mesh, off, minY:g.boundingBox.min.y, name });
+  splitGroup.add(mesh);
+}
+const lift = Math.max(0, ...parts.map(p => -(p.minY + p.off.y)));
+parts.forEach(p => p.off.y += lift + 4);
+// 6C: the same model, whole and gray, as it sits on the user's plate
+if (V === "6c") {
+  ghost = new THREE.Group(); ghost.position.x = BEFORE_X; turntable.add(ghost);
+  const gm = new THREE.MeshStandardMaterial({ color:"#a3a7ae", roughness:.6 });
+  for (const p of parts) { const m = new THREE.Mesh(p.mesh.geometry, gm); m.castShadow = m.receiveShadow = true; ghost.add(m); }
+}
+for (const p of parts) { const b = p.mesh.geometry.boundingBox.clone(); b.translate(p.off); b.translate(new THREE.Vector3(SPLIT_X, 0, 0)); bounds.union(b); }
+if (ghost) { const b = box.clone(); b.translate(new THREE.Vector3(-ctr.x + BEFORE_X, -box.min.y, -ctr.z)); bounds.union(b); }
+
+// ---------------------------------------------------------------- framing
+let W = 1, Hh = 1;
+const modelH = bounds.max.y, modelR = Math.max(-bounds.min.x, bounds.max.x, -bounds.min.z, bounds.max.z);
+const CFG = {
+  "6a":    { zoom:1.28, l:() => rect("intro").right + 16, r:() => rect("side").left + 30, dy:-.02, elev:24 },
+  "empty": { zoom:1.28, l:() => rect("intro").right + 16, r:() => rect("side").left + 30, dy:-.02, elev:24 },
+  "6b":    { zoom:1.22, l:() => 0, r:() => W, dy:-.05, elev:28 },
+  "6c":    { zoom:1.2, l:() => 20, r:() => rect("c-list").left + 10, dy:-.02, elev:22 },
+}[V];
+function rect(id) { const r = document.getElementById(id).getBoundingClientRect(), s = stage.getBoundingClientRect(); return { left:r.left - s.left, right:r.right - s.left }; }
+function frame() {
+  const r = Math.max(modelR * 1.1, modelH * .62, 70);
+  const dist = r / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * CFG.zoom;
+  const elev = THREE.MathUtils.degToRad(CFG.elev), tgtY = modelH * .4;
+  camera.position.set(0, tgtY + Math.sin(elev) * dist, Math.cos(elev) * dist);
+  camera.lookAt(0, tgtY, 0);
+}
+function resize() {
+  W = stage.clientWidth; Hh = stage.clientHeight;
+  renderer.setSize(W, Hh, false); camera.aspect = W / Hh;
+  const free = (CFG.l() + CFG.r()) / 2;
+  camera.setViewOffset(W, Hh, -(free - W / 2), Hh * CFG.dy, W, Hh);
+  camera.updateProjectionMatrix();
+}
+frame(); resize(); addEventListener("resize", resize);
+
+// ---------------------------------------------------------------- animation
+const CYCLE = 8;
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const explodeAt = p => p < .2 ? 0 : p < .4 ? ease((p - .2) / .2) : p < .75 ? 1 : p < .95 ? 1 - ease((p - .75) / .2) : 0;
+const pt = new THREE.Vector3();
+function place(id, x, y, z, clampBottom) {
+  const el = document.getElementById(id); if (!el) return;
+  pt.set(x, y, z).project(camera);
+  let top = (-pt.y + 1) / 2 * Hh; if (clampBottom) top = Math.min(top, Hh - clampBottom);
+  el.style.left = ((pt.x + 1) / 2 * W) + "px"; el.style.top = top + "px";
+}
+const clock = new THREE.Clock();
+function tick() {
+  const t = FROZEN !== null ? FROZEN * CYCLE : clock.getElapsedTime();
+  const e = explodeAt((t % CYCLE) / CYCLE);
+  const rot = V === "6c" ? -0.35 : -0.55;
+  if (V === "6c") { splitGroup.rotation.y = rot + (FROZEN !== null ? 0 : t * .15); ghost.rotation.y = rot; }
+  else turntable.rotation.y = FROZEN !== null ? rot : rot + t * 0.18;
+  for (const p of parts) p.mesh.position.copy(p.off).multiplyScalar(p.name === HOVER ? Math.max(e, .9) : e);
+  renderer.render(scene, camera);
+  place("tagA", 0, 0, PLATE / 2 - 26, 70);
+  place("tagE", 0, 0, PLATE / 2 - 26, 70);
+  if (V === "6c") {
+    place("lblBefore", BEFORE_X, 0, 52); place("lblAfter", SPLIT_X, 0, 56); place("c-arrow", (BEFORE_X + SPLIT_X) / 2 - 4, H0 * .45, 10);
+  }
+  if (FROZEN === null) requestAnimationFrame(tick);
+}
+tick();
+requestAnimationFrame(() => { resize(); tick(); document.body.dataset.ready = "1"; });
+</script>
+</body>
+</html>

@@ -1,0 +1,435 @@
+<!doctype html>
+<!-- Round 2, direction 6, "Orca shell, live plate": 01's Orca Home structure with 05's live three.js plate.
+     Mockup only. ?mode=plugin for the OrcaSlicer tab, ?tab=recent|examples, ?ex=robot|bear|rocket, ?phase=0.5 freezes the explode cycle. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesh Splitter Home</title>
+<style>
+/* OrcaSlicer 2.5 dark theme tokens (same as app/styles.css) */
+:root { color-scheme:dark;
+  --bg:#2D2D31; --head:#36363C; --canvas:#5C5C63; --bed:#4B4B53; --tb:#42454B; --gp:#39393D; --in:#404046; --btn:#3E3E45; --btn2:#46464E;
+  --line:#4A4A51; --sep:#4C4C55; --fg:#EFEFF0; --lbl:#B2B3B5; --mute:#909090; --acc:#009688; --acch:#26A69A; --sel:#223C3C; --hov:#323236; }
+* { box-sizing:border-box; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:12.5px/1.35 system-ui,"Segoe UI",sans-serif; }
+body { display:grid; grid-template-rows:auto 1fr; overflow:hidden; }
+svg.i { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+a { color:var(--acch); text-decoration:none; }
+a:hover { text-decoration:underline; }
+.plugin .webOnly { display:none !important; }
+body:not(.plugin) .pluginOnly { display:none !important; }
+[hidden] { display:none !important; }
+
+/* Web app bar */
+#top { display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; background:#2D2D30; border-bottom:1px solid #242428; }
+#top h1 { font-size:13px; font-weight:600; margin:0; }
+#top img { width:18px; height:18px; }
+.plugin #top { display:none; }
+body.plugin { grid-template-rows:1fr; }
+
+#home { display:grid; grid-template-columns:232px 1fr; min-height:0; }
+.plugin #home { grid-template-columns:212px 1fr; }
+
+/* Left column, like Orca's Home tab nav */
+#nav { background:var(--gp); border-right:1px solid #2A2A2E; display:flex; flex-direction:column; min-height:0; }
+.brand { display:flex; align-items:center; gap:10px; padding:16px 16px 14px; }
+.brand img { width:36px; height:36px; border-radius:4px; background:#2A2A2E; }
+.brand b { display:block; font-size:14px; font-weight:600; }
+.brand span { color:var(--mute); font-size:11.5px; }
+.acts { display:flex; flex-direction:column; gap:6px; padding:0 12px 14px; }
+button { font:inherit; color:var(--fg); background:var(--btn2); border:1px solid #55555E; border-radius:3px; padding:6px 10px; display:inline-flex; align-items:center; gap:7px; cursor:pointer; }
+button:hover { background:#50505A; }
+button.primary { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }
+button.primary:hover { background:var(--acch); }
+.acts button { width:100%; justify-content:flex-start; padding:8px 10px; }
+.acts .kbd { margin-left:auto; font-weight:400; font-size:11px; opacity:.75; }
+.sect { display:flex; align-items:center; gap:7px; height:28px; padding:0 14px; background:var(--head); color:var(--fg); font-weight:600; font-size:12.5px; border-top:1px solid #2F2F34; border-bottom:1px solid #2F2F34; }
+.sect svg { color:var(--lbl); }
+.links { list-style:none; margin:0; padding:4px 0 10px; }
+.links li a { display:flex; align-items:center; gap:9px; padding:7px 16px; color:var(--lbl); font-size:12.5px; }
+.links li a:hover { background:var(--hov); color:var(--fg); text-decoration:none; }
+.links li a.on { color:var(--fg); background:var(--sel); box-shadow:inset 3px 0 0 var(--acc); }
+.links li a .ext { margin-left:auto; width:11px; height:11px; opacity:.55; }
+.navFoot { margin-top:auto; padding:12px 14px 14px; border-top:1px solid var(--sep); display:flex; flex-direction:column; gap:8px; color:var(--mute); font-size:11.5px; }
+.navFoot .local { display:flex; gap:8px; color:var(--lbl); line-height:1.4; }
+.navFoot .local svg { color:var(--acch); margin-top:1px; width:14px; height:14px; }
+.plugin .brand { padding:12px 14px 10px; }
+.plugin .links { padding:2px 0 6px; }
+.plugin .links li a { padding:6px 14px; }
+.plugin .navFoot { padding:10px 12px 12px; }
+
+/* Main */
+#main { display:flex; flex-direction:column; min-width:0; min-height:0; }
+
+/* Prepare-like canvas: a live three.js build plate */
+#stage { position:relative; flex:1; min-height:0; background:radial-gradient(120% 90% at 50% 38%, #68686F 0%, var(--canvas) 52%, #4E4E55 100%); overflow:hidden; }
+#gl { position:absolute; inset:0; width:100%; height:100%; display:block; }
+#tools { position:absolute; top:10px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:2px; padding:3px; background:var(--tb); border-radius:4px; box-shadow:0 1px 3px #0005; z-index:3; }
+#tools button { background:none; border:none; border-radius:3px; padding:5px; color:#D6D6D9; }
+#tools button:hover { background:#50535A; }
+#tools button.lbl { padding:5px 9px 5px 7px; font-size:12px; }
+#tools button[disabled] { color:#8A8B90; cursor:default; }
+#tools button[disabled]:hover { background:none; }
+#tools .sep { width:1px; height:18px; background:#5A5D64; margin:0 4px; }
+
+/* the only text on the plate: projected onto the plate's front edge each frame */
+#plateTag { position:absolute; left:0; top:0; transform:translate(-50%,-50%); pointer-events:none; white-space:nowrap; z-index:2;
+  display:flex; align-items:center; gap:7px; padding:5px 12px 5px 9px; border-radius:999px; font-size:12.5px; color:var(--fg);
+  background:rgba(36,36,40,.72); border:1px dashed rgba(38,166,154,.8); box-shadow:0 2px 8px #0004; }
+#plateTag svg { width:14px; height:14px; stroke:var(--acch); stroke-width:2.1; }
+body.dragging #plateTag { border-style:solid; background:var(--acc); }
+body.dragging #plateTag svg { stroke:#fff; }
+
+/* status line, like Orca's canvas notifications */
+#hint { position:absolute; left:12px; bottom:9px; color:#D0D0D3; font-size:12px; text-shadow:0 1px 2px #0008; display:flex; gap:8px; align-items:center; z-index:2; }
+#hint .dot { width:7px; height:7px; border-radius:50%; background:var(--acch); flex:none; }
+#hint b { font-weight:600; color:var(--fg); }
+#hint .sw { display:inline-flex; gap:2px; margin-left:2px; }
+#hint .sw i { width:8px; height:8px; border-radius:2px; box-shadow:0 0 0 1px #0004 inset; }
+.cube { position:absolute; right:16px; bottom:14px; width:58px; height:58px; display:grid; grid-template-rows:1fr 1fr; gap:2px; opacity:.85; z-index:2; }
+.cube div { background:#6E6E76; border-radius:2px; color:#2D2D31; font-size:10px; font-weight:700; display:grid; place-items:center; }
+.cube div:last-child { background:#7E7E86; }
+#status { position:absolute; left:50%; top:52px; transform:translateX(-50%); padding:5px 12px; font-size:12px; border-radius:3px; background:var(--tb); box-shadow:0 1px 3px #0005; display:none; z-index:4; }
+
+/* Bottom panel: recent / examples */
+#lib { flex:none; background:var(--bg); border-top:1px solid #242428; display:flex; flex-direction:column; min-height:0; }
+.tabs { display:flex; align-items:stretch; height:34px; padding:0 14px; gap:2px; background:var(--head); border-bottom:1px solid #2A2A2E; }
+.tabs a { display:flex; align-items:center; gap:7px; padding:0 12px; color:var(--lbl); font-weight:600; border-bottom:2px solid transparent; }
+.tabs a:hover { text-decoration:none; color:var(--fg); }
+.tabs a.on { color:var(--fg); border-bottom-color:var(--acc); }
+.tabs a .n { font-weight:400; color:var(--mute); font-size:11.5px; }
+.tabs .sp { flex:1; }
+.tabs .tool { align-self:center; font-weight:400; color:var(--mute); font-size:12px; display:flex; align-items:center; gap:6px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill, var(--cardW)); gap:12px; padding:12px 14px 14px; overflow:hidden; }
+:root { --cardW:206px; } .plugin { --cardW:178px; }
+.card { background:var(--gp); border:1px solid #2F2F34; border-radius:4px; overflow:hidden; display:flex; flex-direction:column; cursor:pointer; }
+.card:hover { border-color:#6A6A73; }
+.card.on { border-color:var(--acch); box-shadow:0 0 0 1px var(--acch); }
+.thumb { position:relative; aspect-ratio:16 / 9; background:var(--canvas); overflow:hidden; }
+.thumb img { width:100%; height:100%; object-fit:cover; object-position:50% 30%; display:block; }
+.thumb .tag { position:absolute; left:6px; top:6px; font-size:10.5px; font-weight:600; padding:1px 6px; border-radius:2px; background:#2D2D31D9; color:var(--fg); }
+.card.on .thumb .tag { background:var(--acc); color:#fff; }
+.thumb .onPlate { position:absolute; right:6px; bottom:6px; font-size:10.5px; padding:1px 6px 1px 5px; border-radius:2px; background:#2D2D31D9; color:var(--fg); display:none; align-items:center; gap:4px; }
+.thumb .onPlate svg { width:11px; height:11px; color:var(--acch); stroke-width:2.2; }
+.card.on .onPlate { display:inline-flex; }
+.meta { padding:6px 9px 7px; display:flex; flex-direction:column; gap:1px; }
+.meta b { font-weight:600; font-size:12.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.meta span { color:var(--mute); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.card.new { border:1px dashed #6A6A73; background:transparent; align-items:center; justify-content:center; gap:6px; color:var(--lbl); }
+.card.new .plus { width:40px; height:40px; border-radius:4px; display:grid; place-items:center; background:var(--btn2); color:var(--fg); }
+.card.new .plus svg { width:20px; height:20px; }
+.card.new b { color:var(--fg); font-weight:600; }
+.card.new span { font-size:11.5px; color:var(--mute); }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "../../../plugin/node_modules/three/build/three.module.js",
+  "three/addons/": "../../../plugin/node_modules/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header id="top"><img src="../../../docs/assets/logo.png" alt=""><h1>Mesh Splitter</h1></header>
+
+<div id="home">
+  <aside id="nav">
+    <div class="brand">
+      <img src="../../../docs/assets/logo.png" alt="">
+      <div><b>Mesh Splitter</b><span>Split one mesh into parts</span></div>
+    </div>
+    <div class="acts">
+      <button class="primary" data-act="open"><svg class="i" viewBox="0 0 24 24"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9.5A1.5 1.5 0 0 0 19.5 8H12l-2-2.5H4.5A1.5 1.5 0 0 0 3 7Z"/><path d="M12 11v6M9.5 13.5 12 11l2.5 2.5"/></svg>Open…<span class="kbd">Ctrl+O</span></button>
+      <button class="pluginOnly" data-act="plate"><svg class="i" viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/><path d="M12 3v7.5M9 7.5 12 10.5l3-3"/></svg>From plate</button>
+    </div>
+    <div class="sect"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Start</div>
+    <ul class="links">
+      <li><a class="on" href="#"><svg class="i" viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1Z"/></svg>Home</a></li>
+      <li><a href="#"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>Recent files</a></li>
+      <li><a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>Example models</a></li>
+    </ul>
+    <div class="sect"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 17v.01"/></svg>Help</div>
+    <ul class="links">
+      <li><a href="#"><svg class="i" viewBox="0 0 24 24"><path d="M5 4.5h9l5 5V19.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z"/><path d="M14 4.5v5h5M8 13h8M8 16.5h6"/></svg>Docs<svg class="i ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
+      <li class="webOnly"><a href="#"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/><path d="M16.5 4v6M13.5 7h6"/><rect x="4" y="13" width="7" height="7" rx="1"/></svg>OrcaSlicer plugin<svg class="i ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
+      <li><a href="#"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="m7.5 10 3 2.5-3 2.5M12.5 15h4"/></svg>Claude Code plugin<svg class="i ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
+      <li><a href="#"><svg class="i" viewBox="0 0 24 24"><path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4M13.5 5.5l-3 13"/></svg>GitHub<svg class="i ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a></li>
+    </ul>
+    <div class="navFoot">
+      <div class="local"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9.5" rx="1.5"/><path d="M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/></svg><span>Everything runs locally <span class="webOnly">in your browser</span><span class="pluginOnly">on this computer</span>. Nothing is uploaded unless you choose AI naming.</span></div>
+      <div>Official build by <a href="#">@dcarrigg</a>. Get it only from OrcaCloud (@dcarrigg) or GitHub.</div>
+    </div>
+  </aside>
+
+  <main id="main">
+    <section id="stage">
+      <canvas id="gl"></canvas>
+      <div id="tools">
+        <button class="lbl" data-act="open" title="Open STL / 3MF (Ctrl+O)"><svg class="i" viewBox="0 0 24 24"><path d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5h15A1.5 1.5 0 0 0 21 18V9.5A1.5 1.5 0 0 0 19.5 8H12l-2-2.5H4.5A1.5 1.5 0 0 0 3 7Z"/></svg>Open</button>
+        <button class="lbl pluginOnly" data-act="plate" title="Take the model on Orca's plate"><svg class="i" viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/><path d="M12 3v7.5M9 7.5 12 10.5l3-3"/></svg>From plate</button>
+        <span class="sep"></span>
+        <button disabled title="Split"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M12 3v18M4 7.5l16 9"/></svg></button>
+        <button disabled title="Move"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-2.5 2.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></svg></button>
+        <button disabled title="Rotate"><svg class="i" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4v4h-4"/></svg></button>
+        <button disabled title="Scale"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="10" width="10" height="10" rx="1"/><path d="M13 4h7v7M20 4l-7 7"/></svg></button>
+        <button disabled title="Connectors"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="8" width="7" height="8" rx="1"/><path d="M10 10.5h4v3h-4"/><path d="M21 8h-5.5a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1H21"/></svg></button>
+      </div>
+      <div id="plateTag"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span id="plateTagText">Drop your model here</span></div>
+      <div id="hint"><span class="dot"></span><span id="hintText"></span></div>
+      <div class="cube"><div>Top</div><div>Front</div></div>
+      <div id="status"></div>
+    </section>
+
+    <section id="lib">
+      <nav class="tabs">
+        <a href="#" id="tRecent"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>Recent <span class="n">3</span></a>
+        <a href="#" id="tEx"><svg class="i" viewBox="0 0 24 24"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>Examples <span class="n">3</span></a>
+        <span class="sp"></span>
+        <span class="tool" id="tTool"></span>
+      </nav>
+      <div class="grid" id="gRecent">
+        <div class="card new" id="newCard"><div class="plus"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></div><b>Open file…</b><span>STL or 3MF</span></div>
+        <div class="card" data-ex="robot"><div class="thumb"><img src="../../../docs/examples/img/robot-model.png" alt=""><span class="tag">12 parts</span><span class="onPlate"><svg class="i" viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/></svg>On plate</span></div><div class="meta"><b>robot.stl</b><span>Today, 9:41 AM · 1.5 MB</span></div></div>
+        <div class="card" data-ex="bear"><div class="thumb"><img src="../../../docs/examples/img/bear-model.png" alt=""><span class="tag">9 parts</span><span class="onPlate"><svg class="i" viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/></svg>On plate</span></div><div class="meta"><b>bear.stl</b><span>Yesterday · 3.0 MB</span></div></div>
+        <div class="card" data-ex="rocket"><div class="thumb"><img src="../../../docs/examples/img/rocket-model.png" alt=""><span class="tag">7 parts</span><span class="onPlate"><svg class="i" viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/></svg>On plate</span></div><div class="meta"><b>rocket_parts.3mf</b><span>Nov 27 · 244 KB</span></div></div>
+      </div>
+      <div class="grid" id="gEx">
+        <div class="card" data-ex="robot"><div class="thumb"><img src="../../../docs/examples/img/robot-model.png" alt=""><span class="tag">12 parts</span><span class="onPlate"><svg class="i" viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/></svg>On plate</span></div><div class="meta"><b>Robot</b><span>Hard-surface, sharp creases</span></div></div>
+        <div class="card" data-ex="bear"><div class="thumb"><img src="../../../docs/examples/img/bear-model.png" alt=""><span class="tag">9 parts</span><span class="onPlate"><svg class="i" viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/></svg>On plate</span></div><div class="meta"><b>Teddy bear</b><span>Organic, soft creases</span></div></div>
+        <div class="card" data-ex="rocket"><div class="thumb"><img src="../../../docs/examples/img/rocket-model.png" alt=""><span class="tag">7 parts</span><span class="onPlate"><svg class="i" viewBox="0 0 24 24"><path d="M3 16.5 12 21l9-4.5L12 12Z"/></svg>On plate</span></div><div class="meta"><b>Rocket</b><span>Two shells, thin fins</span></div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { ThreeMFLoader } from "three/addons/loaders/3MFLoader.js";
+import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
+
+const q = new URLSearchParams(location.search);
+const PLUGIN = q.get("mode") === "plugin";
+const FROZEN = q.has("phase") ? parseFloat(q.get("phase")) : null; // 0..1 point in the explode cycle
+document.body.classList.toggle("plugin", PLUGIN);
+
+// ---------------------------------------------------------------- library tabs
+let tab = q.get("tab") || (PLUGIN ? "examples" : "recent");
+function setTab(t) {
+  tab = t; const ex = t === "examples";
+  document.getElementById("tRecent").classList.toggle("on", !ex);
+  document.getElementById("tEx").classList.toggle("on", ex);
+  document.getElementById("gRecent").hidden = ex;
+  document.getElementById("gEx").hidden = !ex;
+  document.getElementById("tTool").innerHTML = ex
+    ? "Hover to preview on the plate · Made for this app · MIT license"
+    : "Hover to preview on the plate · Last opened";
+}
+setTab(tab);
+document.getElementById("tRecent").onclick = e => { e.preventDefault(); setTab("recent"); };
+document.getElementById("tEx").onclick = e => { e.preventDefault(); setTab("examples"); };
+
+// Part names and colors from each example's split session (examples/<name>/<name>.split.json).
+const EXAMPLES = {
+  bear:   { label:"Teddy bear", yaw:0.15, file:"../../../examples/bear/bear_parts.3mf", colors:{ "Body":"#e6194b","Head":"#3cb44b","Snout":"#4363d8","Left ear":"#f58231","Right ear":"#911eb4","Left arm":"#42d4f4","Right arm":"#f032e6","Left leg":"#bfef45","Right leg":"#fabed4" } },
+  robot:  { label:"Robot", yaw:-0.5, file:"../../../examples/robot/robot_parts.3mf", colors:{ "Head":"#e6194b","Antenna":"#3cb44b","Torso":"#4363d8","Left arm":"#f58231","Left hand":"#911eb4","Wrench":"#42d4f4","Right arm":"#f032e6","Right hand":"#bfef45","Left leg":"#fabed4","Right leg":"#469990","Left foot":"#dcbeff","Right foot":"#9a6324" } },
+  rocket: { label:"Rocket", yaw:-0.5, file:"../../../examples/rocket/rocket_parts.3mf", colors:{ "Body":"#e6194b","Stand":"#3cb44b","Stand socket":"#4363d8","Fin 1":"#f58231","Fin 2":"#911eb4","Fin 3":"#42d4f4","Porthole":"#f032e6" } },
+};
+
+// ---------------------------------------------------------------- scene
+const canvas = document.getElementById("gl");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 1, 5000);
+scene.add(new THREE.HemisphereLight(0xf4f6ff, 0x3a3a40, 1.5));
+const key = new THREE.DirectionalLight(0xffffff, 2.3);
+key.position.set(-160, 320, 220); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left:-180, right:180, top:180, bottom:-180, near:50, far:900 });
+key.shadow.radius = 6; key.shadow.bias = -0.0005;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x9fe8e0, 1.0); rim.position.set(220, 140, -260); scene.add(rim);
+
+// Orca-like build plate (256 mm): grid, X/Y axes, plate number, and the dashed teal drop outline.
+const PLATE = 256;
+function plateTexture(active) {
+  const c = document.createElement("canvas"); c.width = c.height = 1024;
+  const g = c.getContext("2d"), s = 1024 / PLATE;
+  g.fillStyle = "#4B4B53"; g.fillRect(0, 0, 1024, 1024);
+  for (let mm = 0; mm <= PLATE; mm += 10) {
+    g.strokeStyle = mm % 50 === 0 ? "rgba(255,255,255,.15)" : "rgba(255,255,255,.065)";
+    g.lineWidth = mm % 50 === 0 ? 2 : 1.2;
+    g.beginPath(); g.moveTo(mm * s, 0); g.lineTo(mm * s, 1024); g.moveTo(0, mm * s); g.lineTo(1024, mm * s); g.stroke();
+  }
+  if (active) { g.fillStyle = "rgba(0,150,136,.16)"; g.beginPath(); g.roundRect(40, 40, 944, 944, 26); g.fill(); }
+  g.strokeStyle = active ? "rgba(38,166,154,1)" : "rgba(38,166,154,.8)";
+  g.lineWidth = active ? 10 : 6; g.setLineDash(active ? [] : [26, 18]);
+  g.beginPath(); g.roundRect(40, 40, 944, 944, 26); g.stroke();
+  g.setLineDash([]);
+  // origin axes at the front-left corner (texture bottom-left = plate front-left)
+  g.lineWidth = 9; g.strokeStyle = "#E04848"; g.beginPath(); g.moveTo(4, 1020); g.lineTo(150, 1020); g.stroke();
+  g.strokeStyle = "#46C15A"; g.beginPath(); g.moveTo(4, 1020); g.lineTo(4, 874); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const plateTex = [plateTexture(false), plateTexture(true)];
+const plateMat = new THREE.MeshStandardMaterial({ map:plateTex[0], roughness:.85, metalness:0 });
+const side = () => new THREE.MeshStandardMaterial({ color:0x3a3a41, roughness:.9 });
+const plate = new THREE.Mesh(new THREE.BoxGeometry(PLATE, 4, PLATE), [side(), side(), plateMat, new THREE.MeshStandardMaterial({ color:0x2e2e33 }), side(), side()]);
+plate.position.y = -2; plate.receiveShadow = true; scene.add(plate);
+// Orca's plate number, lying flat beside the front-right corner
+const num = new THREE.Mesh(new THREE.PlaneGeometry(24, 14), new THREE.MeshBasicMaterial({ transparent:true, depthWrite:false, map:(() => {
+  const c = document.createElement("canvas"); c.width = 170; c.height = 100; const g = c.getContext("2d");
+  g.fillStyle = "rgba(201,120,58,.92)"; g.font = "600 84px system-ui,sans-serif"; g.textBaseline = "middle"; g.fillText("01", 8, 54);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })() }));
+num.rotation.x = -Math.PI / 2; num.position.set(PLATE / 2 + 24, 0.2, PLATE / 2 - 10); scene.add(num);
+// soft contact shadow under the plate
+const glow = new THREE.Mesh(new THREE.PlaneGeometry(PLATE * 1.9, PLATE * 1.9), new THREE.MeshBasicMaterial({
+  transparent:true, depthWrite:false, map:(() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+    const gr = g.createRadialGradient(128,128,20,128,128,128); gr.addColorStop(0,"rgba(0,0,0,.4)"); gr.addColorStop(1,"rgba(0,0,0,0)");
+    g.fillStyle = gr; g.fillRect(0,0,256,256); return new THREE.CanvasTexture(c); })() }));
+glow.rotation.x = -Math.PI / 2; glow.position.y = -4.2; scene.add(glow);
+
+const turntable = new THREE.Group(); scene.add(turntable);
+
+// ---------------------------------------------------------------- models
+let parts = [];
+const cache = {}, built = {};
+let selected = q.get("ex") || "robot", shown = null;
+
+async function fetchExample(name) {
+  if (!cache[name]) cache[name] = new ThreeMFLoader().loadAsync(EXAMPLES[name].file);
+  return cache[name];
+}
+
+function build(src, colors) {
+  const meshes = []; src.updateMatrixWorld(true);
+  src.traverse(o => { if (o.isMesh) meshes.push(o); });
+  const box = new THREE.Box3();
+  const items = meshes.map(m => {
+    let g = m.geometry.clone().applyMatrix4(m.matrixWorld);
+    g.rotateX(-Math.PI / 2); // 3MF is Z-up
+    g = toCreasedNormals(g, Math.PI / 5);
+    g.computeBoundingBox(); box.union(g.boundingBox);
+    return { g, name:m.name };
+  });
+  const ctr = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+  const h = size.y, out = [];
+  for (const { g, name } of items) {
+    g.translate(-ctr.x, -box.min.y, -ctr.z); // move the whole model as one rigid piece onto the plate
+    g.computeBoundingBox();
+    const c = g.boundingBox.getCenter(new THREE.Vector3());
+    const mat = new THREE.MeshStandardMaterial({ color:colors[name] || "#9aa0a8", roughness:.5, metalness:.02 });
+    const mesh = new THREE.Mesh(g, mat); mesh.castShadow = mesh.receiveShadow = true;
+    const core = new THREE.Vector3(0, h * .5, 0);
+    const d = c.clone().sub(core); d.y *= 1.15;
+    const len = d.length() || 1;
+    out.push({ mesh, off:d.normalize().multiplyScalar(9 + len * .36), minY:g.boundingBox.min.y });
+  }
+  const lift = Math.max(0, ...out.map(p => -(p.minY + p.off.y)));
+  out.forEach(p => p.off.y += lift + 4);
+  return out;
+}
+
+async function show(name) {
+  shown = name;
+  if (!built[name]) built[name] = build(await fetchExample(name), EXAMPLES[name].colors);
+  if (shown !== name) return; // a later hover won
+  turntable.clear(); parts = built[name];
+  parts.forEach(p => turntable.add(p.mesh));
+  const ex = EXAMPLES[name], cols = Object.values(ex.colors);
+  document.getElementById("hintText").innerHTML =
+    `${name === selected ? "Showing" : "Previewing"} <b>${ex.label}</b>, split into ${cols.length} parts <span class="sw">${cols.map(c => `<i style="background:${c}"></i>`).join("")}</span>`;
+  document.querySelectorAll(".card[data-ex]").forEach(c => c.classList.toggle("on", c.dataset.ex === name));
+  if (FROZEN !== null) tick();
+}
+
+function loadSTL(buf, fname) {
+  const g = new STLLoader().parse(buf); const m = new THREE.Mesh(g); m.name = "Model";
+  const grp = new THREE.Group(); grp.add(m);
+  turntable.clear(); parts = build(grp, { Model:"#9aa0a8" }); parts.forEach(p => turntable.add(p.mesh));
+  status(`Opening ${fname}…`);
+}
+
+// Recent / Examples cards drive the plate: hover previews, click selects.
+document.querySelectorAll(".card[data-ex]").forEach(c => {
+  c.addEventListener("mouseenter", () => show(c.dataset.ex));
+  c.addEventListener("mouseleave", () => show(selected));
+  c.addEventListener("click", () => { selected = c.dataset.ex; show(selected); status(`Opens ${EXAMPLES[selected].label}, split and ready to adjust`); });
+});
+
+// ---------------------------------------------------------------- camera: frame the whole plate, Orca-style
+let W = 1, H = 1;
+function frame() {
+  const dist = PLATE * (PLUGIN ? 2.0 : 2.02);
+  const elev = THREE.MathUtils.degToRad(29);
+  const tgtY = PLUGIN ? 52 : 58;
+  camera.position.set(0, tgtY + Math.sin(elev) * dist, Math.cos(elev) * dist);
+  camera.lookAt(0, tgtY, 0);
+}
+function resize() {
+  const st = document.getElementById("stage");
+  W = st.clientWidth; H = st.clientHeight;
+  renderer.setSize(W, H, false);
+  camera.aspect = W / H;
+  // keep the plate's apparent size tied to the canvas height, so wide canvases do not shrink it
+  camera.fov = PLUGIN ? 31 : 30;
+  // nudge the scene up so the plate's front edge clears the status line
+  camera.setViewOffset(W, H, 0, PLUGIN ? 34 : 30, W, H);
+  camera.updateProjectionMatrix();
+  frame();
+}
+addEventListener("resize", resize);
+
+// ---------------------------------------------------------------- drop target: the plate
+const stage = document.getElementById("stage");
+function setDragging(on) { document.body.classList.toggle("dragging", on); plateMat.map = plateTex[on ? 1 : 0]; plateMat.needsUpdate = true;
+  document.getElementById("plateTagText").textContent = on ? "Release to split it" : "Drop your model here"; }
+stage.addEventListener("dragover", e => { e.preventDefault(); setDragging(true); });
+stage.addEventListener("dragleave", e => { if (!stage.contains(e.relatedTarget)) setDragging(false); });
+stage.addEventListener("drop", async e => { e.preventDefault(); setDragging(false);
+  const f = e.dataTransfer.files[0]; if (!f) return;
+  if (/\.stl$/i.test(f.name)) loadSTL(await f.arrayBuffer(), f.name); else status(`Opening ${f.name}…`); });
+document.querySelectorAll("[data-act=open], #newCard").forEach(b => b.onclick = () => status("Opens the file picker (STL or 3MF)"));
+document.querySelectorAll("[data-act=plate]").forEach(b => b.onclick = () => status("Takes the model on Orca's plate"));
+let stT; function status(t) { const s = document.getElementById("status"); s.textContent = t; s.style.display = "block"; clearTimeout(stT); stT = setTimeout(() => s.style.display = "none", 2200); }
+
+// ---------------------------------------------------------------- animation: together, apart, hold, back (8 s)
+const CYCLE = 8;
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+function explodeAt(p) {
+  if (p < .2) return 0;
+  if (p < .4) return ease((p - .2) / .2);
+  if (p < .75) return 1;
+  if (p < .95) return 1 - ease((p - .75) / .2);
+  return 0;
+}
+const tag = document.getElementById("plateTag"), tagPt = new THREE.Vector3();
+const clock = new THREE.Clock();
+function tick() {
+  const t = FROZEN !== null ? FROZEN * CYCLE : clock.getElapsedTime();
+  const e = explodeAt((t % CYCLE) / CYCLE);
+  const yaw = q.has("yaw") ? parseFloat(q.get("yaw")) : (EXAMPLES[shown]?.yaw ?? -0.5);
+  turntable.rotation.y = FROZEN !== null ? yaw : yaw + t * 0.18;
+  for (const p of parts) p.mesh.position.copy(p.off).multiplyScalar(e);
+  renderer.render(scene, camera);
+  tagPt.set(0, 0, PLATE / 2 - 22).project(camera);
+  tag.style.left = ((tagPt.x + 1) / 2 * W) + "px"; tag.style.top = ((-tagPt.y + 1) / 2 * H) + "px";
+}
+function loop() { tick(); requestAnimationFrame(loop); }
+
+resize();
+Object.keys(EXAMPLES).forEach(fetchExample); // preload so hover swaps are instant
+await show(selected);
+if (FROZEN === null) loop();
+else { tick(); requestAnimationFrame(() => { tick(); document.body.dataset.ready = "1"; }); }
+if (FROZEN === null) document.body.dataset.ready = "1";
+</script>
+</body>
+</html>

@@ -30,3 +30,6 @@ Goal: a rendered mockup of a redesigned welcome/home screen (the empty state bef
 - Look at your own screenshots with the Read tool and iterate until it looks polished: no overlapping text, no clipped elements, no broken images, consistent spacing.
 - Do NOT edit anything outside your folder. No git commands. No app code changes.
 - Final report (short): direction name, 3-5 bullets of what's new, paths to both PNGs.
+
+## Round 2 (Darin liked 01-orca-native and 05-live-3d best)
+New directions combine those two. Start by reading `01-orca-native/index.html` and `05-live-3d/index.html` and viewing their web.png/plugin.png; reuse their code (Orca colors, plate, three.js loader, example data) rather than starting over. Output folders: `r2-06-.../`, `r2-07-.../`, `r2-08-.../`. Serve from the repo root with a small local HTTP server for three.js (see 05); launch Chromium with `--use-angle=swiftshader --enable-unsafe-swiftshader`; freeze the animation for screenshots mid-explode.
