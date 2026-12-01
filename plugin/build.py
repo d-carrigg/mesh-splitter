@@ -134,6 +134,7 @@ def as_copy(src, page):
 
 BLOB_RE = re.compile(r"[A-Za-z0-9+/=]{200,}")
 PY_MAX = 200_000
+EXAMPLES = ("bear", "robot", "rocket")  # plugin.py EXAMPLES
 
 
 def review_risks(files):
@@ -172,17 +173,19 @@ def write_wheel(out, src, page, version, package):
         info + "top_level.txt": package + "\n",
         info + "LICENSE": (HERE.parent / "LICENSE").read_text(encoding="utf-8"),
     }
+    review_risks(files)
+    # The home screen's example models, as the plain 3MF files from examples/ (plugin.py example_bytes)
+    files.update({f"{package}/examples/{n}_parts.3mf": (HERE.parent / "examples" / n / f"{n}_parts.3mf").read_bytes() for n in EXAMPLES})
     record = ""
     for name, text in files.items():
-        data = text.encode("utf-8")
+        data = text if isinstance(text, bytes) else text.encode("utf-8")
         digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode("ascii")
         record += f"{name},sha256={digest},{len(data)}\n"
     files[info + "RECORD"] = record + f"{info}RECORD,,\n"
-    review_risks(files)
     out.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for name, text in files.items():
-            z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), text.encode("utf-8"), zipfile.ZIP_DEFLATED)
+            z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), text if isinstance(text, bytes) else text.encode("utf-8"), zipfile.ZIP_DEFLATED)
 
 
 def main():

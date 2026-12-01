@@ -119,6 +119,17 @@ class BridgeTests(unittest.TestCase):
         self.b.handle({"cmd": "mesh", "index": 1})
         self.assertIn("no model parts", self.sent[-1]["message"])
 
+    def test_example_files(self):
+        self.b.handle({"cmd": "example", "name": "rocket", "req": "x1"})
+        parts = [m for m in self.sent if m["cmd"] == "file"]
+        self.assertTrue(parts and all(m["req"] == "x1" and m["of"] == len(parts) for m in parts))
+        data = base64.b64decode("".join(m["data"] for m in sorted(parts, key=lambda m: m["part"])))
+        self.assertEqual(data, (HERE.parent / "examples" / "rocket" / "rocket_parts.3mf").read_bytes())
+        self.b.handle({"cmd": "example", "name": "../secret", "req": "x2"})
+        self.assertEqual(self.sent[-1]["req"], "x2")
+        self.assertIn("No example named", self.sent[-1]["error"])
+        self.assertEqual(self.p.EXAMPLES, __import__("build").EXAMPLES)
+
     def test_mesh_by_id_survives_reorder(self):
         import orca
         objs = orca.host.model()._objs
@@ -329,6 +340,7 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(sorted(z.namelist()), sorted([
                 "mesh_splitter_any/__init__.py", "mesh_splitter_any/page.html",
                 "mesh_splitter_any/handoff.py", "mesh_splitter_any/project3mf.py", "mesh_splitter_any/savedialog.py",
+                *[f"mesh_splitter_any/examples/{n}_parts.3mf" for n in ("bear", "robot", "rocket")],
                 info + "METADATA", info + "WHEEL", info + "top_level.txt", info + "RECORD", info + "LICENSE"]))
             meta = z.read(info + "METADATA").decode()
             for line in ("Name: Mesh Splitter", "Version: 9.9.9", "Author: d-carrigg", "License: MIT", "Requires-Dist: numpy"):
@@ -350,6 +362,7 @@ class BuildTests(unittest.TestCase):
             self.assertNotIn('type="importmap"', html)
             self.assertLess(len(html.encode()), 1_800_000)
             self.assertIn("Official build by", html)
+            self.assertEqual(mod.example_bytes("robot"), (HERE.parent / "examples" / "robot" / "robot_parts.3mf").read_bytes())
 
     def test_build_without_official_flag_is_an_unofficial_copy(self):
         import subprocess, zipfile

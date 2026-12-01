@@ -55,6 +55,11 @@ await page.waitForFunction(() => window.app?.S?.G && window.app.S.parts.length >
 const info = await page.evaluate(() => ({ faces: app.S.nF, parts: app.S.parts.length, name: app.S.name,
   file: document.getElementById("fileInfo").textContent, send: document.getElementById("expMain").textContent.trim() }));
 console.log("loaded:", JSON.stringify(info));
+// The plate's one model opens by itself on the home screen, split; Start with this model goes to the editor.
+await page.waitForSelector("#homeStart:not([hidden])", { timeout: 10000 });
+if (shot) await page.screenshot({ path: shot.replace(/\.png$/, "_home.png") });
+await page.click("#homeStart");
+await page.waitForFunction(() => !window.app.HOME.mode && !document.body.classList.contains("home"));
 // Transform gizmo: drag the move handle's center, expect a translation and one undo step.
 await page.evaluate(() => { app.S.active = 1; app.refreshUI(); });
 await page.waitForTimeout(100);
