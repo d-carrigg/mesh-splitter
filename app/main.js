@@ -1888,8 +1888,17 @@ function addConns(ss, what = "") {
     const why = connGate(s); if (why) { cant.push(why); continue; }
     const cs = connNew(s); if (cs.length) add.push(...cs); else small++;
   }
-  setConns([...S.conns.filter((_, k) => !on.has(st.list[k].s)), ...add], `Added ${plural(add.length, "connector")}${what}` +
-    (small ? `; ${plural(small, "seam")} too small` : "") + (cant.length ? `; ${cant.length > 1 ? `${cant.length} seams can't take one` : cant[0]}` : ""));
+  const { list, dropped } = withoutClashes([...S.conns.filter((_, k) => !on.has(st.list[k].s)), ...add], add);
+  setConns(list, `Added ${plural(add.length - dropped, "connector")}${what}` +
+    (small ? `; ${plural(small, "seam")} too small` : "") + (dropped ? `; ${plural(dropped, "connector")} left out, too close to another` : "") +
+    (cant.length ? `; ${cant.length > 1 ? `${cant.length} seams can't take one` : cant[0]}` : ""));
+}
+// Connectors list with those of added that end up too close to another one (on a neighboring seam) left out.
+function withoutClashes(list, added) {
+  const prev = S.conns; S.conns = list;
+  let st; try { st = connState(); } finally { S.conns = prev; }
+  const bad = new Set(added.filter((c) => st.list[list.indexOf(c)]?.state === "bad"));
+  return { list: list.filter((c) => !bad.has(c)), dropped: bad.size };
 }
 // Edit connectors ks (indexes in S.conns): fn(c, e) changes a copy of each (e: its connState entry).
 function editConns(ks, fn, msg) {
@@ -3767,7 +3776,9 @@ function splitFit() {
   if (r.cuts.length) setMesh(S.pos, S.tri, S.G);
   const st = connState(), has = new Set(st.list.map((e) => e.s));
   let added = 0;
-  for (const s of seams()) if (!has.has(s) && !connGate(s)) { const cs = connNew(s); S.conns.push(...cs); added += cs.length; }
+  const fresh = [];
+  for (const s of seams()) if (!has.has(s) && !connGate(s)) fresh.push(...connNew(s));
+  const w = withoutClashes([...S.conns, ...fresh], fresh); S.conns = w.list; added = fresh.length - w.dropped;
   pushUndo(before);
   if (S.printAs !== "parts") setPrintAs("parts");
   afterEdit();
@@ -3855,11 +3866,11 @@ function cutPart(i, ax, t) {
     const o = other(s);
     if (o === i || o === k || redo.has(uidOf(o))) add.push(...connNew(s));
   }
-  S.conns.push(...add);
+  const w = withoutClashes([...S.conns, ...add], add); S.conns = w.list; const nAdd = add.length - w.dropped;
   pushUndo(before);
   if (S.printAs !== "parts") setPrintAs("parts");
   S.active = k;
-  afterEdit(`Cut ${name} in two${add.length ? `, with ${plural(add.length, "connector")}` : ", with no room for a connector"}. Undo (Ctrl+Z) to move the cut`);
+  afterEdit(`Cut ${name} in two${nAdd ? `, with ${plural(nAdd, "connector")}` : ", with no room for a connector"}. Undo (Ctrl+Z) to move the cut`);
 }
 
 // Pieces as they print on plates: each part closed (with its connectors), plus the separate dowels.
@@ -4326,4 +4337,4 @@ if (ORCA.on) {
   window.addEventListener("focus", () => orcaSend({ cmd: "objects" }));
   orcaSend({ cmd: "objects", auto: true });
 }
-window.app = { S, splitFit, cutPart, setView, packed, platesOn, seams, connState, addConns, editConns, buildOne3MF, buildPainted3MF, setPrintAs, deleteGeometry, closeHoles, meshHoles, setAnchor, setGap, setTrim, trimResult, trimMeshes, setSlide, updateTrim, loopPlans, partLoops, fillCtx, fillMesh: () => fillMesh, setAutoStretch, solveAutoStretch, setStretch, stretchFrame, findHits, hits: () => hits, carryMat, ORCA, gizmo, gzProxy, setHold, holdersOf, setXfMatrix, xfEdited, reachPoints, setReach, reachOf, setFollow, leaderOf, followersOf, partMat, healField, healBase, partSoup, setGizmo, setGizmoJoint, jointFrame, xfMatrix, snapshot, buildParts3MF, exportParts3MF, loadRaw, scene, REPS, repMatrix, mergedSoup, partStats, localChecks, captureForNaming, runNaming, applyXf, ensureXf, undo, redo, deletePart, smoothBoundaries, smoothCut, snapCreases, encodeSession, segmentFromSeeds, autoSplit, splitShells, fillFrom, exportPainted3MF, exportSTLs, partMesh, paintCode, loadArrayBuffer, setTool, refreshUI, afterEdit, newPart, render, camera, controls, frame };
+window.app = { S, seamPin, splitFit, cutPart, setView, packed, platesOn, seams, connState, addConns, editConns, buildOne3MF, buildPainted3MF, setPrintAs, deleteGeometry, closeHoles, meshHoles, setAnchor, setGap, setTrim, trimResult, trimMeshes, setSlide, updateTrim, loopPlans, partLoops, fillCtx, fillMesh: () => fillMesh, setAutoStretch, solveAutoStretch, setStretch, stretchFrame, findHits, hits: () => hits, carryMat, ORCA, gizmo, gzProxy, setHold, holdersOf, setXfMatrix, xfEdited, reachPoints, setReach, reachOf, setFollow, leaderOf, followersOf, partMat, healField, healBase, partSoup, setGizmo, setGizmoJoint, jointFrame, xfMatrix, snapshot, buildParts3MF, exportParts3MF, loadRaw, scene, REPS, repMatrix, mergedSoup, partStats, localChecks, captureForNaming, runNaming, applyXf, ensureXf, undo, redo, deletePart, smoothBoundaries, smoothCut, snapCreases, encodeSession, segmentFromSeeds, autoSplit, splitShells, fillFrom, exportPainted3MF, exportSTLs, partMesh, paintCode, loadArrayBuffer, setTool, refreshUI, afterEdit, newPart, render, camera, controls, frame };
