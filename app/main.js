@@ -3950,7 +3950,9 @@ function drawPlates(fresh = false) {
   platesGroup = g; scene.add(g);
   if (fresh || !platesKey) { // from the front, looking down on the plates
     const c = new V3((box[0] + box[3]) / 2, (box[1] + box[4]) / 2, 0), d = Math.hypot(box[3] - box[0], box[4] - box[1]);
-    controls.target.copy(c); camera.position.copy(c).add(new V3(0, -0.55 * d, 0.95 * d));
+    const vf = (camera.fov * Math.PI) / 360, hf = Math.atan(Math.tan(vf) * camera.aspect); // fit the width too, in a narrow view
+    const dist = 1.12 * Math.max((box[3] - box[0]) / 2 / Math.tan(hf), (box[4] - box[1]) / 2 / Math.tan(vf));
+    controls.target.copy(c); camera.position.copy(c).add(new V3(0, -0.5, 0.866).multiplyScalar(dist));
     camera.near = d / 1000; camera.far = d * 20; camera.updateProjectionMatrix(); controls.update(); render();
   }
   if (P.left.length) status(`${P.left.map((k) => P.pieces[k].name).join(", ")} fit${P.left.length > 1 ? "" : "s"} no plate: cut ${P.left.length > 1 ? "them" : "it"} with the Cut tool`);
