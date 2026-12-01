@@ -2,6 +2,8 @@
 
 Print a model that's bigger than your printer: Mesh Splitter cuts it into pieces that fit, adds connectors so they line up, and lays the pieces out on plates.
 
+![Split to fit: one click cuts a rocket too tall for the bed and lays the pieces out on two plates](img/split-to-fit.gif)
+
 - [Split to fit](#split-to-fit)
 - [Model and Plates](#model-and-plates)
 - [Cut](#cut)

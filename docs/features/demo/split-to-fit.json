@@ -1,0 +1,24 @@
+{
+ "assets": "/mnt/project-files/mesh-splitter/demo-assets",
+ "model": "rocket_tall.stl",
+ "out": "docs/features/img/split-to-fit.gif",
+ "viewport": { "width": 1200, "height": 760 },
+ "fps": 12,
+ "gif": { "width": 900, "colors": 128, "dither": "sierra2_4a", "loop": 0 },
+ "camera": { "az": 25, "el": 12, "dist": 0.8, "lift": 0 },
+ "steps": [
+  { "do": "load" },
+  { "do": "caption", "text": "Too big for the bed: the bar at the top says so", "s": 0.2, "style": { "bottom": "86px" } },
+  { "do": "move", "target": "#fitText", "s": 0.8 },
+  { "do": "hold", "s": 1.4 },
+  { "do": "caption", "text": "One click: cut where it's narrowest, add connectors, lay out on plates", "s": 0.2 },
+  { "do": "click", "target": "#fitGo", "after": 0.4 },
+  { "do": "hold", "s": 2.6 },
+  { "do": "caption", "text": "Model shows it put together, with the cuts and connectors", "s": 0.2 },
+  { "do": "click", "target": "#viewSw button[data-v=\"model\"]", "after": 2.4 },
+  { "do": "caption", "text": "Export plates 3MF, or Send to Orca: every plate comes along", "s": 0.2 },
+  { "do": "click", "target": "#viewSw button[data-v=\"plates\"]", "after": 0.6 },
+  { "do": "move", "target": "#expMain", "s": 0.8 },
+  { "do": "hold", "s": 2.2 }
+ ]
+}
