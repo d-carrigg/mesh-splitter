@@ -14,6 +14,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = (id) => document.getElementById(id);
 const ICONS = {
+  cut: '<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>',
   connector: '<path d="M8.5 15.4 2 18l10 4 10-4-6.5-2.6"/><path d="M8.5 4.5v12.5a3.5 1.6 0 0 0 7 0V4.5"/><ellipse cx="12" cy="4.5" rx="3.5" ry="1.6"/>',
   pin: '<path d="M9 14V4h6v10"/><path d="M4 14h16v6H4z"/>',
   orbit: '<path d="M16.5 7.5C15.6 4.2 14 2 12 2 9.2 2 7 6.5 7 12s2.2 10 5 10c.3 0 .7-.1 1-.2"/><path d="m15.2 13.7 3.8 1.9-1.9 3.8"/><path d="M19 15.6c-1.8.9-4.3 1.4-7 1.4-5.5 0-10-2.2-10-5s4.5-5 10-5c4.8 0 8.9 1.7 9.8 4"/>',
@@ -1060,7 +1061,11 @@ function planTris(pl, ctx, out = []) {
     const cs = ctx.conn.get(core.loopKey(lp));
     if (cs && connLoopTris(lp, ring0, cs, flip, out, ctx.hash)) return out;
   }
-  if (kind === "fan" || kind === "under") { ringTris([ring0], cen(ring0), flip, out); return out; }
+  if (kind === "fan" || kind === "under") { // a flat cut (a plane cut) gets a flat cap that's right on any outline
+    const F = core.flatCap(ring0);
+    if (F) { for (const t of F) { const [a, b, c] = flip ? [t[0], t[2], t[1]] : t; for (const k of [a, b, c]) out.push(ring0[3*k], ring0[3*k+1], ring0[3*k+2]); } return out; }
+    ringTris([ring0], cen(ring0), flip, out); return out;
+  }
   if (kind === "patch") {
     const cntF = (l) => (l > 0 ? partCountsCached(ctx)[l] : 0);
     // the bigger side continues its surface; the smaller gets a flat face. So does the bigger side while the neighbor is
@@ -1372,8 +1377,10 @@ function setTrim(js, on) {
 // The geometry is built into the cut's cap (connLoopTris), not by CSG, so the parts stay closed and manifold.
 const CONN_SIDES = { circle: 48, square: 4, hex: 6, triangle: 3 };
 const CONN_TAPER = 0.6; // frustum: the tip is this fraction of the base
-const CONN_WALL = 0.8; // mm of material the fit check wants around a hole
-const CONN_MAX = 12; // largest pin Add gives a seam, mm
+// mm of material the fit check wants around a hole: about two wall lines each for the hole and for the part's outer
+// surface (0.42-0.45 mm lines on a 0.4 mm nozzle). Any thinner and the two merge into one weak skin.
+const CONN_WALL = 2;
+const CONN_MAX = 10; // largest pin Add gives a seam, mm
 let connOn = false; // true while building files whose parts print apart
 const V3 = THREE.Vector3;
 
@@ -1579,7 +1586,9 @@ function connPlan(c, s, d, depth) {
   const pin = seamPin(s); if (pin.why) return { why: pin.why };
   const [ca, cb] = seamCuts(s), plug = !!c.peg, plugOn = plug ? (S.parts[s.a].uid === c.peg ? s.a : s.b) : -1, holeIn = plug ? (plugOn === s.a ? s.b : s.a) : -1;
   const z = plugOn === s.b ? pin.n.clone().negate() : pin.n.clone(), [x, y] = planeBasis(z);
-  const F = new THREE.Matrix4().makeBasis(x, y, z).setPosition(pin.C);
+  // at the connector's point (a seam can take several), on the seam's plane; without one, at the seam's pin
+  const at = c.p ? new V3(...c.p) : pin.C.clone(); at.addScaledVector(pin.n, -at.clone().sub(pin.C).dot(pin.n));
+  const F = new THREE.Matrix4().makeBasis(x, y, z).setPosition(at);
   const r = d / 2, h = depth, cl = Math.max(0, c.clr), dz = cl + 0.2, tip = plug && c.style === "frustum" ? CONN_TAPER : 1;
   const hole = (z1) => ({ hole: true, shape: c.shape, r0: r + cl, r1: r * (1 + (tip - 1) * Math.abs(z1) / h) + cl, z1 });
   const spec = new Map(), base = { s, F, spec, cut: new Map([[s.a, ca], [s.b, cb]]), plugOn, holeIn, dowel: !plug };
@@ -1645,7 +1654,7 @@ function connFitWhy(pl) {
   }
   return bad.length ? `The ${bad.length > 1 ? "holes break" : "hole breaks"} out of ${bad.join(" and ")} (or leave less than ${CONN_WALL} mm of wall): make it smaller or shallower.` : "";
 }
-const connGeoKey = (c, d, depth) => `${c.peg ?? ""}|${c.shape}|${c.style}|${c.clr}|${d}|${depth}`;
+const connGeoKey = (c, d, depth) => `${c.peg ?? ""}|${c.shape}|${c.style}|${c.clr}|${d}|${depth}|${c.p ? c.p.join(",") : ""}`;
 function connFitCached(c, s, d, depth) { // connFitWhy, cached on the seam
   const k = connGeoKey(c, d, depth);
   if (!s.fits.has(k)) s.fits.set(k, connFitWhy(connPlan(c, s, d, depth)));
@@ -1705,8 +1714,7 @@ function connState() {
       for (const [u] of s.edges) { const dd = P.distanceToSquared(new V3(S.pos[3*u], S.pos[3*u+1], S.pos[3*u+2])); if (dd < bd) { bd = dd; e.s = s; } }
     }
     const s = e.s; if (!s) return;
-    if (bySeam.has(s)) { e.state = "bad"; e.why = "This seam already has a connector."; return; }
-    bySeam.set(s, e);
+    if (!bySeam.has(s)) bySeam.set(s, e); // a seam can take several: spaced apart below
     e.pl = connPlan(c, s, c.d, c.depth);
     e.why = connGate(s) || connFitCached(c, s, c.d, c.depth);
     for (const [j, sp] of e.pl.spec) { // with others in the same cut: apart by CONN_WALL, and the cut still lays out with all of them
@@ -1800,14 +1808,75 @@ function connPegSide(c, s) {
   const better = A.d !== B.d ? (A.d > B.d ? s.a : s.b) : A.depth !== B.depth ? (A.depth > B.depth ? s.a : s.b) : cnt[s.a] <= cnt[s.b] ? s.a : s.b;
   return S.parts[better].uid;
 }
-// A connector on seam s with connAdd's settings, the largest that fits (connAutoSize); null when that's under
-// connAdd.min. Its parts get uids.
+// Whether seam s is a flat cut on both sides (a plane cut): its pieces print lying on it, so it takes dowels.
+function flatSeam(s) {
+  const flat = (cut) => {
+    if (!cut || cut.P.length < 3) return false;
+    const n = newell(cut.P).normalize(), d0 = n.dot(cut.P[0]); let size = 0;
+    for (const p of cut.P) size = Math.max(size, p.distanceTo(cut.P[0]));
+    return cut.P.every((p) => Math.abs(n.dot(p) - d0) < Math.max(0.02, size * 1e-4));
+  };
+  const [ca, cb] = seamCuts(s); return flat(ca) && flat(cb);
+}
+// The connectors Add gives seam s, by geometry (docs: Connectors):
+//  - type: dowels on a flat cut (flatSeam: its pieces lie on it, where a peg can't stand; a dowel printed lying down
+//    has its lines along the pin, across the shear), else the Connectors tool's type
+//  - size: d = the cut's inscribed width / 5 (0.5 mm steps, 4-10 mm, down to 3 mm when nothing bigger fits), as deep as
+//    1.5 d (6-15 mm), else 1.0 d
+//  - count: two pins fix the parts in the plane, and each one more adds fit error: two, as far apart as the cut allows,
+//    plus one per 80 mm of cut past the first 80 mm, at most 4; one when two don't fit d + 2 x clearance + CONN_WALL apart
+//  - place: at least d/2 + clearance + CONN_WALL from the cut's edge; the first two the farthest-apart pair, more by
+//    farthest-point sampling; a lone pin at the seam's pin (the point farthest from the edge)
+// [] when not even a 3 mm pin (or connAdd.min) fits. Its parts get uids.
 function connNew(s) {
-  const pin = seamPin(s); if (pin.why) return null;
-  const c = { a: uidOf(s.a), b: uidOf(s.b), p: pin.C.toArray().map((v) => +v.toFixed(3)), peg: null, shape: connAdd.shape, style: connAdd.style, d: 0, depth: 0, clr: connAdd.clr };
-  if (connAdd.type === "plug") c.peg = connPegSide(c, s);
-  const { d, depth } = connAutoSize(c, s);
-  return d && d >= connAdd.min ? Object.assign(c, { d, depth }) : null;
+  const pin = seamPin(s); if (pin.why) return [];
+  const [ca] = seamCuts(s), [x, y] = planeBasis(pin.n), O = pin.C;
+  const P2 = ca.P.map((p) => { const d = p.clone().sub(O); return [d.dot(x), d.dot(y)]; });
+  const H = core.hull2(P2); let len = 0;
+  for (let i = 0; i < H.length; i++) for (let j = i + 1; j < H.length; j++) len = Math.max(len, Math.hypot(H[i][0] - H[j][0], H[i][1] - H[j][1]));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [u, v] of P2) { x0 = Math.min(x0, u); y0 = Math.min(y0, v); x1 = Math.max(x1, u); y1 = Math.max(y1, v); }
+  const N = 36, grid = [];
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
+    const u = x0 + (x1 - x0) * i / N, v = y0 + (y1 - y0) * j / N;
+    if (inPoly(P2, u, v)) grid.push([u, v, polyDist(P2, u, v)]);
+  }
+  const dowel = flatSeam(s) || connAdd.type === "dowel", clr = connAdd.clr, W = 2 * pin.D;
+  const base = { a: uidOf(s.a), b: uidOf(s.b), peg: null, shape: connAdd.shape, style: connAdd.style, clr };
+  if (!dowel) base.peg = connPegSide({ ...base, p: pin.C.toArray() }, s);
+  const top = Math.min(CONN_MAX, Math.max(4, Math.round(W / 5 * 2) / 2));
+  for (let d = top; d >= Math.max(3, connAdd.min); d -= 0.5) {
+    const m = d / 2 + clr + CONN_WALL, sep = d + 2 * clr + CONN_WALL, R = grid.filter((g) => g[2] >= m);
+    if (!R.length) continue;
+    let pick = [];
+    let fa = null, fd = -1;
+    for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const dd = Math.hypot(R[i][0] - R[j][0], R[i][1] - R[j][1]); if (dd > fd) { fd = dd; fa = [R[i], R[j]]; } }
+    if (fa && fd >= sep) {
+      const want = Math.min(4, 2 + Math.floor(Math.max(0, len - 80) / 80));
+      pick = fa.slice();
+      while (pick.length < want) {
+        let best = null, bd = -1;
+        for (const g of R) { const dd = Math.min(...pick.map((q) => Math.hypot(g[0] - q[0], g[1] - q[1]))); if (dd > bd) { bd = dd; best = g; } }
+        if (!best || bd < sep) break;
+        pick.push(best);
+      }
+    }
+    // the pins spread over the face, else one at its middle (where the pin of this size might still fit)
+    const sets = [...(pick.length ? [pick.map(([u, v]) => O.clone().addScaledVector(x, u).addScaledVector(y, v))] : []), [pin.C.clone()]];
+    for (const pts of sets) {
+      const out = [];
+      for (const P of pts) {
+        const c = { ...base, p: P.toArray().map((v) => +v.toFixed(3)), d, depth: 0 };
+        for (const depth of [Math.max(6, Math.min(15, Math.round(1.5 * d * 2) / 2)), Math.max(3, Math.round(d * 2) / 2)]) {
+          if (!connFitCached(c, s, d, depth)) { c.depth = depth; break; }
+        }
+        if (!c.depth) break;
+        out.push(c);
+      }
+      if (out.length === pts.length) return out;
+    }
+  }
+  return [];
 }
 function setConns(next, msg) { pushUndo(); S.conns = next; afterEdit(msg); }
 // Add: a connector with connAdd's settings on each of seams ss, in place of any connector they had.
@@ -1817,10 +1886,19 @@ function addConns(ss, what = "") {
   let small = 0;
   for (const s of ss) {
     const why = connGate(s); if (why) { cant.push(why); continue; }
-    const c = connNew(s); if (c) add.push(c); else small++;
+    const cs = connNew(s); if (cs.length) add.push(...cs); else small++;
   }
-  setConns([...S.conns.filter((_, k) => !on.has(st.list[k].s)), ...add], `Added ${plural(add.length, "connector")}${what}` +
-    (small ? `; ${plural(small, "seam")} too small` : "") + (cant.length ? `; ${cant.length > 1 ? `${cant.length} seams can't take one` : cant[0]}` : ""));
+  const { list, dropped } = withoutClashes([...S.conns.filter((_, k) => !on.has(st.list[k].s)), ...add], add);
+  setConns(list, `Added ${plural(add.length - dropped, "connector")}${what}` +
+    (small ? `; ${plural(small, "seam")} too small` : "") + (dropped ? `; ${plural(dropped, "connector")} left out, too close to another` : "") +
+    (cant.length ? `; ${cant.length > 1 ? `${cant.length} seams can't take one` : cant[0]}` : ""));
+}
+// Connectors list with those of added that end up too close to another one (on a neighboring seam) left out.
+function withoutClashes(list, added) {
+  const prev = S.conns; S.conns = list;
+  let st; try { st = connState(); } finally { S.conns = prev; }
+  const bad = new Set(added.filter((c) => st.list[list.indexOf(c)]?.state === "bad"));
+  return { list: list.filter((c) => !bad.has(c)), dropped: bad.size };
 }
 // Edit connectors ks (indexes in S.conns): fn(c, e) changes a copy of each (e: its connState entry).
 function editConns(ks, fn, msg) {
@@ -2010,6 +2088,7 @@ document.querySelectorAll("[data-tools]").forEach((g) => [...g.dataset.tools.spl
 }));
 function setTool(t) {
   S.tool = t;
+  if (t !== "orbit" && platesView) setView("model");
   document.querySelectorAll("[data-tool]").forEach((b) => b.classList.toggle("on", b.dataset.tool === t));
   if (t === "seed") showSplit(true, "seeds");
   else if (t === "fill" || t === "brush") showSplit(true, "paint");
@@ -2026,7 +2105,7 @@ document.addEventListener("contextmenu", (ev) => { if (!ev.target.closest?.("inp
 canvas.addEventListener("pointerdown", (ev) => {
   if (ev.button === 2) { rdown = { x: ev.clientX, y: ev.clientY }; return; }
   closeCtx();
-  if (ev.button !== 0 || !mesh) return;
+  if (ev.button !== 0 || !mesh || platesView) return;
   if (gizmo.object && gizmo.axis) { down = null; return; } // on a gizmo handle: the gizmo owns this drag
   down = { x: ev.clientX, y: ev.clientY };
   if (S.tool === "brush" && !ev.ctrlKey && !placing) {
@@ -2038,7 +2117,7 @@ canvas.addEventListener("pointerdown", (ev) => {
   }
 });
 canvas.addEventListener("pointermove", (ev) => {
-  if (!mesh) return;
+  if (!mesh || platesView) return;
   const h = hit(ev);
   if (placing) { showGhost(h, ev); return; }
   if (painting && h) { if (brushAt(h.face, h.point, ev.shiftKey ? 0 : S.active)) updateColors(); }
@@ -2051,7 +2130,7 @@ canvas.addEventListener("pointermove", (ev) => {
 window.addEventListener("pointerup", (ev) => {
   if (ev.button === 2 && rdown) { // right click without drag (right-drag pans)
     const still = Math.hypot(ev.clientX - rdown.x, ev.clientY - rdown.y) <= 4; rdown = null;
-    if (still && ev.target === canvas && !placing) openCtx(ev);
+    if (still && ev.target === canvas && !placing && !platesView) openCtx(ev);
     return;
   }
   if (painting) { painting = false; controls.enabled = true; dropEmptyParts(); afterEdit(); }
@@ -2150,7 +2229,7 @@ function refreshUI() {
   }
   if (!S.G) body.replaceChildren();
   document.body.classList.toggle("empty", !S.G);
-  if (!S.G) { updateConnGhosts(); return; }
+  if (!S.G) { updateConnGhosts(); syncPlatesUI(); return; }
   const solo = isSolo(S.active);
   $("soloBtn").classList.toggle("on", solo); $("soloBtn").title = solo ? "Show all parts again" : "Show only this part";
   const cnt = partCounts(), pins = [];
@@ -2195,6 +2274,7 @@ function refreshUI() {
   updateConnGhosts();
   $("undoBtn").disabled = !S.hist.past.length;
   $("redoBtn").disabled = !S.hist.future.length;
+  syncPlatesUI();
 }
 
 // Inline rename in the parts list (double-click a name, or right-click > Rename).
@@ -2865,12 +2945,14 @@ function syncGizmo() {
   document.querySelectorAll("#gzModes [data-gz]").forEach((b) => b.classList.toggle("on", gzOn && b.dataset.gz === gzMode));
   $("gzJoint").classList.toggle("on", gzJointOn);
   const free = S.tool === "orbit" && !placing && !pickingJoint && $("splitPanel").hidden, card = $("xfCard");
-  card.hidden = !(gzOn && gzMode !== "conn" && i >= 0 && free); card.dataset.mode = gzMode;
+  const own = gzMode === "conn" || gzMode === "cut"; // tools with their own panel, no gizmo
+  card.hidden = !(gzOn && !own && i >= 0 && free); card.dataset.mode = gzMode;
   $("connPanel").hidden = !(gzOn && gzMode === "conn" && free);
+  $("cutPanel").hidden = !(gzOn && gzMode === "cut" && free); syncCut();
   if (connShowAll !== (gzOn && gzMode === "conn")) { connShowAll = !connShowAll; updateConnGhosts(); }
   fitViewToPanels();
   $("gzCenter").classList.toggle("on", !gzJointOn);
-  if (!gzOn || gzMode === "conn" || i < 0 || S.tool !== "orbit" || placing || pickingJoint) { jointAxis.visible = false; if (gizmo.object) { gizmo.detach(); render(); } return; }
+  if (!gzOn || own || i < 0 || S.tool !== "orbit" || placing || pickingJoint) { jointAxis.visible = false; if (gizmo.object) { gizmo.detach(); render(); } return; }
   if (gizmo.dragging) return;
   const x = S.parts[i].xf || { s: [1, 1, 1], r: [0, 0, 0], t: [0, 0, 0], c: (() => { const b = partBox(i); return [0, 1, 2].map((k) => (b[k] + b[k+3]) / 2); })() };
   gzSync = true;
@@ -2944,7 +3026,8 @@ $("gzCenter").onclick = () => setGizmoJoint(false);
 $("xfDone").onclick = () => setGizmo("off");
 function setGizmo(mode) {
   if (mode === "off" || (mode === gzMode && gzOn)) gzOn = false; else { gzOn = true; gzMode = mode; }
-  if (gzMode !== "conn") try { localStorage.setItem("meshsplit:gizmo", gzOn ? gzMode : "off"); } catch {}
+  if (gzOn && platesView) setView("model");
+  if (gzMode !== "conn" && gzMode !== "cut") try { localStorage.setItem("meshsplit:gizmo", gzOn ? gzMode : "off"); } catch {}
   if (gzOn && S.tool !== "orbit") setTool("orbit");
   syncGizmo();
 }
@@ -3642,7 +3725,6 @@ function setPrintAs(mode, save = true) {
   if (S.G) refreshUI();
   $("colorMode").title = `Filament colors (C): ${{ one: "the whole model in its one filament's color", paint: "each part in the color it's painted with", parts: "each part in its filament slot's color" }[mode]}`;
   updateColors();
-  if (!ORCA.on) $("expMain").lastChild.textContent = { one: "Export 3MF", paint: "Export painted 3MF", parts: "Export parts 3MF" }[mode];
   if (save) try { localStorage.setItem(`meshsplit:printAs:${S.name}`, mode); } catch {}
 }
 // Start from how the model prints now: OrcaSlicer's object (painted, several parts) or the opened 3MF.
@@ -3654,7 +3736,273 @@ function initialPrintAs() {
   return "one";
 }
 for (const b of $("printAs").children) b.onclick = () => { setPrintAs(b.dataset.mode); status(`Print as: ${PRINT_AS[b.dataset.mode]}`); };
-const exportMain = () => ({ one: exportOne3MF, paint: exportPainted3MF, parts: exportParts3MF }[S.printAs || "one"])();
+const exportMain = () => (platesOn() ? exportPlates3MF : { one: exportOne3MF, paint: exportPainted3MF, parts: exportParts3MF }[S.printAs || "one"])();
+// ---------------------------------------------------------------- Split to fit, Cut, plates
+// The bed every piece must fit: an X1 / P1 (256 mm, the default) or the size typed in the Split to fit bar.
+let bedW = 256; try { bedW = Math.min(1000, Math.max(50, +localStorage.getItem("meshsplit:bed") || 256)); } catch {}
+const theBed = () => (bedW === 256 ? core.X1_BED : { ...core.X1_BED, w: bedW, d: bedW, exclude: [] });
+// Part i's transform as a function (x, y, z) -> [x, y, z], or null.
+function xfFn(i) {
+  const M = i > 0 ? xfMatrix(S.parts[i]) : null; if (!M) return null;
+  const t = new V3(); return (x, y, z) => t.set(x, y, z).applyMatrix4(M).toArray();
+}
+let fitCache = { key: "" };
+// big: parts that fit the bed no way; whole: whether the model, put together, fits it.
+function fitState() {
+  if (!S.G) return { big: [], whole: true };
+  const key = `${S.nF}|${fullHash()}|${bedW}|${S.parts.map((p) => JSON.stringify(p.xf || 0) + hasRep(p)).join()}`;
+  if (fitCache.key !== key) {
+    const cnt = partCounts(), bed = theBed();
+    const big = S.parts.map((_, i) => i).filter((i) => cnt[i] && !hasRep(S.parts[i]) && !core.partFits(S, i, bed, xfFn(i)));
+    const whole = !big.length && core.partFits({ pos: S.pos, tri: S.tri, nV: S.nV, nF: S.nF, labels: new Int32Array(S.nF) }, 0, bed);
+    fitCache = { key, big, whole };
+  }
+  return fitCache;
+}
+// Pieces print on plates when the model prints as separate parts and, put together, doesn't fit the bed.
+const platesOn = () => !!S.G && S.printAs === "parts" && !fitState().whole;
+let fitHidden = ""; // the model whose Split to fit bar was closed
+
+// Split to fit: every face goes to a part (unassigned faces become one), parts print separately, each part that fits
+// the bed no way is cut where it's narrowest, and every seam without a connector gets the ones its geometry calls for.
+function splitFit() {
+  if (!S.G) return;
+  const before = snapshot(), bed = theBed(), cnt = partCounts();
+  if (cnt[0]) {
+    const k = S.parts.length; S.parts.push(newPart({ name: S.parts.length > 1 ? "Rest" : S.name }));
+    for (let f = 0; f < S.nF; f++) if (S.labels[f] === 0) S.labels[f] = k;
+  }
+  const n0 = S.parts.length, r = core.splitToFit(S, bed, { matrix: xfFn });
+  if (r.cuts.length) setMesh(S.pos, S.tri, S.G);
+  const st = connState(), has = new Set(st.list.map((e) => e.s));
+  let added = 0;
+  const fresh = [];
+  for (const s of seams()) if (!has.has(s) && !connGate(s)) fresh.push(...connNew(s));
+  const w = withoutClashes([...S.conns, ...fresh], fresh); S.conns = w.list; added = fresh.length - w.dropped;
+  pushUndo(before);
+  if (S.printAs !== "parts") setPrintAs("parts");
+  afterEdit();
+  const P = packed();
+  const msg = `Split to fit: ${plural(P.pieces.length, "piece")} on ${plural(P.plates.length, "plate")}` +
+    (S.parts.length > n0 ? `, ${plural(S.parts.length - n0, "cut")}` : "") + (added ? `, ${plural(added, "connector")}` : "") +
+    (r.left.length ? `. ${r.left.map((i) => S.parts[i].name).join(", ")} still ${r.left.length > 1 ? "don't" : "doesn't"} fit: cut ${r.left.length > 1 ? "them" : "it"} with the Cut tool` : "");
+  status(msg); toast(msg, !r.left.length);
+  setView("plates");
+}
+$("fitGo").onclick = () => later(splitFit);
+$("fitClose").onclick = () => { fitHidden = S.name; syncPlatesUI(); };
+$("bedSize").onchange = () => {
+  const v = Math.round(+$("bedSize").value);
+  bedW = v >= 50 && v <= 1000 ? v : 256; $("bedSize").value = bedW;
+  try { localStorage.setItem("meshsplit:bed", String(bedW)); } catch {}
+  syncPlatesUI();
+};
+
+// Cut tool: a plane across the selected part, along X, Y or Z; Cut splits the part there and adds the seam's connectors.
+let cutAx = 2, cutT = null, cutFor = "";
+const cutPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffa000, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
+cutPlane.renderOrder = 5; cutPlane.visible = false; scene.add(cutPlane);
+const cutOpen = () => gzOn && gzMode === "cut" && !$("cutPanel").hidden;
+function syncCut() {
+  const i = S.active, on = cutOpen() && i > 0 && !!S.parts[i];
+  $("cutHint").hidden = on; $("cutRows").hidden = !on; $("cutGo").disabled = !on;
+  cutPlane.visible = on;
+  if (!on) { render(); return; }
+  const b = partWorldBox(i), lo = b[cutAx], hi = b[cutAx + 3], key = `${i}|${cutAx}|${lo}|${hi}`;
+  if (cutFor !== key || cutT === null || cutT <= lo || cutT >= hi) { cutT = +((lo + hi) / 2).toFixed(1); cutFor = key; }
+  for (const x of $("cutAxis").children) x.classList.toggle("on", +x.dataset.v === cutAx);
+  $("cutPos").value = String(Math.round(((cutT - lo) / (hi - lo || 1)) * 1000)); $("cutAt").value = cutT;
+  const u = (cutAx + 1) % 3, v = (cutAx + 2) % 3, pad = 1.15;
+  cutPlane.scale.set((b[u+3] - b[u]) * pad + 4, (b[v+3] - b[v]) * pad + 4, 1);
+  const c = [0, 1, 2].map((k) => (b[k] + b[k+3]) / 2); c[cutAx] = cutT; cutPlane.position.set(...c);
+  const cross = core.crossesSeam(S, i, cutPlaneOf(i, cutAx, cutT), cutSeamVerts(i));
+  cutPlane.material.color.set(cross ? 0xff3030 : 0xffa000); $("cutGo").disabled = cross;
+  $("cutWarn").hidden = !cross;
+  // the plane's own X, Y run along u, v
+  cutPlane.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(...[u, v, cutAx].map((k) => new V3(k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0))));
+  render();
+}
+for (const x of $("cutAxis").children) x.onclick = () => { cutAx = +x.dataset.v; cutT = null; syncCut(); };
+$("cutPos").oninput = () => { const b = partWorldBox(S.active); cutT = +(b[cutAx] + (+$("cutPos").value / 1000) * (b[cutAx + 3] - b[cutAx])).toFixed(1); syncCut(); };
+$("cutAt").onchange = () => { cutT = +$("cutAt").value; syncCut(); };
+$("cutGo").onclick = () => later(() => cutPart(S.active, cutAx, cutT));
+$("cutDone").onclick = () => setGizmo("off");
+const CUT_CROSS = "The cut runs into a seam where the part meets another one, which would leave an uneven cut face. Move it clear of the seam.";
+let seamVertsKey = "", seamVertsList = null;
+function cutSeamVerts(i) {
+  const key = `${i}|${S.nF}|${fullHash()}`;
+  if (key !== seamVertsKey) { seamVertsKey = key; seamVertsList = core.seamVerts(S, i); }
+  return seamVertsList;
+}
+// The cut plane for part i across world axis ax at t, in the part's own coordinates: { n, d }.
+function cutPlaneOf(i, ax, t) {
+  const n = new V3(ax === 0 ? 1 : 0, ax === 1 ? 1 : 0, ax === 2 ? 1 : 0); let d = t;
+  const M = xfMatrix(S.parts[i]);
+  if (M) { // n·(A p + b) = t
+    const e = M.elements, b = new V3(e[12], e[13], e[14]), nl = n.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(M).transpose());
+    d = (t - n.dot(b)) / nl.length(); n.copy(nl.normalize());
+  }
+  return { n: n.toArray(), d };
+}
+// Cut part i across world axis ax at t (mm). Its pieces are "<name> 1" and "<name> 2", and the new seam gets connectors.
+function cutPart(i, ax, t) {
+  if (!S.G || i <= 0 || !S.parts[i]) return;
+  const pl = cutPlaneOf(i, ax, t);
+  if (core.crossesSeam(S, i, pl, cutSeamVerts(i))) { status(CUT_CROSS); return; }
+  const before = snapshot(), name = S.parts[i].name;
+  const k = core.planeCut(S, i, pl);
+  if (k < 0) { status(`The plane misses ${name}: move it across the part`); return; }
+  setMesh(S.pos, S.tri, S.G);
+  S.parts[i].name = `${name} 1`; S.parts[k].name = `${name} 2`;
+  // connectors: the new seam gets its own, and a seam of the part whose connectors the cut broke gets new ones
+  const ui = uidOf(i), st = connState(), redo = new Set(), add = [];
+  S.conns = S.conns.filter((c, j) => {
+    if ((c.a !== ui && c.b !== ui) || st.list[j]?.state === "ok") return true;
+    const o = c.a === ui ? c.b : c.a; redo.add(o); return false;
+  });
+  const other = (s) => (s.a === i || s.a === k ? s.b : s.a);
+  for (const s of seams()) {
+    if (!(s.a === i || s.b === i || s.a === k || s.b === k) || connGate(s)) continue;
+    const o = other(s);
+    if (o === i || o === k || redo.has(uidOf(o))) add.push(...connNew(s));
+  }
+  const w = withoutClashes([...S.conns, ...add], add); S.conns = w.list; const nAdd = add.length - w.dropped;
+  pushUndo(before);
+  if (S.printAs !== "parts") setPrintAs("parts");
+  S.active = k;
+  afterEdit(`Cut ${name} in two${nAdd ? `, with ${plural(nAdd, "connector")}` : ", with no room for a connector"}. Undo (Ctrl+Z) to move the cut`);
+}
+
+// Pieces as they print on plates: each part closed (with its connectors), plus the separate dowels.
+function buildPieces() {
+  const cnt = partCounts(), out = [];
+  connOn = true;
+  try {
+    const built = new Set();
+    S.parts.forEach((p, i) => {
+      if (i === 0 || (!cnt[i] && !hasRep(p))) return;
+      const v = partSoup(i); if (!v || !v.length) return;
+      out.push({ name: p.name, filament: p.filament, color: p.color, soup: v }); built.add(i);
+    });
+    for (const d of connExtras(built)) out.push({ ...d, color: S.parts.find((q) => q.filament === d.filament)?.color || "#d9d9d9" });
+  } finally { connOn = false; }
+  return out;
+}
+let packCache = { key: "" };
+// The pieces packed on plates: { pieces, plates: [[{ k, R, t }]], left: [piece indexes that fit no plate] }.
+function packed() {
+  const key = `${S.nF}|${fullHash()}|${bedW}|${JSON.stringify(S.conns)}|${S.parts.map((p) => JSON.stringify(p.xf || 0) + p.filament + p.name + hasRep(p)).join()}`;
+  if (packCache.key !== key) {
+    const pieces = buildPieces(), r = core.packPlates(pieces.map((p) => ({ v: p.soup, filament: p.filament })), theBed());
+    packCache = { key, pieces, ...r };
+  }
+  return packCache;
+}
+
+// Model / Plates: the plates view shows the pieces laid out the way they print. Display only (camera layer 1).
+let platesView = false, platesGroup = null, viewCam = null;
+function setView(v) {
+  const on = v === "plates" && platesOn();
+  if (on && !platesView) { viewCam = { p: camera.position.clone(), t: controls.target.clone() }; if (gzOn) setGizmo("off"); }
+  const fresh = on && !platesView;
+  platesView = on;
+  for (const b of $("viewSw").querySelectorAll("button")) b.classList.toggle("on", (b.dataset.v === "plates") === on);
+  document.body.classList.toggle("platesView", on);
+  drawPlates(fresh);
+  if (!on && viewCam) { camera.position.copy(viewCam.p); controls.target.copy(viewCam.t); viewCam = null; controls.update(); render(); }
+}
+for (const b of $("viewSw").querySelectorAll("button")) b.onclick = () => later(() => setView(b.dataset.v));
+let platesKey = "";
+function drawPlates(fresh = false) {
+  const key = platesView ? packed().key : "";
+  if (key && key === platesKey && platesGroup && !fresh) return;
+  if (platesGroup) { scene.remove(platesGroup); platesGroup.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); platesGroup = null; }
+  platesKey = key;
+  scene.traverse((o) => { if (o.isLight) o.layers.enable(1); });
+  camera.layers.set(platesView ? 1 : 0);
+  if (!platesView) { render(); return; }
+  const P = packed(), bed = theBed(), n = P.plates.length, g = new THREE.Group(), box = [Infinity, Infinity, 0, -Infinity, -Infinity, 40];
+  P.plates.forEach((pl, k) => {
+    const [ox, oy] = core.plateOrigin(k, n, bed);
+    const base = new THREE.Mesh(new THREE.PlaneGeometry(bed.w, bed.d), new THREE.MeshStandardMaterial({ color: 0x3E3E45, roughness: 0.95, metalness: 0 }));
+    base.position.set(ox + bed.w / 2, oy + bed.d / 2, -0.3);
+    const grid = new THREE.GridHelper(bed.w, Math.round(bed.w / 10), 0x6A6A73, 0x55555E);
+    grid.rotation.x = Math.PI / 2; grid.position.set(ox + bed.w / 2, oy + bed.d / 2, -0.2);
+    g.add(base, grid);
+    for (const [a, b, c, d] of bed.exclude || []) {
+      const ex = new THREE.Mesh(new THREE.PlaneGeometry(c - a, d - b), new THREE.MeshBasicMaterial({ color: 0x2A2A2F }));
+      ex.position.set(ox + (a + c) / 2, oy + (b + d) / 2, -0.1); g.add(ex);
+    }
+    const cv = document.createElement("canvas"); cv.width = 512; cv.height = 64;
+    const x = cv.getContext("2d"); x.fillStyle = "#C8C8CC"; x.font = "600 40px system-ui, sans-serif"; x.textBaseline = "middle"; x.fillText(`Plate ${k + 1}`, 4, 34);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const lbl = new THREE.Mesh(new THREE.PlaneGeometry(bed.w * 0.5, bed.w * 0.0625), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+    lbl.position.set(ox + bed.w * 0.25, oy - bed.w * 0.045, 0); g.add(lbl);
+    for (const o of pl) {
+      const pc = P.pieces[o.k], v = core.placeSoup(pc.soup, o.R, [o.t[0] + ox, o.t[1] + oy, o.t[2]]);
+      const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(v, 3)); geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: byFilament ? filColor(pc.filament) : pc.color, roughness: 0.7, metalness: 0, flatShading: true }));
+      g.add(m);
+    }
+    box[0] = Math.min(box[0], ox); box[1] = Math.min(box[1], oy - bed.w * 0.08); box[3] = Math.max(box[3], ox + bed.w); box[4] = Math.max(box[4], oy + bed.d);
+  });
+  g.traverse((o) => o.layers.set(1));
+  platesGroup = g; scene.add(g);
+  if (fresh || !platesKey) { // from the front, looking down on the plates
+    const c = new V3((box[0] + box[3]) / 2, (box[1] + box[4]) / 2, 0), d = Math.hypot(box[3] - box[0], box[4] - box[1]);
+    const vf = (camera.fov * Math.PI) / 360, hf = Math.atan(Math.tan(vf) * camera.aspect); // fit the width too, in a narrow view
+    const dist = 1.12 * Math.max((box[3] - box[0]) / 2 / Math.tan(hf), (box[4] - box[1]) / 2 / Math.tan(vf));
+    controls.target.copy(c); camera.position.copy(c).add(new V3(0, -0.5, 0.866).multiplyScalar(dist));
+    camera.near = d / 1000; camera.far = d * 20; camera.updateProjectionMatrix(); controls.update(); render();
+  }
+  if (P.left.length) status(`${P.left.map((k) => P.pieces[k].name).join(", ")} fit${P.left.length > 1 ? "" : "s"} no plate: cut ${P.left.length > 1 ? "them" : "it"} with the Cut tool`);
+}
+// The Split to fit bar, the Model / Plates switch and the export button's label, after every change.
+function syncPlatesUI() {
+  const F = fitState(), need = !!S.G && (F.big.length > 0 || (!F.whole && S.printAs !== "parts"));
+  $("fitBar").hidden = !need || fitHidden === S.name;
+  if (need) {
+    const b = theBed();
+    $("fitText").textContent = F.big.length ? `${F.big.length > 1 || S.parts.length > 2 ? `${plural(F.big.length, "part")} ${F.big.length > 1 ? "are" : "is"}` : `${S.name} is`} too big for the bed` : `${S.name} is too big for the bed`;
+    $("bedSize").value = b.w;
+  }
+  const on = platesOn();
+  $("viewSw").hidden = !on;
+  if (on) { const P = packed(); $("platesInfo").textContent = `${plural(P.pieces.length, "piece")} · ${plural(P.plates.length, "plate")}`; }
+  if (platesView && !on) setView("model"); else if (platesView) drawPlates();
+  if (!ORCA.on && S.G) $("expMain").lastChild.textContent = on ? "Export plates 3MF" : { one: "Export 3MF", paint: "Export painted 3MF", parts: "Export parts 3MF" }[S.printAs || "one"];
+  syncCut();
+}
+
+// The downloaded plates 3MF carries OrcaSlicer's own X1C / PLA settings (orca-x1c.js), one filament per slot used, in
+// the parts' colors, so OrcaSlicer and Bambu Studio open it as a project and keep every plate and position.
+async function platesSettings(top, colors) {
+  const m = await import("./orca-x1c.js");
+  return core.withFilaments(m.default, m.FILAMENT_KEYS, top, colors);
+}
+// pieces on their plates, in bed coordinates: [{ name, filament, soup, plate }]
+function platePieces() {
+  const P = packed(), list = [];
+  P.plates.forEach((pl, k) => pl.forEach((o) => { const pc = P.pieces[o.k]; list.push({ name: pc.name, filament: pc.filament, soup: core.placeSoup(pc.soup, o.R, o.t), plate: k }); }));
+  return { list, left: P.left.map((k) => P.pieces[k].name), plates: P.plates.length };
+}
+// send: for Send to Orca, which puts the pieces into the open project (its own settings, its plates)
+async function buildPlates3MF(send = false) {
+  const { list, left } = platePieces();
+  const colors = {}; for (const p of S.parts.slice(1)) colors[p.filament] ??= p.color;
+  const settings = send ? null : await platesSettings(Math.max(1, ...list.map((p) => p.filament)), colors);
+  return { ...core.plates3MF(S.name, list, { bed: theBed(), settings, local: send }), pieces: list.length, left, colors };
+}
+async function exportPlates3MF() {
+  if (!S.G) return;
+  try {
+    const r = await buildPlates3MF();
+    download(`${S.name}_plates.3mf`, r.out, "model/3mf");
+    if (!ORCA.on) status(`Plates 3MF written: ${plural(r.pieces, "piece")} on ${plural(r.plates, "plate")}. Open it in OrcaSlicer with File > Open.` +
+      (r.left.length ? ` Left out (fit no plate): ${r.left.join(", ")}.` : ""));
+  } catch (e) { console.error(e); alert(e.message); }
+}
+
 
 // One closed mesh per part: the part's faces plus a fan cap over each open boundary loop.
 const partMesh = (pi) => meshOf((l) => l === pi);
@@ -3848,13 +4196,19 @@ ORCA.send = (mode = "add") => {
   // Print as decides the file: One part (the plugin puts it on the original object's filament), Painted (one part,
   // painted with the parts' filaments) or Parts (each part on its filament slot). The last two can use slots the
   // project doesn't have yet: the plugin adds them, in the parts' colors.
-  const as = S.printAs || "one";
+  const as = S.printAs || "one", source = src ? { id: src.id, index: src.index, name: src.name } : null;
+  if (platesOn()) { // the pieces on plates: the original (too big for the bed) makes way for them
+    ORCA.sentAt = Date.now();
+    return buildPlates3MF(true).then((r) => ORCA.save(`${S.name}_plates.3mf`, r.out, { mode: "plates", colors: r.colors, single: false, source }))
+      .then((path) => { if (path && S.source?.orca) S.source.orca = null; return path; }) // the plate now has its pieces, not the model
+      .catch((e) => { console.error(e); alert(e.message); });
+  }
   ORCA.sentAt = Date.now(); // the project this opens in OrcaSlicer is ours: don't offer to load it (orcaNewProject)
   const out = as === "parts" ? buildParts3MF().out : as === "paint" ? buildPainted3MF(false) : buildOne3MF();
   const colors = {}; // filament slot -> the part's color
   if (as !== "one") for (const p of S.parts.slice(1)) colors[p.filament] ??= p.color;
   const left = as === "parts" ? "" : connLeftOut();
-  return ORCA.save(`${S.name}_parts.3mf`, out, { mode, colors, single: as !== "parts", source: src ? { id: src.id, index: src.index, name: src.name } : null })
+  return ORCA.save(`${S.name}_parts.3mf`, out, { mode, colors, single: as !== "parts", source })
     .then((path) => { if (path && left) status(`${$("status").textContent}${left}`); return path; });
 };
 function orcaRenderObjects() {
@@ -3985,4 +4339,4 @@ if (ORCA.on) {
   window.addEventListener("focus", () => orcaSend({ cmd: "objects" }));
   orcaSend({ cmd: "objects", auto: true });
 }
-window.app = { S, seams, connState, addConns, editConns, buildOne3MF, buildPainted3MF, setPrintAs, deleteGeometry, closeHoles, meshHoles, setAnchor, setGap, setTrim, trimResult, trimMeshes, setSlide, updateTrim, loopPlans, partLoops, fillCtx, fillMesh: () => fillMesh, setAutoStretch, solveAutoStretch, setStretch, stretchFrame, findHits, hits: () => hits, carryMat, ORCA, gizmo, gzProxy, setHold, holdersOf, setXfMatrix, xfEdited, reachPoints, setReach, reachOf, setFollow, leaderOf, followersOf, partMat, healField, healBase, partSoup, setGizmo, setGizmoJoint, jointFrame, xfMatrix, snapshot, buildParts3MF, exportParts3MF, loadRaw, scene, REPS, repMatrix, mergedSoup, partStats, localChecks, captureForNaming, runNaming, applyXf, ensureXf, undo, redo, deletePart, smoothBoundaries, smoothCut, snapCreases, encodeSession, segmentFromSeeds, autoSplit, splitShells, fillFrom, exportPainted3MF, exportSTLs, partMesh, paintCode, loadArrayBuffer, setTool, refreshUI, afterEdit, newPart, render, camera, controls, frame };
+window.app = { S, seamPin, splitFit, cutPart, setView, packed, platesOn, seams, connState, addConns, editConns, buildOne3MF, buildPainted3MF, setPrintAs, deleteGeometry, closeHoles, meshHoles, setAnchor, setGap, setTrim, trimResult, trimMeshes, setSlide, updateTrim, loopPlans, partLoops, fillCtx, fillMesh: () => fillMesh, setAutoStretch, solveAutoStretch, setStretch, stretchFrame, findHits, hits: () => hits, carryMat, ORCA, gizmo, gzProxy, setHold, holdersOf, setXfMatrix, xfEdited, reachPoints, setReach, reachOf, setFollow, leaderOf, followersOf, partMat, healField, healBase, partSoup, setGizmo, setGizmoJoint, jointFrame, xfMatrix, snapshot, buildParts3MF, exportParts3MF, loadRaw, scene, REPS, repMatrix, mergedSoup, partStats, localChecks, captureForNaming, runNaming, applyXf, ensureXf, undo, redo, deletePart, smoothBoundaries, smoothCut, snapCreases, encodeSession, segmentFromSeeds, autoSplit, splitShells, fillFrom, exportPainted3MF, exportSTLs, partMesh, paintCode, loadArrayBuffer, setTool, refreshUI, afterEdit, newPart, render, camera, controls, frame };

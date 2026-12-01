@@ -316,6 +316,8 @@ def send_to_orca(data, msg):
       replace_object  the split takes the original's place
       replace_plate   the original's plate is cleared and the split takes the original's place
       fill_plate      the original's plate is cleared and filled with copies of the split
+      plates          the pieces of a split too big for the bed, each on the plate the page laid it out on: the original
+                      is removed, its plate (and any other empty plate) is filled first, then new plates are added
 
     msg["single"]: `data` is the edited model as one part, which goes on the original object's filament (the default;
     otherwise each part keeps its filament slot). The plugin edits a copy of the project (project3mf.py) and hands it

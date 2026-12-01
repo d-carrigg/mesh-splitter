@@ -15,6 +15,7 @@ exclude_docs: |
 nav:
   - Home: index.md
   - Splitting: features/splitting.md
+  - Too big for the bed: features/split-to-fit.md
   - Editing parts: features/editing-parts.md
   - AI part naming: features/ai-naming.md
   - Move, rotate, scale and heal: features/transforms.md

@@ -94,7 +94,7 @@ Adds a peg and a matching hole where two parts touch, so parts you print separat
 
 ![The Connectors tool after Add to all parts](img/connectors-tool.png)
 
-The status bar says what was added, for example "Added 11 connectors; 1 seam too small". Each connector sits where its seam has the most room and is the largest that fits, up to 12 mm. Adding again replaces the connectors on those seams. **Remove all** takes every connector off.
+The status bar says what was added, for example "Added 11 connectors; 1 seam too small". Each seam gets connectors sized to it: a pin about a fifth as wide as the seam's narrowest width (4 to 10 mm), 1.5 times as deep as it's wide, with 2 mm of wall around its hole. A seam with room for two gets two, as far apart as they fit, and one more for every 80 mm past 80 mm, up to four. A seam with room for one gets one where it's widest. A flat cut gets dowels (its pieces print lying on it); other seams get the **Type** set here. Adding again replaces the connectors on those seams. **Remove all** takes every connector off.
 
 | Setting | What it does |
 | --- | --- |

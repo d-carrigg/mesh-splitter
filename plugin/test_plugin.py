@@ -399,6 +399,25 @@ def split_3mf(parts, name="thing"):
     return zip_bytes({"3D/3dmodel.model": model, "Metadata/model_settings.config": config})
 
 
+def plates_3mf(pieces, name="thing"):
+    """The page's plates 3MF (plates3MF in app/export.js): [(piece name, filament, plate, (x, y))] of 10 mm cubes,
+    each centered at x, y on its plate (bed coordinates, as the page writes it for Send to Orca)."""
+    objs, items, cfg, plates = [], [], [], {}
+    for k, (pname, fil, plate, (x, y)) in enumerate(pieces):
+        mesh, obj = 2 * k + 1, 2 * k + 2
+        v = "".join(f'<vertex x="{a - 5}" y="{b - 5}" z="{c}"/>' for a, b, c in CUBE_V)
+        t = "".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a, b, c in CUBE_F)
+        objs.append(f'<object id="{mesh}" type="model"><mesh><vertices>{v}</vertices><triangles>{t}</triangles></mesh></object>'
+                    f'<object id="{obj}" type="model" name="{pname}"><components><component objectid="{mesh}"/></components></object>')
+        items.append(f'<item objectid="{obj}" transform="1 0 0 0 1 0 0 0 1 {x} {y} 0" printable="1"/>')
+        cfg.append(f'<object id="{obj}"><metadata key="name" value="{pname}"/><metadata key="extruder" value="{fil}"/></object>')
+        plates.setdefault(plate, []).append(f'<model_instance><metadata key="object_id" value="{obj}"/></model_instance>')
+    pl = "".join(f'<plate><metadata key="plater_id" value="{k + 1}"/>{"".join(plates.get(k, []))}</plate>' for k in range(max(plates) + 1))
+    model = (f'<?xml version="1.0" encoding="UTF-8"?><model unit="millimeter" xmlns="{CORE}"><resources>{"".join(objs)}</resources>'
+             f'<build>{"".join(items)}</build></model>')
+    return zip_bytes({"3D/3dmodel.model": model, "Metadata/model_settings.config": f'<config>{"".join(cfg)}{pl}</config>'})
+
+
 CORE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
 PROD = "http://schemas.microsoft.com/3dmanufacturing/production/2015/06"
 
@@ -563,6 +582,40 @@ class Project3mfTests(unittest.TestCase):
         self.assertAlmostEqual(xs[0] - 5, 120 + (100 - (6 * 10 + 5 * 6)) / 2)
         self.assertAlmostEqual(xs[1] - xs[0], 16)
         self.assertAlmostEqual(ys[0] - 5, (100 - 90) / 2)
+
+    def plate_counts(self, out):
+        import zipfile, io
+        import xml.etree.ElementTree as ET
+        cfg = ET.fromstring(zipfile.ZipFile(io.BytesIO(out)).read("Metadata/model_settings.config"))
+        names = {o.get("id"): next(m.get("value") for m in o.findall("metadata") if m.get("key") == "name") for o in cfg.findall("object")}
+        return [sorted(names[next(m.get("value") for m in mi.findall("metadata") if m.get("key") == "object_id")]
+                       for mi in p.findall("model_instance")) for p in cfg.findall("plate")]
+
+    def test_plates_replace_the_original_and_fill_its_plate_first(self):
+        import project3mf
+        proj = orca_project([("big", 0, (128, 128)), ("other", 1, (400, 50))], plates=2)
+        split = plates_3mf([("Body 1", 1, 0, (50, 50)), ("Body 2", 2, 0, (150, 150)), ("Body 3", 1, 1, (60, 60))])
+        out, info = project3mf.apply(proj, split, "plates", 0, object_name="big", colors={2: "#00ff00"})
+        objs, _ = read_3mf(out)
+        at = {n: i[0] for n, _, i in objs}
+        self.assertNotIn("big", at)
+        # plate 1 is empty once the original is gone: the first plate's pieces go there; the second's on a new plate 3
+        self.assertEqual(self.plate_counts(out), [["Body 1", "Body 2"], ["other"], ["Body 3"]])
+        self.assertEqual((at["Body 1"], at["Body 2"], at["other"]), ((50, 50), (150, 150), (400, 50)))
+        self.assertEqual(at["Body 3"], (60, round(60 - 256 * 1.2, 3)))  # 3 plates: 2 columns, plate 3 below plate 1
+        self.assertEqual({n: p for n, p, _ in objs}["Body 2"], [("Body 2", "2")])
+        self.assertEqual((info["filaments_added"], info["plates"]), (1, 2))
+
+    def test_new_plates_move_the_objects_on_plates_that_move(self):
+        import project3mf
+        # 4 plates in 2 columns; a 5th makes 3 columns, so plate 3 moves from below plate 1 to the right of plate 2
+        proj = orca_project([("a", 0, (50, 50)), ("b", 1, (357.2, 50)), ("c", 2, (50, 50 - 307.2)),
+                             ("d", 3, (357.2, 50 - 307.2))], plates=4)
+        out, _ = project3mf.apply(proj, plates_3mf([("P", 1, 0, (100, 100))]), "plates", None)
+        at = {n: i[0] for n, _, i in read_3mf(out)[0]}
+        self.assertEqual(at["c"], (round(2 * 307.2 + 50, 3), 50))
+        self.assertEqual(at["P"], (round(307.2 + 100, 3), round(-307.2 + 100, 3)))  # plate 5: column 2, row 2
+        self.assertEqual(self.plate_counts(out)[4], ["P"])
 
     def test_fill_skips_the_excluded_corner(self):
         import project3mf

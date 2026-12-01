@@ -196,7 +196,7 @@ console.log("fill/anchor:", JSON.stringify(fa));
 if (fa.open.kinds.includes("patch") || fa.open.shown || fa.open.me.open || fa.open.nb.open
   || !fa.fill.kinds.includes("patch") || !fa.fill.shown || fa.fill.me.open || fa.fill.nb.open || !fa.anchor.kinds.includes("bridge") || fa.anchor.me.open
   || fa.anchor.nb.open || !(fa.anchor.me.vol > fa.fill.me.vol + 1) || !fa.anchor.saved || fa.after) errors.push("fill/anchor failed: " + JSON.stringify(fa));
-// Connectors: Add puts a plug, sized to fit, on one of the cap's seams. Made 2 mm deep instead, its peg's part loses
+// Connectors: Add puts plugs, sized to fit, on one of the cap's seams (the first is measured). Made 2 mm deep instead, its peg's part loses
 // the difference's volume and the hole's part gets it back. A 6 mm hex dowel exports as its own part, and making it
 // 2 mm shallower shortens it by 4 mm and fills 2 mm of the hole in each part (compared at one depth and another,
 // since the cut's cap is laid out differently with a hole in it). The Connectors tool's Add to all parts then connects
@@ -218,7 +218,7 @@ const cn = await page.evaluate(() => {
   const { d, depth, clr } = e.c, peg = S.parts[e.pl.plugOn].name, hole = S.parts[e.pl.holeIn].name, r = d / 2, plug = byName();
   app.editConns([e.k], (c) => { c.depth = 2; }, "shallow");
   const shallow = byName(); app.undo();
-  app.editConns([e.k], (c) => { c.peg = null; c.shape = "hex"; c.d = 6; c.depth = 4; }, "dowel");
+  app.editConns([e.k], (c) => { c.peg = null; c.shape = "hex"; c.d = 6; c.depth = 4; c.p = app.seamPin(s).C.toArray(); }, "dowel"); // at the seam's middle
   const dw = app.connState().bySeam.get(s), dowel = byName(), A = S.parts[s.a].name, B = S.parts[s.b].name, D = `${A} – ${B} dowel`;
   app.editConns([e.k], (c) => { c.depth = 2; }, "shallow dowel");
   const dowel2 = byName(); app.undo();
