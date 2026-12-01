@@ -1,0 +1,373 @@
+<!doctype html>
+<!-- Direction 5, "The model is the interface": the home screen is a live 3D scene.
+     Mockup only. Open with ?mode=plugin for the OrcaSlicer tab version, ?phase=0.5 to freeze the animation. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesh Splitter</title>
+<style>
+:root { color-scheme:dark;
+  --bg:#2D2D31; --canvas:#5C5C63; --bed:#4B4B53; --tb:#42454B; --gp:#39393D; --in:#404046; --btn2:#46464E;
+  --fg:#EFEFF0; --lbl:#B2B3B5; --mute:#909096; --acc:#009688; --acch:#26A69A;
+  --glass:rgba(38,38,43,.58); --glassLine:rgba(255,255,255,.09); --glassHi:rgba(255,255,255,.05); }
+* { box-sizing:border-box; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:13px/1.4 system-ui,"Segoe UI",-apple-system,sans-serif; overflow:hidden; }
+body { display:flex; flex-direction:column; }
+#top { flex:none; display:flex; align-items:center; gap:8px; height:32px; padding:0 12px; background:#2D2D30; border-bottom:1px solid #242428; }
+#top img { width:16px; height:16px; border-radius:3px; }
+#top h1 { font-size:13px; font-weight:600; margin:0; }
+body.plugin #top { display:none; }
+
+#stage { position:relative; flex:1; min-height:0; overflow:hidden;
+  background:radial-gradient(120% 90% at 62% 40%, #6A6A72 0%, #5C5C63 42%, #46464C 100%); }
+#gl { position:absolute; inset:0; width:100%; height:100%; display:block; }
+
+/* glass panels */
+.glass { background:var(--glass); border:1px solid var(--glassLine); border-radius:16px;
+  backdrop-filter:blur(18px) saturate(140%); -webkit-backdrop-filter:blur(18px) saturate(140%);
+  box-shadow:0 1px 0 var(--glassHi) inset, 0 18px 50px rgba(0,0,0,.28); }
+
+#intro { position:absolute; left:48px; top:50%; transform:translateY(-54%); width:430px; padding:30px 30px 24px; }
+#intro .eyebrow { display:flex; align-items:center; gap:8px; font-size:11.5px; font-weight:600; letter-spacing:.9px; text-transform:uppercase; color:var(--acch); margin-bottom:14px; }
+#intro .eyebrow i { width:6px; height:6px; border-radius:50%; background:var(--acch); box-shadow:0 0 0 4px rgba(38,166,154,.18); }
+#intro h2 { margin:0 0 12px; font-size:38px; line-height:1.08; font-weight:650; letter-spacing:-.6px; }
+#intro h2 span { color:var(--lbl); font-weight:500; }
+#intro p.lede { margin:0 0 22px; color:var(--lbl); font-size:14.5px; line-height:1.5; }
+.actions { display:flex; gap:10px; align-items:center; }
+.btn { display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 18px; border-radius:10px; border:1px solid transparent;
+  font:inherit; font-size:14px; font-weight:600; color:#fff; cursor:pointer; }
+.btn svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.btn.primary { background:var(--acc); box-shadow:0 6px 18px rgba(0,150,136,.35); }
+.btn.primary:hover { background:var(--acch); }
+.btn.ghost { background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.12); color:var(--fg); }
+.btn.ghost:hover { background:rgba(255,255,255,.12); }
+.orcaOnly { display:none !important; }
+body.plugin .orcaOnly { display:inline-flex !important; }
+.hint { margin:12px 0 0; color:var(--mute); font-size:12.5px; }
+.hint b { color:var(--lbl); font-weight:600; }
+.local { display:flex; gap:9px; align-items:flex-start; margin:22px 0 0; padding-top:16px; border-top:1px solid rgba(255,255,255,.08); color:var(--lbl); font-size:12.5px; line-height:1.45; }
+.local svg { width:15px; height:15px; flex:none; margin-top:1px; fill:none; stroke:var(--acch); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+/* the plate label: projected onto the plate's front edge each frame */
+#plateTag { position:absolute; left:0; top:0; transform:translate(-50%,-50%); pointer-events:none; white-space:nowrap;
+  display:flex; align-items:center; gap:8px; padding:7px 14px 7px 11px; border-radius:999px; font-size:13px; color:var(--fg);
+  background:rgba(30,30,34,.55); border:1px dashed rgba(38,166,154,.75); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+#plateTag svg { width:15px; height:15px; fill:none; stroke:var(--acch); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+body.dragging #plateTag { border-style:solid; background:rgba(0,150,136,.85); }
+body.dragging #plateTag svg { stroke:#fff; }
+
+/* example switcher + part legend */
+#examples { position:absolute; right:28px; top:24px; width:248px; padding:14px 14px 12px; }
+#examples h3 { margin:0 0 10px; font-size:11.5px; font-weight:600; letter-spacing:.8px; text-transform:uppercase; color:var(--mute); }
+.chips { display:flex; gap:6px; }
+.chip { flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 0 7px; border-radius:10px; cursor:pointer;
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08); color:var(--lbl); font:inherit; font-size:12px; }
+.chip img { width:40px; height:40px; object-fit:contain; filter:drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+.chip:hover { background:rgba(255,255,255,.09); color:var(--fg); }
+.chip[aria-pressed="true"] { background:rgba(0,150,136,.22); border-color:rgba(38,166,154,.75); color:var(--fg); }
+#tryIt { margin-top:10px; width:100%; white-space:nowrap; padding:0 10px !important; justify-content:center; height:32px; font-size:12.5px; gap:6px; }
+#tryIt span { color:var(--mute); font-weight:500; }
+#recent { margin:14px -6px 0; padding:12px 0 0; border-top:1px solid rgba(255,255,255,.08); }
+#recent h3 { display:flex; justify-content:space-between; align-items:baseline; margin:0 6px 6px; }
+#recent h3 a { font-size:11.5px; font-weight:500; letter-spacing:0; text-transform:none; color:var(--acch); text-decoration:none; }
+#recent ul { list-style:none; margin:0; padding:0; }
+#recent li { display:flex; align-items:center; gap:10px; padding:5px 6px; border-radius:8px; cursor:pointer; border:1px solid transparent; }
+#recent li:hover, #recent li.hov { background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.08); }
+#recent li img { width:34px; height:34px; flex:none; border-radius:6px; object-fit:cover; background:#4B4B53; box-shadow:0 0 0 1px rgba(255,255,255,.08) inset; }
+#recent .txt { min-width:0; flex:1; }
+#recent .nm { font-size:12.5px; color:var(--fg); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#recent .mt { font-size:11.5px; color:var(--mute); white-space:nowrap; }
+
+/* footer */
+#foot { position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; justify-content:space-between; gap:20px; padding:9px 28px 10px;
+  font-size:12px; color:var(--mute); background:rgba(36,36,40,.62); border-top:1px solid rgba(255,255,255,.06);
+  backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+#foot nav { display:flex; gap:18px; }
+#foot a { color:var(--acch); text-decoration:none; }
+#foot a:hover { text-decoration:underline; }
+
+#status { position:absolute; left:50%; top:18px; transform:translateX(-50%); padding:6px 14px; font-size:12.5px; border-radius:999px; display:none; }
+
+/* plugin: ~1280x760, no app bar */
+body.plugin #intro { left:28px; width:380px; padding:24px 24px 20px; }
+body.plugin #intro h2 { font-size:32px; }
+body.plugin #intro p.lede { font-size:13.5px; margin-bottom:18px; }
+body.plugin #examples { right:20px; top:18px; width:240px; }
+body.plugin #tryIt { height:32px; }
+body.plugin #foot { padding:8px 20px 10px; }
+body.plugin .btn { height:38px; padding:0 15px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "../../../plugin/node_modules/three/build/three.module.js",
+  "three/addons/": "../../../plugin/node_modules/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header id="top"><img src="../../../docs/icon.png" alt=""><h1>Mesh Splitter</h1></header>
+
+<main id="stage">
+  <canvas id="gl"></canvas>
+
+  <div id="plateTag"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span id="plateTagText">Drop your model here to replace this one</span></div>
+
+  <section id="intro" class="glass">
+    <div class="eyebrow"><i></i>Mesh Splitter</div>
+    <h2>Split it. Color it.<br><span>Print it.</span></h2>
+    <p class="lede">Open one STL or 3MF and it comes back as color-coded parts. Adjust them, then print in several filaments or as separate pieces.</p>
+    <div class="actions">
+      <button class="btn primary" id="openBtn"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open…</button>
+      <button class="btn ghost orcaOnly" id="plateBtn"><svg viewBox="0 0 24 24"><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M12 3v8"/><path d="m8.5 7.5 3.5 3.5 3.5-3.5"/></svg>From plate</button>
+    </div>
+    <p class="hint">or drag an STL or 3MF onto the <b>plate</b></p>
+    <p class="local"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      <span>Everything runs locally <span id="whereLocal">in your browser</span>. Nothing is uploaded unless you choose AI naming.</span></p>
+  </section>
+
+  <aside id="examples" class="glass">
+    <h3>Try an example</h3>
+    <div class="chips">
+      <button class="chip" data-ex="bear"><img src="../../../docs/examples/img/bear-model.png" alt="">Bear</button>
+      <button class="chip" data-ex="robot" aria-pressed="true"><img src="../../../docs/examples/img/robot-model.png" alt="">Robot</button>
+      <button class="chip" data-ex="rocket"><img src="../../../docs/examples/img/rocket-model.png" alt="">Rocket</button>
+    </div>
+    <button class="btn ghost" id="tryIt">Open this example <span id="exCount">· 12 parts</span></button>
+    <div id="recent">
+      <h3>Recent <a href="#" id="clearRecent">Clear</a></h3>
+      <ul id="recentList"></ul>
+    </div>
+  </aside>
+
+  <footer id="foot">
+    <nav>
+      <a id="linkOther" href="https://github.com/d-carrigg/mesh-splitter#install-in-orcaslicer">OrcaSlicer plugin</a>
+      <a href="https://d-carrigg.github.io/mesh-splitter/">Docs</a>
+      <a href="https://d-carrigg.github.io/mesh-splitter/features/claude-code/">Claude Code plugin</a>
+      <a href="https://github.com/d-carrigg/mesh-splitter">GitHub</a>
+    </nav>
+    <span id="official">Official build by <a href="https://github.com/d-carrigg/mesh-splitter#official-releases">@dcarrigg</a>. Get it only from OrcaCloud (@dcarrigg) or GitHub.</span>
+  </footer>
+  <div id="status" class="glass"></div>
+</main>
+
+<script type="module">
+import * as THREE from "three";
+import { ThreeMFLoader } from "three/addons/loaders/3MFLoader.js";
+import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
+
+const q = new URLSearchParams(location.search);
+const PLUGIN = q.get("mode") === "plugin";
+const FROZEN = q.has("phase") ? parseFloat(q.get("phase")) : null; // 0..1 point in the explode cycle
+if (PLUGIN) {
+  document.body.classList.add("plugin");
+  document.getElementById("whereLocal").textContent = "on this computer";
+  const l = document.getElementById("linkOther"); l.textContent = "Web app"; l.href = "https://d-carrigg.github.io/mesh-splitter/app/";
+}
+
+// Part names and colors from each example's split session (examples/<name>/<name>.split.json).
+const EXAMPLES = {
+  bear:   { label:"Bear", file:"../../../examples/bear/bear_parts.3mf", colors:{ "Body":"#e6194b","Head":"#3cb44b","Snout":"#4363d8","Left ear":"#f58231","Right ear":"#911eb4","Left arm":"#42d4f4","Right arm":"#f032e6","Left leg":"#bfef45","Right leg":"#fabed4" } },
+  robot:  { label:"Robot", file:"../../../examples/robot/robot_parts.3mf", colors:{ "Head":"#e6194b","Antenna":"#3cb44b","Torso":"#4363d8","Left arm":"#f58231","Left hand":"#911eb4","Wrench":"#42d4f4","Right arm":"#f032e6","Right hand":"#bfef45","Left leg":"#fabed4","Right leg":"#469990","Left foot":"#dcbeff","Right foot":"#9a6324" } },
+  rocket: { label:"Rocket", file:"../../../examples/rocket/rocket_parts.3mf", colors:{ "Body":"#e6194b","Stand":"#3cb44b","Stand socket":"#4363d8","Fin 1":"#f58231","Fin 2":"#911eb4","Fin 3":"#42d4f4","Porthole":"#f032e6" } },
+};
+
+// ---------------------------------------------------------------- scene
+const canvas = document.getElementById("gl");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(28, 1, 1, 5000);
+scene.add(new THREE.HemisphereLight(0xf4f6ff, 0x3a3a40, 1.5));
+const key = new THREE.DirectionalLight(0xffffff, 2.3);
+key.position.set(-160, 320, 220); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left:-180, right:180, top:180, bottom:-180, near:50, far:900 });
+key.shadow.radius = 6; key.shadow.bias = -0.0005;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x9fe8e0, 1.1); rim.position.set(220, 140, -260); scene.add(rim);
+
+// Orca-like build plate (256 mm), with a dashed teal drop outline drawn into the texture.
+const PLATE = 256;
+function plateTexture(active) {
+  const c = document.createElement("canvas"); c.width = c.height = 1024;
+  const g = c.getContext("2d"), s = 1024 / PLATE;
+  g.fillStyle = "#4B4B53"; g.fillRect(0, 0, 1024, 1024);
+  for (let mm = 0; mm <= PLATE; mm += 10) {
+    g.strokeStyle = mm % 50 === 0 ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.07)";
+    g.lineWidth = mm % 50 === 0 ? 2 : 1.2;
+    g.beginPath(); g.moveTo(mm * s, 0); g.lineTo(mm * s, 1024); g.moveTo(0, mm * s); g.lineTo(1024, mm * s); g.stroke();
+  }
+  g.strokeStyle = active ? "rgba(38,166,154,1)" : "rgba(38,166,154,.85)";
+  g.lineWidth = active ? 10 : 6; g.setLineDash(active ? [] : [26, 18]);
+  g.beginPath(); g.roundRect(22, 22, 980, 980, 26); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+const plateTex = [plateTexture(false), plateTexture(true)];
+const plateMat = new THREE.MeshStandardMaterial({ map:plateTex[0], roughness:.85, metalness:0 });
+const plate = new THREE.Mesh(new THREE.BoxGeometry(PLATE, 4, PLATE), [
+  new THREE.MeshStandardMaterial({ color:0x3a3a41, roughness:.9 }), new THREE.MeshStandardMaterial({ color:0x3a3a41, roughness:.9 }),
+  plateMat, new THREE.MeshStandardMaterial({ color:0x2e2e33 }),
+  new THREE.MeshStandardMaterial({ color:0x3a3a41, roughness:.9 }), new THREE.MeshStandardMaterial({ color:0x3a3a41, roughness:.9 }) ]);
+plate.position.y = -2; plate.receiveShadow = true; scene.add(plate);
+// soft contact glow under the plate
+const glow = new THREE.Mesh(new THREE.PlaneGeometry(PLATE * 1.9, PLATE * 1.9), new THREE.MeshBasicMaterial({
+  transparent:true, depthWrite:false, map:(() => { const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+    const gr = g.createRadialGradient(128,128,20,128,128,128); gr.addColorStop(0,"rgba(0,0,0,.45)"); gr.addColorStop(1,"rgba(0,0,0,0)");
+    g.fillStyle = gr; g.fillRect(0,0,256,256); return new THREE.CanvasTexture(c); })() }));
+glow.rotation.x = -Math.PI / 2; glow.position.y = -4.2; scene.add(glow);
+
+const turntable = new THREE.Group(); scene.add(turntable);
+
+// ---------------------------------------------------------------- models
+let parts = [], modelH = 100, modelR = 60;
+const cache = {};
+async function loadExample(name) {
+  const ex = EXAMPLES[name];
+  const group = cache[name] || (cache[name] = await new ThreeMFLoader().loadAsync(ex.file));
+  showModel(group, ex.colors);
+  document.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.ex === name));
+  document.getElementById("exCount").textContent = "· " + Object.keys(ex.colors).length + " parts";
+}
+
+function showModel(src, colors) {
+  turntable.clear(); parts = [];
+  const meshes = []; src.updateMatrixWorld(true);
+  src.traverse(o => { if (o.isMesh) meshes.push(o); });
+  const box = new THREE.Box3();
+  const items = meshes.map(m => {
+    let g = m.geometry.clone().applyMatrix4(m.matrixWorld);
+    g.rotateX(-Math.PI / 2); // 3MF is Z-up
+    g = toCreasedNormals(g, Math.PI / 5);
+    g.computeBoundingBox(); box.union(g.boundingBox);
+    return { g, name:m.name };
+  });
+  const ctr = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+  modelH = size.y; modelR = Math.max(size.x, size.z) / 2;
+  for (const { g, name } of items) {
+    g.translate(-ctr.x, -box.min.y, -ctr.z); // move the whole model as one rigid piece onto the plate
+    g.computeBoundingBox();
+    const c = g.boundingBox.getCenter(new THREE.Vector3());
+    const mat = new THREE.MeshStandardMaterial({ color:colors[name] || "#9aa0a8", roughness:.5, metalness:.02 });
+    const mesh = new THREE.Mesh(g, mat); mesh.castShadow = mesh.receiveShadow = true;
+    // Explode direction: away from the model's core, mostly sideways, a little up.
+    const core = new THREE.Vector3(0, modelH * .5, 0);
+    const d = c.clone().sub(core); d.y *= 1.15;
+    const len = d.length() || 1;
+    const off = d.normalize().multiplyScalar(9 + len * .36);
+    parts.push({ mesh, off, minY:g.boundingBox.min.y });
+    turntable.add(mesh);
+  }
+  // lift so no part sinks into the plate when exploded
+  const lift = Math.max(0, ...parts.map(p => -(p.minY + p.off.y)));
+  parts.forEach(p => p.off.y += lift + 4);
+  // frame the fully exploded model so nothing leaves the view
+  const xb = new THREE.Box3();
+  for (const p of parts) { const b = p.mesh.geometry.boundingBox.clone(); b.translate(p.off); xb.union(b); }
+  modelH = xb.max.y; modelR = Math.max(-xb.min.x, xb.max.x, -xb.min.z, xb.max.z);
+  frame();
+}
+
+function loadSTL(buf, fname) {
+  const g = new STLLoader().parse(buf); const m = new THREE.Mesh(g); m.name = "Model";
+  const grp = new THREE.Group(); grp.add(m); showModel(grp, { Model:"#9aa0a8" });
+  status(`Opening ${fname}…`);
+}
+
+// ---------------------------------------------------------------- camera framing
+let W = 1, H = 1;
+function frame() {
+  const r = Math.max(modelR * 1.15, modelH * .62, 70);
+  const dist = r / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (PLUGIN ? 1.3 : 1.2);
+  const elev = THREE.MathUtils.degToRad(24);
+  const tgtY = modelH * .4;
+  camera.position.set(0, tgtY + Math.sin(elev) * dist, Math.cos(elev) * dist);
+  camera.lookAt(0, tgtY, 0);
+}
+function resize() {
+  const st = document.getElementById("stage");
+  W = st.clientWidth; H = st.clientHeight;
+  renderer.setSize(W, H, false);
+  camera.aspect = W / H;
+  // push the scene right of the intro card
+  const intro = document.getElementById("intro").getBoundingClientRect();
+  const free = (intro.right + 20 + (W - (PLUGIN ? 250 : 290))) / 2;
+  camera.setViewOffset(W, H, -(free - W / 2), H * -0.02, W, H);
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+
+// ---------------------------------------------------------------- drop target: the plate
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const overPlate = e => { const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, camera); return ray.intersectObjects([plate, ...turntable.children]).length > 0; };
+function setDragging(on) { document.body.classList.toggle("dragging", on); plateMat.map = plateTex[on ? 1 : 0]; plateMat.needsUpdate = true;
+  document.getElementById("plateTagText").textContent = on ? "Release to split it" : "Drop your model here to replace this one"; }
+const stage = document.getElementById("stage");
+stage.addEventListener("dragover", e => { e.preventDefault(); setDragging(true); });
+stage.addEventListener("dragleave", e => { if (!stage.contains(e.relatedTarget)) setDragging(false); });
+stage.addEventListener("drop", async e => { e.preventDefault(); setDragging(false);
+  const f = e.dataTransfer.files[0]; if (!f) return;
+  if (/\.stl$/i.test(f.name)) loadSTL(await f.arrayBuffer(), f.name); else status(`Opening ${f.name}…`); });
+document.getElementById("openBtn").onclick = () => status("Opens the file picker (STL or 3MF)");
+document.getElementById("plateBtn").onclick = () => status("Takes the model on Orca's plate");
+document.getElementById("tryIt").onclick = () => status("Opens this example, split and ready to adjust");
+// Recent files (mockup data; the app keeps up to 5)
+const RECENT = [
+  ["robot-arms-up.stl", "robot-arms-up", 12, "2 hours ago"],
+  ["bear-wave.3mf", "bear-wave", 9, "Yesterday"],
+  ["rocket-lift-off.stl", "rocket-lift-off", 7, "3 days ago"],
+  ["robot-top-hat.stl", "robot-top-hat", 12, "Last week"],
+  ["bear-big-ears.stl", "bear-big-ears", 9, "Nov 18"],
+];
+document.getElementById("recentList").innerHTML = RECENT.map(([f, img, n, when], i) =>
+  `<li${i === 1 ? ' class="hov"' : ""} title="${f}"><img src="../../../docs/examples/img/${img}.png" alt=""><div class="txt"><div class="nm">${f}</div><div class="mt">${n} parts · ${when}</div></div></li>`).join("");
+document.querySelectorAll("#recent li").forEach(li => li.onclick = () => status("Opens " + li.title));
+document.getElementById("clearRecent").onclick = e => { e.preventDefault(); status("Clears the recent list"); };
+document.querySelectorAll(".chip").forEach(b => b.onclick = () => loadExample(b.dataset.ex));
+canvas.addEventListener("pointermove", e => { canvas.style.cursor = overPlate(e) ? "copy" : "default"; });
+let stT; function status(t) { const s = document.getElementById("status"); s.textContent = t; s.style.display = "block"; clearTimeout(stT); stT = setTimeout(() => s.style.display = "none", 2200); }
+
+// ---------------------------------------------------------------- animation
+// One 8 s cycle: together, ease apart, hold apart, ease back.
+const CYCLE = 8;
+const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+function explodeAt(p) {
+  if (p < .2) return 0;
+  if (p < .4) return ease((p - .2) / .2);
+  if (p < .75) return 1;
+  if (p < .95) return 1 - ease((p - .75) / .2);
+  return 0;
+}
+const tag = document.getElementById("plateTag"), tagPt = new THREE.Vector3();
+const clock = new THREE.Clock();
+function tick() {
+  const t = FROZEN !== null ? FROZEN * CYCLE : clock.getElapsedTime();
+  const e = explodeAt((t % CYCLE) / CYCLE);
+  turntable.rotation.y = FROZEN !== null ? -0.55 : -0.55 + t * 0.18;
+  for (const p of parts) p.mesh.position.copy(p.off).multiplyScalar(e);
+  renderer.render(scene, camera);
+  // keep the drop label on the plate's front edge
+  tagPt.set(0, 0, PLATE / 2 - 26).project(camera);
+  const y = Math.min((-tagPt.y + 1) / 2 * H, H - 78);
+  tag.style.left = ((tagPt.x + 1) / 2 * W) + "px"; tag.style.top = y + "px";
+  if (FROZEN === null) requestAnimationFrame(tick);
+}
+
+resize();
+await loadExample(q.get("ex") || "robot");
+resize();
+tick();
+if (FROZEN !== null) { requestAnimationFrame(() => { tick(); document.body.dataset.ready = "1"; }); }
+else document.body.dataset.ready = "1";
+</script>
+</body>
+</html>
