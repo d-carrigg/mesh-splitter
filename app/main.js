@@ -2591,31 +2591,26 @@ function soupPCA(v) {
   return { mean: m, axes: eig3(C) };
 }
 
-// body: pick the cut toward the rest of the model (rotate on joint), not just the longest: cuts to parts that hang
-// off this one (what it carries, holds or reaches for) are skipped, and of the rest the cut to the biggest neighbor that
-// is bigger than this part wins (an arm's shoulder, not its wrist); with none bigger, the longest. Without body
-// (Replace), the longest cut.
+// body: the cut the part turns about (core.partJoint: the cut toward the heavy side of the model, its pivot on a hinge
+// pin when there is one). Cuts to parts that hang off this one (what it carries, holds or reaches for) are skipped.
+// Without body (Replace), the longest cut.
 function partJoint(pi, body = false) {
   const pm = meshOf((l) => l === pi);
   if (!pm) return null;
   const P = (v) => new THREE.Vector3(S.pos[3*v], S.pos[3*v+1], S.pos[3*v+2]);
-  let best = null, bestLen = -1, loops = pm.loopList;
-  if (body && loops.length > 1) {
-    const tw = twinLabels(fullHash()), nV = S.nV, cnt = partCounts(), u = S.parts[pi].uid;
-    const skip = new Set([pi, 0, ...followersOf(pi)]);
+  const pca = soupPCA(pm.verts.slice(0, pm.nFaceVerts));
+  if (body && pm.loopList.length) {
+    const u = S.parts[pi].uid, skip = new Set(followersOf(pi));
     if (u) S.parts.forEach((q, j) => { if (j > 0 && (q.hold?.a === u || q.hold?.b === u)) skip.add(j); });
     if (reachOf(pi) > 0) skip.add(reachOf(pi));
-    const nbOf = (lp) => { const m = new Map(); for (const [a, b] of lp) { const n = tw.get(b * nV + a); if (n !== undefined) m.set(n, (m.get(n) || 0) + 1); } return [...m].sort((x, y) => y[1] - x[1])[0]?.[0] ?? -1; };
-    const ok = loops.map((lp) => [lp, nbOf(lp)]).filter(([, n]) => n >= 0 && !skip.has(n));
-    const big = ok.filter(([, n]) => (cnt[n] || 0) > (cnt[pi] || 0)); // toward the body: a neighbor bigger than this part
-    if (big.length) { const top = Math.max(...big.map(([, n]) => cnt[n])); loops = big.filter(([, n]) => cnt[n] === top).map(([lp]) => lp); }
-    else if (ok.length) loops = ok.map(([lp]) => lp);
+    const j = core.partJoint(S, pi, skip);
+    return { J: new THREE.Vector3(...j.J), n: new THREE.Vector3(...j.n), pca, verts: pm.verts, nv: pm.nFaceVerts, loopLen: j.len, loopKey: j.key };
   }
-  for (const loop of loops) {
+  let best = null, bestLen = -1;
+  for (const loop of pm.loopList) {
     let len = 0; for (const [a, b] of loop) len += P(a).distanceTo(P(b));
     if (len > bestLen) { bestLen = len; best = loop; }
   }
-  const pca = soupPCA(pm.verts.slice(0, pm.nFaceVerts));
   if (!best) { // no cut (whole shell): attach at the bottom
     const b = partBox(pi);
     return { J: new THREE.Vector3((b[0]+b[3])/2, (b[1]+b[4])/2, b[2]), n: new THREE.Vector3(0, 0, -1), pca, verts: pm.verts, nv: pm.nFaceVerts };
