@@ -16,4 +16,4 @@ export { PALETTE, UNASSIGNED_COLOR, newPart, dropEmptyParts, partCounts } from "
 export { snapCreases, smoothCut } from "./boundary.js";
 export { safeName, paintCode, painted3MF, meshOf, seamArcs, loopKey, soupVolume, pocketShell, reverseSoup, closedPart, stlBinary, parts3MF } from "./export.js";
 export { b64, unb64, decodeSession, encodeSession } from "./session.js";
-export { partJoint } from "./joint.js";
+export { partJoint, limbOf } from "./joint.js";

@@ -18,8 +18,7 @@ export function partJoint(S, pi, skip = new Set()) {
   const pm = meshOf(S, (l) => l === pi);
   if (!pm || !pm.loopList.length) return null;
   const P = S.pos, nV = S.nV, nP = S.parts.length;
-  const owner = new Map(); // directed edge a->b -> label of the face that has it
-  for (let f = 0; f < S.nF; f++) for (let e = 0; e < 3; e++) owner.set(S.tri[3*f+e] * nV + S.tri[3*f+(e+1)%3], S.labels[f]);
+  const owner = edgeOwner(S);
   const nbOf = (lp) => { const m = new Map(); for (const [a, b] of lp) { const n = owner.get(b * nV + a); if (n !== undefined) m.set(n, (m.get(n) || 0) + 1); } return [...m].sort((x, y) => y[1] - x[1])[0]?.[0] ?? -1; };
   const cuts = pm.loopList.map((lp) => {
     let len = 0; for (const [a, b] of lp) len += Math.hypot(P[3*a]-P[3*b], P[3*a+1]-P[3*b+1], P[3*a+2]-P[3*b+2]);
@@ -27,8 +26,7 @@ export function partJoint(S, pi, skip = new Set()) {
   });
   let ok = cuts.filter((c) => c.nb > 0 && c.nb !== pi && !skip.has(c.nb));
   if (ok.length > 1 && new Set(ok.map((c) => c.nb)).size > 1) {
-    const adj = Array.from({ length: nP }, () => new Set()); // part graph: parts that share a cut edge
-    for (const [k, l] of owner) { const a = Math.floor(k / nV), b = k - a * nV, o = owner.get(b * nV + a); if (o !== undefined && o !== l && l > 0 && o > 0) adj[l].add(o); }
+    const adj = partGraph(owner, nV, nP);
     const vol = new Float64Array(nP);
     for (let j = 1; j < nP; j++) { const m = meshOf(S, (l) => l === j); vol[j] = m ? Math.abs(soupVolume(m.verts)) : 0; }
     const side = new Map(); // neighbor -> volume of the model on its side of part pi
@@ -70,5 +68,29 @@ export function partJoint(S, pi, skip = new Set()) {
     for (let o = 0; o < pm.nFaceVerts; o += 3) for (let k = 0; k < 3; k++) m[k] += v[o+k] / nv;
     n = unit(J.map((x, k) => x - m[k])) || [0, 0, 1];
   }
-  return { J, n, len: best.len, loop: best.lp, key: loopKey(best.lp), neighbor: best.nb };
+  return { J, n, len: best.len, loop: best.lp, key: loopKey(best.lp), neighbor: best.nb, pin: pins.length > 1 };
+}
+
+function edgeOwner(S) { // directed edge a->b -> label of the face that has it
+  const owner = new Map(), nV = S.nV;
+  for (let f = 0; f < S.nF; f++) for (let e = 0; e < 3; e++) owner.set(S.tri[3*f+e] * nV + S.tri[3*f+(e+1)%3], S.labels[f]);
+  return owner;
+}
+function partGraph(owner, nV, nP) { // parts that share a cut edge
+  const adj = Array.from({ length: nP }, () => new Set());
+  for (const [k, l] of owner) { const a = Math.floor(k / nV), b = k - a * nV, o = owner.get(b * nV + a); if (o !== undefined && o !== l && l > 0 && o > 0) adj[l].add(o); }
+  return adj;
+}
+
+// What turns with part pi about its joint to neighbor nb, the way a real limb carries what hangs off it: every part
+// that is cut off from the body side (nb and what connects to it without passing through pi) once pi is taken out.
+// Returns a map part -> the part it hangs from, on the way back to pi (a hand hangs from the forearm, not the elbow).
+export function limbOf(S, pi, nb) {
+  const nP = S.parts.length, adj = partGraph(edgeOwner(S), S.nV, nP);
+  if (!(nb > 0 && nb < nP)) return new Map();
+  const body = new Set([pi, nb]), q = [nb];
+  while (q.length) { const x = q.pop(); for (const y of adj[x]) if (!body.has(y)) { body.add(y); q.push(y); } }
+  const up = new Map(), seen = new Set([pi]), fr = [pi];
+  while (fr.length) { const x = fr.shift(); for (const y of [...adj[x]].sort((a, b) => a - b)) if (!seen.has(y) && !body.has(y)) { seen.add(y); up.set(y, x); fr.push(y); } }
+  return up;
 }

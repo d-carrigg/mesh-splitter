@@ -91,3 +91,19 @@ for (const [name, max] of Object.entries(MAX_MM)) test(`${name}: every part turn
     `${part} ${d.toFixed(1)} mm off (limit ${max[part]} mm), pivot at ${J ? J.map((x) => x.toFixed(1)).join(", ") : "none"}`);
   assert.deepEqual(bad, [], `joints off their CAD axis: ${bad.join("; ")}`);
 });
+
+// Turning a part on its joint carries what hangs off it (the app makes those parts Move with it): core.limbOf must
+// give exactly the parts the CAD joint carries (the "with" list in <name>.cad.json), as a real arm carries its hand.
+for (const name of Object.keys(MAX_MM)) test(`${name}: turning a part on its joint carries the same parts as in CAD`, () => {
+  const ex = (f) => new URL(`../examples/${name}/${f}`, import.meta.url);
+  const cad = JSON.parse(readFileSync(ex(`${name}.cad.json`), "utf8"));
+  const pos0 = core.parseSTL(readFileSync(ex(`${name}.stl`)));
+  const S = core.newSplit(name, { pos: pos0, tri: core.soupIndex(pos0), source: { type: "stl" } });
+  fromSeeds(name)(S);
+  const bad = Object.entries(cad.joints).flatMap(([part, j]) => {
+    const i = S.parts.findIndex((q, k) => k > 0 && q.name === part), pj = core.partJoint(S, i);
+    const got = [...core.limbOf(S, i, pj.neighbor).keys()].map((k) => S.parts[k].name).sort(), want = [...j.with].sort();
+    return got.join() === want.join() ? [] : [`${part} carries [${got}], CAD carries [${want}]`];
+  });
+  assert.deepEqual(bad, [], bad.join("; "));
+});
