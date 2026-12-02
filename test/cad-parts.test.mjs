@@ -51,14 +51,43 @@ function overlap(name, labelsOf) {
   }));
 }
 
+const fromSeeds = (name) => (S) => {
+  const d = core.decodeSession(readFileSync(new URL(`../examples/${name}/${name}.split.json`, import.meta.url), "utf8"), S.mesh0[1].length / 3, S.coarse);
+  if (d.mesh) core.setMesh(S, d.mesh.pos, d.mesh.tri);
+  S.labels = d.labels; S.parts = d.parts;
+};
+
 for (const [name, floor] of Object.entries(FLOOR)) test(`${name}: the split from its seed points gives back its CAD parts`, () => {
-  const got = overlap(name, (S) => {
-    const d = core.decodeSession(readFileSync(new URL(`../examples/${name}/${name}.split.json`, import.meta.url), "utf8"), S.mesh0[1].length / 3, S.coarse);
-    if (d.mesh) core.setMesh(S, d.mesh.pos, d.mesh.tri);
-    S.labels = d.labels; S.parts = d.parts;
-  });
+  const got = overlap(name, fromSeeds(name));
   const cad = JSON.parse(readFileSync(new URL(`../examples/${name}/${name}.cad.json`, import.meta.url), "utf8"));
   assert.deepEqual(Object.keys(floor), cad.parts, "a floor for every CAD part");
   const low = Object.entries(floor).filter(([n, f]) => !(got[n] >= f)).map(([n, f]) => `${n} ${got[n].toFixed(1)}% (floor ${f}%)`);
   assert.deepEqual(low, [], `parts below their floor: ${low.join(", ")}`);
+});
+
+// Rotate around joint must turn each part about its real CAD joint: <name>.cad.json gives every joint's pivot and axis.
+// The part's joint pivot (core.partJoint, what the app's gizmo turns about) must lie within MAX_MM of that hinge axis
+// (any point on the axis turns the part the same way). The limits are where the splitter is today; 0 is the goal, so
+// lower a limit when the splitter gets better, and never raise one to make a change pass.
+const MAX_MM = {
+  snowman: { Head: 0.5, Hat: 2.5, "Left arm": 2, "Right arm": 2.5, Broom: 1 },
+  excavator: { House: 0.5, Boom: 0.5, Stick: 0.5, Bucket: 0.5 },
+  lamp: { "Lower arm": 1.5, "Upper arm": 2.5, Shade: 5 },
+};
+for (const [name, max] of Object.entries(MAX_MM)) test(`${name}: every part turns about its CAD joint`, () => {
+  const ex = (f) => new URL(`../examples/${name}/${f}`, import.meta.url);
+  const cad = JSON.parse(readFileSync(ex(`${name}.cad.json`), "utf8"));
+  assert.deepEqual(Object.keys(max), Object.keys(cad.joints), "a limit for every CAD joint");
+  const pos0 = core.parseSTL(readFileSync(ex(`${name}.stl`)));
+  const S = core.newSplit(name, { pos: pos0, tri: core.soupIndex(pos0), source: { type: "stl" } });
+  fromSeeds(name)(S);
+  const off = Object.entries(cad.joints).map(([part, { pivot, axis }]) => {
+    const j = core.partJoint(S, S.parts.findIndex((q, i) => i > 0 && q.name === part));
+    if (!j) return [part, Infinity];
+    const v = j.J.map((x, k) => x - pivot[k]), t = v.reduce((s, x, k) => s + x * axis[k], 0);
+    return [part, Math.hypot(...v.map((x, k) => x - t * axis[k])), j.J];
+  });
+  const bad = off.filter(([part, d]) => !(d <= max[part])).map(([part, d, J]) =>
+    `${part} ${d.toFixed(1)} mm off (limit ${max[part]} mm), pivot at ${J ? J.map((x) => x.toFixed(1)).join(", ") : "none"}`);
+  assert.deepEqual(bad, [], `joints off their CAD axis: ${bad.join("; ")}`);
 });
