@@ -1,0 +1,1 @@
+{"parts":["Base","Lower arm","Upper arm","Shade","Bulb"],"joints":{"Lower arm":{"pivot":[0,0,20],"axis":[0,1,0],"with":["Upper arm","Shade","Bulb"]},"Upper arm":{"pivot":[22,0,74],"axis":[0,1,0],"with":["Shade","Bulb"]},"Shade":{"pivot":[64,0,86],"axis":[0,1,0],"with":["Bulb"]}},"faces":[[0,5340],[1,6796],[2,7291],[3,6471],[4,8936]]}
