@@ -1,0 +1,1 @@
+{"parts":["Tracks","House","Boom","Stick","Bucket"],"joints":{"House":{"pivot":[0,0,20.5],"axis":[0,0,1],"with":["Boom","Stick","Bucket"]},"Boom":{"pivot":[6,-27,31],"axis":[1,0,0],"with":["Stick","Bucket"]},"Stick":{"pivot":[6,-88,63],"axis":[1,0,0],"with":["Bucket"]},"Bucket":{"pivot":[6,-98,28],"axis":[1,0,0],"with":[]}},"faces":[[0,10702],[1,4780],[2,2727],[3,2483],[4,2184]]}

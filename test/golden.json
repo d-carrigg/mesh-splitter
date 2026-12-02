@@ -114,60 +114,60 @@
    }
   }
  },
- "bear seeds": {
-  "log": "4750a23c8efccbe8",
+ "snowman seeds": {
+  "log": "35c74b8dc934e523",
   "files": {
-   "bear.3mf": {
+   "snowman.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "14241ed0e289549f",
-    "Metadata/model_settings.config": "9db035872ea5554f"
+    "3D/3dmodel.model": "2c5c17a0c0a54561",
+    "Metadata/model_settings.config": "b98ebdfdea5c8df2"
    },
-   "bear_painted.3mf": {
+   "snowman_painted.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "ec0f198c3805b3ed",
-    "3D/3dmodel.model": "d9cddd5d3b7db48a"
+    "3D/3dmodel.model": "14756f99188af22a"
    },
-   "bear.split.json": "f97df554d29dd09f"
+   "snowman.split.json": "6f48954cbcfd35a3"
   }
  },
- "bear session": {
-  "log": "343e5b9a793a9fb7",
+ "snowman session": {
+  "log": "8df3cb04f75d143d",
   "files": {
-   "bear_session.3mf": {
+   "snowman_session.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "14241ed0e289549f",
-    "Metadata/model_settings.config": "9db035872ea5554f"
+    "3D/3dmodel.model": "2c5c17a0c0a54561",
+    "Metadata/model_settings.config": "b98ebdfdea5c8df2"
    },
-   "bear_session_merged.stl": "e548b416f17d72f3"
+   "snowman_session_merged.stl": "75bc9861dda61dfc"
   }
  },
- "shells (bear and rocket side by side)": {
-  "log": "beb7a369c21f54f0",
+ "shells (snowman and rocket side by side)": {
+  "log": "dbf569b63fbc620c",
   "files": {
    "two_shells.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "be5f886f584e148b",
+    "3D/3dmodel.model": "ce8e4a22b3df59c4",
     "Metadata/model_settings.config": "1a226893c0ee1399"
    },
    "two_shells_stl": {
-    "two_shells_Shell_1.stl": "59e34882a5922e5e",
+    "two_shells_Shell_1.stl": "c7020966bcf03337",
     "two_shells_Shell_2.stl": "7de17927b13791ed",
     "two_shells_Shell_3.stl": "420131c7df29ad56"
    },
-   "two_shells.json": "30e5a5f609acaae3"
+   "two_shells.json": "47260891b807c0e2"
   }
  },
- "inside-out input (bear, flipped)": {
-  "log": "fce151b55671b825",
+ "inside-out input (snowman, flipped)": {
+  "log": "48176e82b11e4cce",
   "files": {
-   "bear_inside_out.3mf": {
+   "snowman_inside_out.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "18cc5f14a3ce17c8",
-    "Metadata/model_settings.config": "035b6d50f49cebb2"
+    "3D/3dmodel.model": "32874a9eee9523fb",
+    "Metadata/model_settings.config": "b12dc9119a9ff69e"
    }
   }
  },

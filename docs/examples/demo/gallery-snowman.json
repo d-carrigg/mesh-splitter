@@ -1,0 +1,84 @@
+{
+ "assets": "examples/snowman",
+ "model": "snowman.stl",
+ "out": null,
+ "shots": "docs/examples/img",
+ "viewport": {
+  "width": 1300,
+  "height": 900
+ },
+ "camera": {
+  "az": -20,
+  "el": 12,
+  "dist": 0.85,
+  "lift": 0
+ },
+ "css": "#view > :not(canvas) { visibility: hidden !important }",
+ "steps": [
+  {
+   "do": "load"
+  },
+  {
+   "do": "session",
+   "file": "snowman.split.json"
+  },
+  {
+   "do": "script",
+   "file": "gallery.js"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Base\": \"#eef1f4\", \"Body\": \"#eef1f4\", \"Head\": \"#eef1f4\", \"Hat\": \"#26282c\", \"Scarf\": \"#c8322f\", \"Left arm\": \"#7a5230\", \"Right arm\": \"#7a5230\", \"Broom\": \"#d9b26a\"}); G.follow(\"Hat\", \"Head\"); G.follow(\"Broom\", \"Right arm\");  G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "snowman-model",
+   "clip": "#view"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Base\": \"#eef1f4\", \"Body\": \"#eef1f4\", \"Head\": \"#eef1f4\", \"Hat\": \"#26282c\", \"Scarf\": \"#c8322f\", \"Left arm\": \"#7a5230\", \"Right arm\": \"#7a5230\", \"Broom\": \"#d9b26a\"}); G.follow(\"Hat\", \"Head\"); G.follow(\"Broom\", \"Right arm\"); G.rotate('Left arm',[0,1,0],32); G.heal('Left arm'); G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "snowman-wave",
+   "clip": "#view"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Base\": \"#eef1f4\", \"Body\": \"#eef1f4\", \"Head\": \"#eef1f4\", \"Hat\": \"#26282c\", \"Scarf\": \"#c8322f\", \"Left arm\": \"#7a5230\", \"Right arm\": \"#7a5230\", \"Broom\": \"#d9b26a\"}); G.follow(\"Hat\", \"Head\"); G.follow(\"Broom\", \"Right arm\"); G.rotate('Broom',[1,0,0],-25); G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "snowman-broom",
+   "clip": "#view"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Base\": \"#eef1f4\", \"Body\": \"#eef1f4\", \"Head\": \"#eef1f4\", \"Hat\": \"#26282c\", \"Scarf\": \"#c8322f\", \"Left arm\": \"#7a5230\", \"Right arm\": \"#7a5230\", \"Broom\": \"#d9b26a\"}); G.follow(\"Hat\", \"Head\"); G.follow(\"Broom\", \"Right arm\"); G.spin('Head',-28); G.heal('Head'); G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "snowman-head-turn",
+   "clip": "#view"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Base\": \"#eef1f4\", \"Body\": \"#eef1f4\", \"Head\": \"#eef1f4\", \"Hat\": \"#26282c\", \"Scarf\": \"#c8322f\", \"Left arm\": \"#7a5230\", \"Right arm\": \"#7a5230\", \"Broom\": \"#d9b26a\"}); G.follow(\"Hat\", \"Head\"); G.follow(\"Broom\", \"Right arm\"); G.rotate('Hat',[1,0,0],10); G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "snowman-hat-tip",
+   "clip": "#view"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Base\": \"#eef1f4\", \"Body\": \"#eef1f4\", \"Head\": \"#eef1f4\", \"Hat\": \"#26282c\", \"Scarf\": \"#c8322f\", \"Left arm\": \"#7a5230\", \"Right arm\": \"#7a5230\", \"Broom\": \"#d9b26a\"}); G.follow(\"Hat\", \"Head\"); G.follow(\"Broom\", \"Right arm\"); G.scale('Hat',130); G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "snowman-big-hat",
+   "clip": "#view"
+  }
+ ]
+}
