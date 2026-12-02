@@ -30,9 +30,9 @@ F = {"White": "#FFFFFF", "Black": "#000000", "Orange": "#FF6A13", "Red": "#C12E1
 # Each body's design color -> filament. Parts given as one body use PART[part].
 MODELS = {
     "snowman": {
-        "part": {"Scarf": "Red", "Left arm": "Cocoa Brown", "Right arm": "Cocoa Brown"},
+        "part": {"Scarf": "Red", "Left arm": "Black", "Right arm": "Black"},
         "color": {mm.SNOW: "White", mm.COAL: "Black", mm.HAT: "Black", mm.CARROT: "Orange", mm.RED: "Red",
-                  mm.GREEN: "Black", mm.WOOD: "Cocoa Brown", mm.STRAW: "Orange"},
+                  mm.GREEN: "Black", mm.WOOD: "Black", mm.STRAW: "Orange"},
     },
     "excavator": {
         "part": {"Tracks": "Black", "Boom": "Sunflower Yellow", "Stick": "Sunflower Yellow", "Bucket": "Gray"},

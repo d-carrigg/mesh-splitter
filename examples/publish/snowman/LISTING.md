@@ -6,10 +6,10 @@ Copy each field into the upload form. The same text works on Printables and Make
 Snowman with Broom (multicolor, AMS ready)
 
 ## Summary
-A cheerful snowman in a top hat and scarf, holding a straw broom. Prints in one piece in 5 colors (one AMS holds 4, so merge two colors or add a second AMS).
+A cheerful snowman in a top hat and scarf, holding a straw broom. Prints in one piece in 4 colors, so it fits one AMS.
 
 ## Description
-A classic snowman: three snowballs, a top hat with a holly band, a knitted scarf with fringe, coal eyes, smile and buttons, a carrot nose, twig arms and a straw broom with red ties.
+A classic snowman: three snowballs, a top hat with a holly band, a knitted scarf with fringe, coal eyes, smile and buttons, a carrot nose, black twig arms and a straw broom with red ties.
 
 **Print it in one piece.** The 3MF is set up for a Bambu Lab X1 Carbon with an AMS: every color is its own part with its own filament, supports are on, and it is ready to slice. It also opens in OrcaSlicer and Bambu Studio for other printers.
 
@@ -23,14 +23,13 @@ Each part (head, hat, arms, broom) turns on its own joint, so you can repose it 
 - Supports: tree (auto)
 - Filament: Bambu PLA Basic
 - Size: 94 x 52 x 110 mm
-- About 23 h and 225 g including purge (834 color changes)
+- About 18.5 h and 194 g including purge (653 color changes)
 
 **Filaments**
 1. Black (#000000)
 2. Orange (#FF6A13)
 3. Red (#C12E1F)
 4. White (#FFFFFF)
-5. Cocoa Brown (#6F5034)
 
 Designed from scratch in code (Python + manifold3d). Source: https://github.com/d-carrigg/mesh-splitter/tree/main/examples
 
