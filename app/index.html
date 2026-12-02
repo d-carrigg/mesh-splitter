@@ -5,6 +5,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mesh Splitter</title>
+<!-- The import map stays first in <head>: Firefox ignores it once any module script has started, and Cloudflare Web
+     Analytics adds its own module script to every page the site serves (test/csp.browser.mjs). -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+    "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.18/build/index.module.js",
+    "three-bvh-csg": "https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.18/build/index.module.js",
+    "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.3/esm/browser.js"
+  }
+}
+</script>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body class="empty">
@@ -275,17 +288,6 @@
   <div id="busy">Working…</div>
 </div>
 
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
-    "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.18/build/index.module.js",
-    "three-bvh-csg": "https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.18/build/index.module.js",
-    "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.3/esm/browser.js"
-  }
-}
-</script>
 <script type="module" src="./main.js"></script>
 </body>
 </html>

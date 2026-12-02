@@ -62,6 +62,12 @@ jobs:
       - name: Site CSP in a real browser (page, a model, AI providers, Cloudflare beacon)
         if: env.RUN_TESTS == 'true'
         run: node ../test/csp.browser.mjs
+      - name: Site in Firefox (import map before Cloudflare's module script, page, a model)
+        if: env.RUN_TESTS == 'true'
+        run: |
+          npx playwright install --with-deps firefox
+          sudo apt-get install -y -q --no-install-recommends xvfb
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a node ../test/csp.browser.mjs --firefox
       - name: Cache OrcaSlicer ${{ env.ORCA_VERSION }}
         if: env.RUN_TESTS == 'true'
         uses: actions/cache@v6
