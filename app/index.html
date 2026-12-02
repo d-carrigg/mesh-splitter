@@ -5,6 +5,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mesh Splitter</title>
+<!-- The import map stays first in <head>: Firefox ignores it once any module script has started, and Cloudflare Web
+     Analytics adds its own module script to every page the site serves (test/csp.browser.mjs). -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+    "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.18/build/index.module.js",
+    "three-bvh-csg": "https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.18/build/index.module.js",
+    "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.3/esm/browser.js"
+  }
+}
+</script>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body class="empty">
@@ -88,14 +101,30 @@
     <div class="row" style="margin:0"><span style="flex:1"></span><button id="newProjKeep">Keep current model</button></div>
   </div>
   <div id="drop">
-    <div id="welcome">
-      <h1>Welcome to Mesh Splitter</h1>
-      <p>Split one mesh into color-coded parts to edit it, color it, or print it in several filaments.</p>
-    </div>
-    <span>Drop an STL or 3MF here</span><div id="dropOrca"></div><button id="dropOpen" data-icon="open">Open…</button><div id="dropRecent"></div>
-    <div id="welcomeFoot">
+    <div id="homePlate"></div>
+    <div id="plateTag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span id="plateTagFn">Drop your model here</span><span id="plateTagSrc"></span></div>
+    <section id="intro" class="hcard">
+      <div class="eyebrow"><i></i><span id="homeEyebrow">Mesh Splitter</span></div>
+      <h2 id="homeTitle">Split it. Color it.<br><span>Print it.</span></h2>
+      <p id="homeLede" class="lede">Open one STL or 3MF and it comes back as color-coded parts. Adjust them, then print in several filaments or as separate pieces.</p>
+      <div class="actions">
+        <button id="homeStart" class="pri big" data-icon="arrow" hidden>Start with this model</button>
+        <button id="dropOpen" class="pri big" data-icon="open">Open…</button>
+      </div>
+      <div id="dropOrca"></div>
+      <p class="hint"><span id="homeHint">or drag an STL or 3MF onto the</span> <b>plate</b></p>
       <p class="local"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Everything runs locally <span id="whereLocal">in your browser</span>. Nothing is uploaded unless you choose AI naming.</span></p>
-      <p class="sub">You can also use local models via <a href="https://d-carrigg.github.io/mesh-splitter/features/ai-naming/#local-models-lm-studio-ollama" target="_blank" rel="noopener">LM Studio</a>.</p>
+    </section>
+    <aside id="homeSide" class="hcard">
+      <h3>Try an example</h3>
+      <div id="exChips"></div>
+      <button id="exOpen">Open this example</button>
+      <div id="homeRecent" hidden>
+        <h3>Recent <a href="#" id="recentClear">Clear</a></h3>
+        <div id="dropRecent"></div>
+      </div>
+    </aside>
+    <footer id="welcomeFoot">
       <nav>
         <a id="linkOther" href="https://github.com/d-carrigg/mesh-splitter#install-in-orcaslicer" target="_blank" rel="noopener">OrcaSlicer plugin</a>
         <a href="https://d-carrigg.github.io/mesh-splitter/" target="_blank" rel="noopener">Docs</a>
@@ -103,7 +132,7 @@
         <a href="https://github.com/d-carrigg/mesh-splitter" target="_blank" rel="noopener">GitHub</a>
       </nav>
       <p id="official" class="sub">Official build by <a href="https://github.com/d-carrigg/mesh-splitter#official-releases" target="_blank" rel="noopener">@dcarrigg</a>. Get it only from OrcaCloud (@dcarrigg) or GitHub.</p>
-    </div>
+    </footer>
   </div>
 
   <div id="toolbar" class="float">
@@ -259,17 +288,6 @@
   <div id="busy">Working…</div>
 </div>
 
-<script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
-    "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.18/build/index.module.js",
-    "three-bvh-csg": "https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.18/build/index.module.js",
-    "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.3/esm/browser.js"
-  }
-}
-</script>
 <script type="module" src="./main.js"></script>
 </body>
 </html>

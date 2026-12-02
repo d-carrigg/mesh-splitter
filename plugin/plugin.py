@@ -16,6 +16,8 @@ this file. Install the wheel from Plugins > Install local plugin, then tick Acti
 
   page --orca.postMessage({cmd: 'objects'})--------------> plugin: list plate objects
   page --orca.postMessage({cmd: 'mesh', index})----------> plugin: world-space mesh, base64 chunks
+  page --orca.postMessage({cmd: 'example', name})--------> plugin: an example model shipped with the plugin
+                                                           (examples/<name>.msx), base64 chunks
   page --orca.postMessage({cmd: 'save', id, name, ...})--> plugin: ask where to save it (Windows' Save As dialog;
                                                            Downloads elsewhere) and write it, or with a `mode`
                                                            hand the split to OrcaSlicer (send_to_orca below)
@@ -263,6 +265,30 @@ def find_object(model, msg):
     return objs[i]
 
 
+EXAMPLES = ("bear", "robot", "rocket")
+
+
+def example_bytes(name):
+    """An example model for the home screen: examples/<name>.msx in the plugin package (build.py compact_example),
+    or the 3MF in the repo's examples/<name>/ folder when plugin.py runs from a checkout. The page reads both."""
+    if name not in EXAMPLES:
+        raise ValueError(f"No example named {name!r}")
+    here = os.path.dirname(os.path.abspath(__file__))
+    for path in (os.path.join(here, "examples", f"{name}.msx"),
+                 os.path.join(here, os.pardir, "examples", name, f"{name}_parts.3mf")):
+        if os.path.isfile(path):
+            with open(path, "rb") as f:
+                return f.read()
+    raise FileNotFoundError(f"The {name} example is missing from the plugin")
+
+
+def file_messages(data, req):
+    data = base64.b64encode(data).decode("ascii")
+    n = max(1, -(-len(data) // CHUNK))
+    for i in range(n):
+        yield {"cmd": "file", "req": req, "part": i, "of": n, "data": data[i * CHUNK:(i + 1) * CHUNK]}
+
+
 def mesh_messages(name, pos, tri, req=None, groups=None):
     data = base64.b64encode(pos.astype("<f4").tobytes() + tri.astype("<u4").tobytes()).decode("ascii")
     n = max(1, -(-len(data) // CHUNK))
@@ -385,6 +411,9 @@ class Bridge:
                 pos, tri = object_mesh(obj, groups)
                 for m in mesh_messages(obj.name or "Object", pos, tri, msg.get("req"), groups if len(groups) > 1 else None):
                     self.send(m)
+            elif cmd == "example":
+                for m in file_messages(example_bytes(msg.get("name")), msg.get("req")):
+                    self.send(m)
             elif cmd == "save":
                 self.save_chunk(msg)
             elif cmd == "llm_status":
@@ -410,6 +439,8 @@ class Bridge:
                 self.llm_jobs.pop(msg.get("id"), None)
                 self.llm_running.pop(msg.get("id"), None)
                 self.send({"cmd": "llm_result", "id": msg.get("id"), "ok": False, "error": permission_text(e)})
+            elif cmd == "example":
+                self.send({"cmd": "file", "req": msg.get("req"), "error": str(e)})
             elif cmd == "save":
                 self.saves.pop(msg.get("id"), None)
                 self.send({"cmd": "save_error", "id": msg.get("id"), "message": str(e)})
