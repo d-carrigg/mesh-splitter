@@ -13,15 +13,32 @@ Move, rotate, stretch and scale parts, or replace them with your own.
 | ![Bigger wrench](examples/img/robot-big-wrench.png)<br>Bigger wrench | ![Antenna swapped for a top hat](examples/img/robot-top-hat.png)<br>Antenna swapped for a top hat | ![Party hat](examples/img/robot-party-hat.png)<br>Party hat |
 | ![Crown](examples/img/robot-crown.png)<br>Crown | ![New round head](examples/img/robot-round-head.png)<br>New round head |  |
 
-## Teddy bear
+## Snowman
 
-Turn parts on their joints; heal joint keeps them attached.
+Turn parts on their joints; heal joint keeps them attached. Every part is a separate CAD body, so it's also the model the tests check the split against.
 
 | | | |
 | --- | --- | --- |
-| ![Original](examples/img/bear-model.png)<br>Original | ![Arms up](examples/img/bear-arms-up.png)<br>Arms up | ![Waving](examples/img/bear-wave.png)<br>Waving |
-| ![Head turned](examples/img/bear-head-turn.png)<br>Head turned | ![Bigger head](examples/img/bear-big-head.png)<br>Bigger head | ![Bigger ears](examples/img/bear-big-ears.png)<br>Bigger ears |
-| ![Legs raised](examples/img/bear-legs-up.png)<br>Legs raised |  |  |
+| ![Original](examples/img/snowman-model.png)<br>Original | ![Waving](examples/img/snowman-wave.png)<br>Waving | ![Broom swung forward](examples/img/snowman-broom.png)<br>Broom swung forward |
+| ![Head turned](examples/img/snowman-head-turn.png)<br>Head turned | ![Hat tipped](examples/img/snowman-hat-tip.png)<br>Hat tipped | ![Bigger hat](examples/img/snowman-big-hat.png)<br>Bigger hat |
+
+## Excavator
+
+Parts that move with another part: the boom, stick and bucket ride on the cab.
+
+| | | |
+| --- | --- | --- |
+| ![Original](examples/img/excavator-model.png)<br>Original | ![Cab turned](examples/img/excavator-cab-turn.png)<br>Cab turned | ![Boom raised](examples/img/excavator-boom-up.png)<br>Boom raised |
+| ![Bucket curled](examples/img/excavator-bucket-curl.png)<br>Bucket curled | ![Cab turned, boom up, bucket curled](examples/img/excavator-dig.png)<br>Cab turned, boom up, bucket curled | ![Bigger bucket](examples/img/excavator-big-bucket.png)<br>Bigger bucket |
+
+## Desk lamp
+
+The arm bends at its hinge and the shade tilts, with the bulb moving with it.
+
+| | | |
+| --- | --- | --- |
+| ![Original](examples/img/lamp-model.png)<br>Original | ![Arm raised](examples/img/lamp-arm-up.png)<br>Arm raised | ![Arm lowered, shade tilted up](examples/img/lamp-reach.png)<br>Arm lowered, shade tilted up |
+| ![Shade tilted down](examples/img/lamp-shade-tilt.png)<br>Shade tilted down | ![Bigger shade](examples/img/lamp-big-shade.png)<br>Bigger shade |  |
 
 ## Rocket
 
