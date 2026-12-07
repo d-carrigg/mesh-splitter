@@ -46,7 +46,7 @@ def requested_permissions():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     mod.MeshSplitterPlugin().register_capabilities()
-    (asked,) = orca._state["permissions"]
+    asked = {k: v for call in orca._state["permissions"] for k, v in call.items()}  # none at all is fine
     unknown = set(asked) - set(GRANT_KEYS)
     if unknown:
         raise KeyError(f"plugin.py requests {sorted(unknown)} at load: add the matching .install_state.json key to "

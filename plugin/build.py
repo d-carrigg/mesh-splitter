@@ -9,7 +9,7 @@ name and key and its page does not say "Official build"; only the official repo'
 mesh_splitter_any, so existing installs keep updating.
 
 The wheel holds the package mesh_splitter_any/ (__init__.py = plugin.py with llm_providers inlined, handoff.py,
-project3mf.py and savedialog.py for Send to Orca and file exports, page.html = the bundled page) and its .dist-info. Everything is plain text, so a reviewer can read it as shipped. OrcaSlicer
+native.py, project3mf.py and savedialog.py for Send to Orca and file exports, page.html = the bundled page) and its .dist-info. Everything is plain text, so a reviewer can read it as shipped. OrcaSlicer
 installs .whl plugins (Plugins > Install local plugin) and imports the package named in top_level.txt.
 The file name has no version so the local plugin key, and with it the plugin's saved settings, stay the same
 across updates.
@@ -110,7 +110,8 @@ COPY_NAME, COPY_PACKAGE = "Mesh Splitter (unofficial copy)", "mesh_splitter_copy
 OFFICIAL_LINE_RE = re.compile(r'<p id="official"[^>]*>.*?</p>', re.S)
 COPY_LINE = ('<p id="official" class="sub">Unofficial copy. The official Mesh Splitter is by '
              '<a href="https://github.com/d-carrigg/mesh-splitter#official-releases" target="_blank" rel="noopener">@dcarrigg</a>.</p>')
-SUBMODULES = ["handoff", "project3mf", "savedialog"]  # plugin/<name>.py, shipped next to __init__.py
+IMPORTED = ["handoff", "project3mf", "savedialog"]  # what plugin.py imports
+SUBMODULES = IMPORTED + ["native"]  # plugin/<name>.py, shipped next to __init__.py (native: for the other two)
 SUBMODULE_RE = re.compile(rf"^import ({'|'.join(SUBMODULES)})  # noqa: E402$", re.M)
 HEADER_RE = re.compile(r"\A# /// script\n(.*?)^# ///\n", re.S | re.M)
 
@@ -156,12 +157,13 @@ def write_wheel(out, src, page, version, package):
     header, code = m.group(1), src[m.end():]
     deps = json.loads(re.search(r"^# dependencies = (\[.*\])$", header, re.M).group(1))
     info = f"{package}-{version}.dist-info/"
-    if len(SUBMODULE_RE.findall(code)) != len(SUBMODULES):
-        sys.exit(f"plugin.py: expected `import <name>  # noqa: E402` for each of {SUBMODULES}")
+    if sorted(SUBMODULE_RE.findall(code)) != IMPORTED:
+        sys.exit(f"plugin.py: expected `import <name>  # noqa: E402` for each of {IMPORTED}")
     code = SUBMODULE_RE.sub(r"from . import \1  # noqa: E402", code)  # in the package they're siblings
     files = {
         f"{package}/__init__.py": code,
-        **{f"{package}/{m}.py": (HERE / f"{m}.py").read_text(encoding="utf-8") for m in SUBMODULES},
+        **{f"{package}/{m}.py": SUBMODULE_RE.sub(r"from . import \1  # noqa: E402", (HERE / f"{m}.py").read_text(encoding="utf-8"))
+           for m in SUBMODULES},
         f"{package}/page.html": page,
         info + "METADATA": "Metadata-Version: 2.1\n"
                            f"Name: {header_field(header, 'name')}\nVersion: {version}\n"

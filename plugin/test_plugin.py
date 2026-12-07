@@ -302,9 +302,8 @@ class RegistrationTests(unittest.TestCase):
         p.MeshSplitterPlugin().register_capabilities()
         return orca._state["permissions"]
 
-    def test_no_folder_or_network_declared_until_ai_naming_is_set_up(self):
-        import handoff
-        self.assertEqual(self.register({}), [{"process": handoff.PROCESSES, "network": [], "threading": False}])
+    def test_nothing_declared_until_ai_naming_is_set_up(self):
+        self.assertEqual(self.register({}), [])  # no folder, no program, no network
 
     def test_declares_only_the_saved_provider_host(self):
         perms = self.register({"provider": "openrouter", "providers": {"openrouter": {"api_key": "k"}}})
@@ -346,7 +345,7 @@ class BuildTests(unittest.TestCase):
             info = "mesh_splitter_any-9.9.9.dist-info/"
             self.assertEqual(sorted(z.namelist()), sorted([
                 "mesh_splitter_any/__init__.py", "mesh_splitter_any/page.html",
-                "mesh_splitter_any/handoff.py", "mesh_splitter_any/project3mf.py", "mesh_splitter_any/savedialog.py",
+                "mesh_splitter_any/handoff.py", "mesh_splitter_any/native.py", "mesh_splitter_any/project3mf.py", "mesh_splitter_any/savedialog.py",
                 info + "METADATA", info + "WHEEL", info + "top_level.txt", info + "RECORD", info + "LICENSE"]))
             meta = z.read(info + "METADATA").decode()
             for line in ("Name: Mesh Splitter", "Version: 9.9.9", "Author: d-carrigg", "License: MIT", "Requires-Dist: numpy"):
@@ -717,7 +716,7 @@ class SendToOrcaTests(unittest.TestCase):
         m = self.send("add")
         self.assertEqual(self.handed, [])
         self.assertEqual(m["cmd"], "save_error")
-        self.assertIn("isn't available", m["message"])
+        self.assertIn("can't reach", m["message"])
         self.assertEqual(os.listdir(self.store.name), [])
 
     def test_unreachable_orca_leaves_no_project_behind(self):
