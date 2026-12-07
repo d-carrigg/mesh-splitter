@@ -92,7 +92,7 @@ class BridgeTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         objs = [fake_orca.FakeObject("cube", [fake_orca.FakeVolume(TET_V, TET_F)]), fake_orca.FakeObject("", [])]
         self.p = load_plugin(objs)
-        self.p.output_dir = lambda: self.tmp.name
+        self.p._storage[:] = [self.tmp.name]
         self.sent = []
         self.b = self.p.Bridge(self.sent.append)
 
@@ -138,32 +138,36 @@ class BridgeTests(unittest.TestCase):
         page.on_lifecycle_event(type("Ev", (), {"name": "SliceStarted"})(), None)
         self.assertEqual(len(page.posted), 1)
 
+    def dialog(self, ask):
+        for mod, attr, val in ((self.p.savedialog, "supported", lambda: True), (self.p.handoff, "main_window", lambda: None),
+                               (self.p.savedialog, "ask", ask)):
+            patcher = mock.patch.object(mod, attr, val)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     def test_save_chunks(self):
+        asked = []
+        self.dialog(lambda name, folder, owner: asked.append(name) or os.path.join(self.tmp.name, name))
         data = base64.b64encode(bytes(range(256)) * 10).decode()
         for i, part in ((1, data[100:]), (0, data[:100])):  # out of order
             self.b.handle({"cmd": "save", "id": 3, "name": "../evil/x_parts.3mf", "part": i, "of": 2, "data": part})
         m = self.sent[-1]
+        self.assertEqual(asked, ["x_parts.3mf"])
         self.assertEqual(m["cmd"], "saved")
         self.assertEqual(m["path"], os.path.join(self.tmp.name, "x_parts.3mf"))
         self.assertEqual(Path(m["path"]).read_bytes(), bytes(range(256)) * 10)
         self.assertEqual(self.b.saves, {})
-        self.b.handle({"cmd": "save", "id": 4, "name": "x_parts.3mf", "part": 0, "of": 1, "data": "AAAA"})
-        self.assertEqual(self.sent[-1]["path"], os.path.join(self.tmp.name, "x_parts (2).3mf"))  # never overwrite
         import orca
-        self.assertIn("x_parts (2).3mf", orca._state["notifications"][-1])
+        self.assertIn("x_parts.3mf", orca._state["notifications"][-1])
 
     def test_save_asks_where_with_the_system_dialog(self):
         asked = []
         chosen = os.path.join(self.tmp.name, "picked", "mine.stl")
         os.makedirs(os.path.dirname(chosen))
-        self.p._storage[:] = [self.tmp.name]
-        for mod, attr, val in ((self.p.savedialog, "supported", lambda: True), (self.p.handoff, "main_window", lambda: None),
-                               (self.p.savedialog, "ask", lambda name, folder, owner: asked.append((name, folder)) or chosen)):
-            patcher = mock.patch.object(mod, attr, val)
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        self.b.handle({"cmd": "save", "id": 5, "name": "x_merged.stl", "part": 0, "of": 1, "data": "AAAA"})
-        self.assertEqual(asked, [("x_merged.stl", self.tmp.name)])
+        self.dialog(lambda name, folder, owner: asked.append((name, folder)) or chosen)
+        with mock.patch.object(self.p.savedialog, "downloads_folder", return_value=r"D:\Downloads"):
+            self.b.handle({"cmd": "save", "id": 5, "name": "x_merged.stl", "part": 0, "of": 1, "data": "AAAA"})
+        self.assertEqual(asked, [("x_merged.stl", r"D:\Downloads")])  # first save: starts in Downloads
         self.assertEqual(self.sent[-1], {"cmd": "saved", "id": 5, "path": chosen, "folder": os.path.dirname(chosen)})
         self.assertTrue(os.path.exists(chosen))
         self.p.savedialog.ask = lambda name, folder, owner: asked.append((name, folder)) and None  # undone by the patcher
@@ -171,24 +175,41 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(asked[-1][1], os.path.dirname(chosen))  # starts where the last save went
         self.assertEqual(self.sent[-1], {"cmd": "saved", "id": 6, "cancelled": True})
 
-    def test_save_dialog_failure_still_saves_to_downloads(self):
+    def test_save_dialog_failure_saves_nothing(self):
         def broken(*a):
             raise RuntimeError("Windows could not show the Save dialog (error 0x3002)")
-        for mod, attr, val in ((self.p.savedialog, "supported", lambda: True), (self.p.handoff, "main_window", lambda: None),
-                               (self.p.savedialog, "ask", broken)):
-            patcher = mock.patch.object(mod, attr, val)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        self.dialog(broken)
+        before = sorted(os.listdir(self.tmp.name))
         self.b.handle({"cmd": "save", "id": 7, "name": "x.stl", "part": 0, "of": 1, "data": "AAAA"})
         m = self.sent[-1]
-        self.assertEqual((m["cmd"], m["path"]), ("saved", os.path.join(self.tmp.name, "x.stl")))
-        self.assertIn("0x3002", m["warn"])
+        self.assertEqual(m["cmd"], "save_error")
+        self.assertIn("0x3002", m["message"])
+        self.assertIn("Nothing was saved", m["message"])
+        self.assertEqual(sorted(os.listdir(self.tmp.name)), before)
+
+    def test_no_save_dialog_saves_nothing(self):
+        for linux in (True, False):
+            with mock.patch.object(self.p.savedialog, "supported", lambda: False), \
+                    mock.patch.object(self.p.handoff, "supported", lambda: linux):
+                self.b.handle({"cmd": "save", "id": 8, "name": "x.stl", "part": 0, "of": 1, "data": "AAAA"})
+            m = self.sent[-1]
+            self.assertEqual(m["cmd"], "save_error")
+            self.assertIn("Save dialog", m["message"])
+            self.assertEqual("Send to Orca" in m["message"], linux)  # offered only where it works
+        self.assertEqual(os.listdir(self.tmp.name), [])
+
+    def test_orca_refusing_the_picked_file_says_what_to_do(self):
+        self.dialog(lambda *a: os.path.join(self.tmp.name, "x.stl"))
+        with mock.patch("builtins.open", side_effect=PermissionError("audit permission required")):
+            self.b.handle({"cmd": "save", "id": 9, "name": "x.stl", "part": 0, "of": 1, "data": "AAAA"})
+        self.assertEqual(self.sent[-1]["cmd"], "save_error")
+        self.assertIn("click Yes", self.sent[-1]["message"])
 
     def test_save_dialog_filter(self):
         self.assertEqual(self.p.savedialog.filter_string("a.stl"), "STL file (*.stl)\0*.stl\0All files (*.*)\0*.*\0")
 
     def test_save_error_reported(self):
-        self.p.output_dir = lambda: os.path.join(self.tmp.name, "missing")
+        self.dialog(lambda *a: os.path.join(self.tmp.name, "missing", "a.3mf"))
         self.b.handle({"cmd": "save", "id": 1, "name": "a.3mf", "part": 0, "of": 1, "data": "AAAA"})
         self.assertEqual(self.sent[-1]["cmd"], "save_error")
         self.assertEqual(self.b.saves, {})
@@ -278,15 +299,12 @@ class RegistrationTests(unittest.TestCase):
         p = load_plugin([])
         import orca
         p.load_ai_settings = lambda: ai_settings
-        with mock.patch.object(os.path, "expanduser", return_value=os.path.join("C:", "Users", "d")):
-            p.MeshSplitterPlugin().register_capabilities()
+        p.MeshSplitterPlugin().register_capabilities()
         return orca._state["permissions"]
 
-    def test_no_network_declared_until_ai_naming_is_set_up(self):
+    def test_no_folder_or_network_declared_until_ai_naming_is_set_up(self):
         import handoff
-        self.assertEqual(self.register({}), [{
-            "fs_readwrite": [os.path.join("C:", "Users", "d", "Downloads", "*")], "process": handoff.PROCESSES,
-            "network": [], "threading": False}])
+        self.assertEqual(self.register({}), [{"process": handoff.PROCESSES, "network": [], "threading": False}])
 
     def test_declares_only_the_saved_provider_host(self):
         perms = self.register({"provider": "openrouter", "providers": {"openrouter": {"api_key": "k"}}})
@@ -591,7 +609,6 @@ class SendToOrcaTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.objs = [fake_orca.FakeObject("cube", []), fake_orca.FakeObject("bolt", [])]
         self.p = load_plugin(self.objs)
-        self.p.output_dir = lambda: self.tmp.name
         self.store = tempfile.TemporaryDirectory()
         self.addCleanup(self.store.cleanup)
         self.p._storage[:] = [self.store.name]  # the project copy is made in the plugin's own folder
@@ -617,8 +634,8 @@ class SendToOrcaTests(unittest.TestCase):
         self.assertEqual([o[0] for o in read_3mf(Path(path).read_bytes())[0]], ["cube", "bolt"])
         self.assertEqual((m["cmd"], m["ask"], m["path"]), ("saved", "Open as project", path))
         self.assertIn("Open as project", m["note"])
-        self.assertEqual(os.listdir(self.tmp.name).count(".mesh-splitter-project.3mf"), 0)  # the copy is cleaned up
-        self.assertEqual(os.listdir(self.store.name), [])
+        self.assertEqual(os.path.dirname(path), self.store.name)  # the plugin's own folder: no permission needed
+        self.assertEqual(os.listdir(self.store.name), ["desk toy - Mesh Splitter.3mf"])  # the temp copy is gone
 
     def test_next_send_finds_the_model_after_orca_reopens_the_project(self):
         import orca
@@ -633,7 +650,8 @@ class SendToOrcaTests(unittest.TestCase):
                        "mode": "replace_plate", "source": {"id": None, **m["source"]}})
         m2 = self.sent[-1]
         self.assertEqual(m2["cmd"], "saved", m2)
-        self.assertEqual(os.path.basename(m2["path"]), "desk toy - Mesh Splitter (2).3mf")  # the name doesn't grow
+        self.assertEqual(m2["path"], self.handed[0][0])  # the name doesn't grow, and the last send is replaced
+        self.assertEqual(os.listdir(self.store.name), ["desk toy - Mesh Splitter.3mf"])
         # also when the page still has the stale id
         self.b.handle({"cmd": "save", "id": 3, "name": "bolt_parts.3mf", "part": 0, "of": 1, "data": data,
                        "mode": "add", "source": {"id": 424242, "index": 0, "name": "bolt"}})
@@ -694,22 +712,22 @@ class SendToOrcaTests(unittest.TestCase):
         self.assertEqual(proj.plate_at((100, 100)), 0)
         self.assertEqual(proj.plate_at((-5000, -5000)), 0)  # off every plate: the first
 
-    def test_without_handoff_the_project_is_saved(self):
+    def test_without_handoff_nothing_is_saved(self):
         self.p.handoff.supported = lambda: False
         m = self.send("add")
         self.assertEqual(self.handed, [])
-        self.assertIn("File > Open Project", m["note"])
+        self.assertEqual(m["cmd"], "save_error")
+        self.assertIn("isn't available", m["message"])
+        self.assertEqual(os.listdir(self.store.name), [])
 
-    def test_unreachable_orca_still_says_where_the_project_is(self):
+    def test_unreachable_orca_leaves_no_project_behind(self):
         def down(files):
             raise RuntimeError("OrcaSlicer was not found on the session bus")
         self.p.handoff.send = down
         m = self.send("add")
-        self.assertEqual(m["cmd"], "saved")
-        self.assertTrue(os.path.exists(m["path"]))
-        self.assertIn("File > Open Project", m["note"])
-        self.assertIn(os.path.basename(m["path"]), m["note"])
-        self.assertTrue(m["warn"])
+        self.assertEqual(m["cmd"], "save_error")
+        self.assertIn("session bus", m["message"])
+        self.assertEqual(os.listdir(self.store.name), [])
 
 
 class ReleaseNotesTests(unittest.TestCase):

@@ -100,8 +100,6 @@ def main():
     a.out.mkdir(parents=True, exist_ok=True)
     data = Path(tempfile.mkdtemp(prefix="orca-data-"))
     plugins = data / "orca_plugins"
-    downloads = Path.home() / "Downloads"
-    downloads.mkdir(exist_ok=True)
     install(plugins, a.plugin.resolve(), "Mesh Splitter", requested_permissions())
     install(plugins, HERE / "real_orca_probe.py", "Mesh Splitter CI probe", {"full_access": True})
 

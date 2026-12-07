@@ -42,8 +42,10 @@ def main():
     fake_orca.install([fake_orca.FakeObject(Path(a.mesh).stem, [fake_orca.FakeVolume(m.vertices, m.faces)],
                                             fake_orca.FakeInstance(inst))])
     plugin = load_plugin()
-    plugin.output_dir = lambda: a.out
-    plugin._storage[:] = [a.out]  # AI naming settings land next to the outputs, not in the real temp folder
+    plugin._storage[:] = [a.out]  # AI naming settings and sent projects land next to the outputs
+    # File exports: the Save dialog "picks" the outputs folder
+    plugin.savedialog.supported = lambda: True
+    plugin.savedialog.ask = lambda name, folder, owner=None: os.path.join(a.out, name)
     out, lock = sys.stdout, threading.Lock()
 
     def send(msg):  # AI naming replies come from a worker thread

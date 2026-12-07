@@ -311,7 +311,7 @@ await wait(() => saved && handoff);
 const painted = saved; saved = null;
 console.log("painted:", JSON.stringify({ parts: painted?.parts, added: painted?.filaments_added }));
 if (!errors.length && !(painted?.parts === 1 && painted.filaments_added > 0)) errors.push("Painted send: " + JSON.stringify(painted));
-// The page's own multi-part 3MF still saves to Downloads (CI checks it with verify_3mf.py)
+// The page's own multi-part 3MF saves where the Save dialog says (CI checks it with verify_3mf.py)
 await page.click("#expBtn"); await page.click("#expParts");
 await wait(() => saved);
 await browser.close();

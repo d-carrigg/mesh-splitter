@@ -4,8 +4,8 @@
 OrcaSlicer 2.5's plugin API has no file dialog (orca.host.ui has message, windows and notifications only), so on
 Windows the plugin shows the system one itself (comdlg32 GetSaveFileNameW), owned by OrcaSlicer's main window. It
 only returns the path the user picked: the plugin then writes the file with open(), which OrcaSlicer checks as
-usual (a folder outside Downloads gets OrcaSlicer's own permission prompt). Elsewhere there is no dialog and the
-plugin saves to Downloads.
+usual: it asks the user to allow that file the first time. Elsewhere there is no dialog, and the plugin says
+so instead of saving anywhere. Downloads is only where the dialog starts.
 """
 import os
 import sys
