@@ -6,16 +6,16 @@ Copy each field into the upload form. The same text works on Printables and Make
 Desk Lamp Model (multicolor, AMS ready)
 
 ## Summary
-A classic spring-arm desk lamp with a red shade. Prints in one piece in 4 colors.
+A spring-arm desk lamp with a red shade. Prints in one piece in 4 colors.
 
 ## Description
-A miniature balanced-arm desk lamp: weighted round base with a cord and switch, two arms with springs and hinge pins, a vented red shade and a bulb.
+A weighted round base with a cord and switch, two arms with springs and hinge pins, a vented red shade and a bulb.
 
 **Print it in one piece.** The 3MF is set up for a Bambu Lab X1 Carbon with an AMS: every color is its own part with its own filament, supports are on, and it is ready to slice. It also opens in OrcaSlicer and Bambu Studio for other printers.
 
-**Or print the parts.** The model is made of 5 parts (Base, Lower arm, Upper arm, Shade, Bulb). The part STLs are included if you want to print each piece in a single color and glue it together.
+**Or print the parts.** The model is made of 5 parts (Base, Lower arm, Upper arm, Shade, Bulb). The part STLs are included if you want to print each piece in a single color and glue them together.
 
-The lower arm, upper arm and shade turn on their hinge pins, so you can repose it before printing: lift the arm, fold it down or aim the shade. Load it in [Mesh Splitter](https://github.com/d-carrigg/mesh-splitter), a free OrcaSlicer plugin that splits a mesh into parts, and use Rotate on joint. This model is one of its examples.
+The lower arm, upper arm and shade turn on their hinges, so you can repose the lamp before printing: lift the arm, fold it down or aim the shade. Load it in [Mesh Splitter](https://github.com/d-carrigg/mesh-splitter), a free OrcaSlicer plugin that splits a mesh into parts, and use Rotate on joint. This model is one of its examples.
 
 **Print settings (tested slice)**
 - Printer: Bambu Lab X1 Carbon, 0.4 mm nozzle

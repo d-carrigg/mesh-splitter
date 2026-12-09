@@ -46,7 +46,7 @@ Spins a part about its cut instead of the world axes. The axis is the cut's norm
 
 1. Select the part.
 2. Press **J** (or set **Rotate around** to **Joint** in the Transform panel). Rings appear at the joint, with a dashed line showing the joint's axis and the cut outlined in green. The ring around the dashed line twists the part in its cut. The other two swing it, like raising an arm at the shoulder. A part on a hinge pin, or held in a fork, gets only the ring around the pin.
-3. Drag a ring. Hold **Shift** to snap to 15°. The parts past the joint (a hand, the broom it holds) turn with it, as **Move with** on their cards. One undo takes back the turn and the link.
+3. Drag a ring. Hold **Shift** to snap to 15°. The parts past the joint, such as a hand, turn with it and show **Move with** on their cards. One undo takes back the turn and the link.
 
 ![Rotate on joint on the handle: the rings, the axis and the cut](img/rotate-joint-ui.png)
 
@@ -55,7 +55,7 @@ Spins a part about its cut instead of the world axes. The axis is the cut's norm
 ### Tips
 
 - A part with no cut (a separate shell) rotates on the world axes instead, and the status bar says so.
-- A part with several cuts (an arm with a hand) turns on the cut toward the body: cuts to parts it carries, holds or reaches for are skipped, then the cut to the biggest neighbor that is bigger than the part wins (the shoulder, not the wrist).
+- A part with several cuts (an arm with a hand) turns on the cut toward the body: cuts to parts it carries, holds or reaches for are skipped, then the cut toward the side of the model with the most volume wins (the shoulder, not the wrist).
 - The rotation is stored as a normal rotation plus move, so its values stay editable in the Transform panel.
 - If a rotated part still doesn't meet its neighbor exactly (an oval cut, for example), turn on [heal joint](#heal-joint).
 

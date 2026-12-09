@@ -6,16 +6,16 @@ Copy each field into the upload form. The same text works on Printables and Make
 Snowman with Broom (multicolor, AMS ready)
 
 ## Summary
-A cheerful snowman in a top hat and scarf, holding a straw broom. Prints in one piece in 4 colors, so it fits one AMS.
+A snowman in a top hat and scarf, holding a straw broom. Prints in one piece in 4 colors, so it fits one AMS.
 
 ## Description
-A classic snowman: three snowballs, a top hat with a holly band, a knitted scarf with fringe, coal eyes, smile and buttons, a carrot nose, black twig arms and a straw broom with red ties.
+Three snowballs, a top hat with a holly band, a knitted scarf with fringe, coal eyes, smile and buttons, a carrot nose, black twig arms and a straw broom with red ties.
 
 **Print it in one piece.** The 3MF is set up for a Bambu Lab X1 Carbon with an AMS: every color is its own part with its own filament, supports are on, and it is ready to slice. It also opens in OrcaSlicer and Bambu Studio for other printers.
 
-**Or print the parts.** The model is made of 8 parts (Base, Body, Head, Hat, Scarf, Left arm, Right arm, Broom). The part STLs are included if you want to print each piece in a single color and glue it together.
+**Or print the parts.** The model is made of 8 parts (Base, Body, Head, Hat, Scarf, Left arm, Right arm, Broom). The part STLs are included if you want to print each piece in a single color and glue them together.
 
-Each part (head, hat, arms, broom) turns on its own joint, so you can repose it before printing: tip the hat, turn the head, raise the arms or sweep the broom. Load it in [Mesh Splitter](https://github.com/d-carrigg/mesh-splitter), a free OrcaSlicer plugin that splits a mesh into parts, and use Rotate on joint. This model is one of its examples.
+The head, hat, arms and broom turn on their own joints, so you can repose the snowman before printing: tip the hat, turn the head, raise the arms or sweep the broom. Load it in [Mesh Splitter](https://github.com/d-carrigg/mesh-splitter), a free OrcaSlicer plugin that splits a mesh into parts, and use Rotate on joint. This model is one of its examples.
 
 **Print settings (tested slice)**
 - Printer: Bambu Lab X1 Carbon, 0.4 mm nozzle

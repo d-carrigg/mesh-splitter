@@ -6,16 +6,16 @@ Copy each field into the upload form. The same text works on Printables and Make
 Toy Excavator (multicolor, AMS ready)
 
 ## Summary
-A chunky toy excavator with tracks, cab, boom, stick and bucket. Prints in one piece in 3 colors.
+A toy excavator with tracks, cab, boom, stick and bucket. Prints in one piece in 3 colors.
 
 ## Description
-A toy-style tracked excavator: detailed tracks with grousers and road wheels, a turntable house with cab windows, engine hood, exhaust and handrails, a two-piece boom with a hydraulic line, and a toothed bucket.
+Tracks with grousers and road wheels, a turntable house with cab windows, engine hood, exhaust and handrails, a two-piece boom with a hydraulic line, and a toothed bucket.
 
 **Print it in one piece.** The 3MF is set up for a Bambu Lab X1 Carbon with an AMS: every color is its own part with its own filament, supports are on, and it is ready to slice. It also opens in OrcaSlicer and Bambu Studio for other printers.
 
-**Or print the parts.** The model is made of 5 parts (Tracks, House, Boom, Stick, Bucket). The part STLs are included if you want to print each piece in a single color and glue it together.
+**Or print the parts.** The model is made of 5 parts (Tracks, House, Boom, Stick, Bucket). The part STLs are included if you want to print each piece in a single color and glue them together.
 
-The house, boom, stick and bucket turn on their real pivots, so you can repose it before printing: swing the house, raise the boom or curl the bucket. Load it in [Mesh Splitter](https://github.com/d-carrigg/mesh-splitter), a free OrcaSlicer plugin that splits a mesh into parts, and use Rotate on joint. This model is one of its examples.
+The house, boom, stick and bucket turn on their pivots, so you can repose the excavator before printing: swing the house, raise the boom or curl the bucket. Load it in [Mesh Splitter](https://github.com/d-carrigg/mesh-splitter), a free OrcaSlicer plugin that splits a mesh into parts, and use Rotate on joint. This model is one of its examples.
 
 **Print settings (tested slice)**
 - Printer: Bambu Lab X1 Carbon, 0.4 mm nozzle

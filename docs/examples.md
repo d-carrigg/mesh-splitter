@@ -24,7 +24,7 @@ Turn parts on their joints; heal joint keeps them attached. Every part is a sepa
 
 ## Excavator
 
-Parts that move with another part: the boom, stick and bucket ride on the cab.
+Parts that move with another part: the boom, stick and bucket move with the cab.
 
 | | | |
 | --- | --- | --- |
