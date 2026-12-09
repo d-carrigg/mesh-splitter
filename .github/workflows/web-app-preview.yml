@@ -5,12 +5,12 @@ name: Web app preview
 # when the PR closes. The Free plan has 3 preview slots: when all 3 are in use the deploy fails, the comment says so,
 # and the check still passes. The preview never blocks a merge.
 # Uses the same AZURE_STATIC_WEB_APPS_API_TOKEN secret as web-app.yml; without it (e.g. fork PRs) the job does nothing.
+# Runs for PRs that change app/ or this file, and always for the Release Please PR (branch release-please--*), which
+# only bumps versions but is the one place to try every merged feature together before the release goes live.
+# No `paths:` filter, because it would skip the Release Please PR: the `changes` job applies the filter instead.
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths:
-      - app/**
-      - .github/workflows/web-app-preview.yml
 
 permissions:
   contents: read
@@ -21,8 +21,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      preview: ${{ steps.files.outputs.preview }}
+    steps:
+      - name: Preview the Release Please PR, or a PR that changes app/ or this workflow
+        id: files
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            let preview = pr.head.ref.startsWith('release-please--');
+            if (!preview) {
+              const files = await github.paginate(github.rest.pulls.listFiles,
+                { owner: context.repo.owner, repo: context.repo.repo, pull_number: pr.number, per_page: 100 });
+              preview = files.some(f => [f.filename, f.previous_filename].some(n =>
+                n && (n.startsWith('app/') || n === '.github/workflows/web-app-preview.yml')));
+            }
+            core.setOutput('preview', String(preview));
+
   deploy:
-    if: github.event.action != 'closed'
+    needs: changes
+    if: github.event.action != 'closed' && needs.changes.outputs.preview == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -66,7 +88,8 @@ jobs:
             else await github.rest.issues.createComment({ owner, repo, issue_number, body });
 
   close:
-    if: github.event.action == 'closed'
+    needs: changes
+    if: github.event.action == 'closed' && needs.changes.outputs.preview == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
