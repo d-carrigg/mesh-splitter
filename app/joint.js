@@ -5,7 +5,9 @@
 // material (closed volume) is the joint, the way you hold the heavy body and turn the light limb: a snowman's arm
 // turns at the shoulder (body side), not at the hand on the broom (broom side). Cuts to parts listed in skip (what
 // this part holds or reaches for) are never the joint. Parts in group (pi and what moves with it) count as one part.
-// Ties (a side reached through two cuts) go to the bigger neighbor.
+// Ties (a side reached through two cuts) go to the bigger neighbor. A trunk (heavier than any side, like a robot's
+// torso) turns on the side it stands on (the legs, reaching lower than it); a trunk that stands on nothing (a rocket's
+// body) is the root: hub is set, center is its middle, and it carries every part it holds.
 //
 // Where and which way: from all the cuts to that neighbor, each weighed by its area. The pivot is their center. A
 // hinge (a pin through lugs, or a fork on either side of a knuckle) meets the neighbor in cuts that face opposite
@@ -21,7 +23,11 @@ const FORK = 0.5; // a fork's shorter cut is at least half as long as the longer
 const ROUND = 0.05; // a cut is round when its points' distance from their center varies by under 5% of the radius
 const ROUND_AREA = 0.05; // a round cut counts toward a pin when it holds 5% of the joint's cut area
 const GRIP = 2; // a grip's line runs along a part at least twice as long as it is wide
-const HUB = 0.5; // a part (a rocket body) whose heavy side weighs under half of it is the trunk: it carries nothing
+const MIDDLE = 0.35; // a hand holds a handle away from its ends: at least 35% of its length from each
+const WRAP = Math.PI / 3; // and wraps it: its cuts span at least 60° around the handle
+const THIN = 0.35; // round a handle: its cuts lie close to the long axis, within 35% of the part's width
+const HUB = 0.5; // a part whose heaviest side weighs under half of it is a trunk (a robot's torso, a rocket's body)
+const GROUND = 0.5; // a trunk stands on the side that reaches at least 0.5 mm lower than it (the robot's legs)
 
 export function partJoint(S, pi, skip = new Set(), group = new Set([pi])) {
   const pm = meshOf(S, (l) => group.has(l));
@@ -52,10 +58,22 @@ export function partJoint(S, pi, skip = new Set(), group = new Set([pi])) {
       side.set(nb, v);
     }
     const top = Math.max(...side.values());
-    ok = ok.filter((c) => side.get(c.nb) >= top * (1 - 1e-9));
-    const big = Math.max(...ok.map((c) => vol[c.nb]));
-    ok = ok.filter((c) => vol[c.nb] === big);
-    hub = top < HUB * Math.abs(soupVolume(pm.verts));
+    if (top < HUB * Math.abs(soupVolume(pm.verts))) { // the trunk: it turns on the side it stands on, if any
+      const low = new Map(), zmin = (m) => { let z = Infinity; for (let o = 2; o < m.nFaceVerts; o += 3) z = Math.min(z, m.verts[o]); return z; };
+      for (const nb of side.keys()) {
+        const seen = new Set([...group, nb]), q = [nb]; let z = Infinity;
+        while (q.length) { const x = q.pop(); const m = meshOf(S, (l) => l === x); if (m) z = Math.min(z, zmin(m)); for (const y of adj[x]) if (!seen.has(y)) { seen.add(y); q.push(y); } }
+        low.set(nb, z);
+      }
+      const z0 = Math.min(...low.values());
+      if (z0 < zmin(pm) - GROUND) { ok = ok.filter((c) => low.get(c.nb) <= z0 + GROUND); hub = false; } else hub = true;
+    }
+    if (!hub) {
+      const t = Math.max(...ok.map((c) => side.get(c.nb)));
+      ok = ok.filter((c) => side.get(c.nb) >= t * (1 - 1e-9));
+      const big = Math.max(...ok.map((c) => vol[c.nb]));
+      ok = ok.filter((c) => vol[c.nb] === big);
+    }
   }
   const nb = (ok.length ? ok : cuts).reduce((a, c) => (c.area > a.area ? c : a)).nb;
   const at = cuts.filter((c) => c.nb === nb), area = at.reduce((s, c) => s + c.area, 0) || 1;
@@ -82,27 +100,57 @@ export function partJoint(S, pi, skip = new Set(), group = new Set([pi])) {
   // of the knuckle, when the cuts' areas are ragged: the line runs through their centers.
   const round = at.filter((c) => c.area >= ROUND_AREA * area && isRound(P, c)), two = at.slice().sort((x, y) => y.len - x.len).slice(0, 2);
   let line = round.length > 1 ? round : null;
+  if (!line && !pin) { // or as two caps facing out along the line through their centers (pin heads on either side of a lug)
+    const big = at.filter((c) => c.area >= ROUND_AREA * area);
+    let bestPair = 0;
+    for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++) {
+      const ax = unit(big[j].c.map((x, k) => x - big[i].c[k])); if (!ax) continue;
+      const ci = dot(big[i].A, ax) / big[i].area, cj = dot(big[j].A, ax) / big[j].area, m = Math.min(big[i].area, big[j].area);
+      if (Math.abs(ci) >= ALONG && Math.abs(cj) >= ALONG && ci * cj < 0 && m > bestPair) { bestPair = m; line = [big[i], big[j]]; }
+    }
+  }
   if (!line && !pin && two.length === 2 && two[1].len >= FORK * two[0].len) {
     const ax = unit(two[1].c.map((x, k) => x - two[0].c[k])), cos = (c) => (ax && c.area ? dot(c.A, ax) / c.area : 0);
     if (Math.abs(cos(two[0])) >= FORK && Math.abs(cos(two[1])) >= FORK && cos(two[0]) * cos(two[1]) < 0) line = two;
   }
   if (line) { pin = true; a = unit(line[line.length - 1].c.map((x, k) => x - line[0].c[k])) || a; for (let k = 0; k < 3; k++) J[k] = line.reduce((s, c) => s + c.c[k], 0) / line.length; }
+  let grip = false;
   if (pin) { // a grip, not a hinge, when the line runs along the part's long side
     let lo = Infinity, hi = -Infinity, w = 0; const v = pm.verts;
     for (let o = 0; o < pm.nFaceVerts; o += 3) {
       const d = [v[o] - J[0], v[o+1] - J[1], v[o+2] - J[2]], t = dot(d, a);
       lo = Math.min(lo, t); hi = Math.max(hi, t); w = Math.max(w, Math.hypot(d[0] - t*a[0], d[1] - t*a[1], d[2] - t*a[2]));
     }
-    if (hi - lo >= GRIP * w) pin = false;
+    if (hi - lo >= GRIP * w) { pin = false; grip = true; }
+  }
+  if (!grip) { // a hand around a handle: the cuts wrap the middle of a long part, so it twists about the part's long axis
+    const u = mainAxis(pm), m = centroid(pm);
+    if (u) {
+      const v = pm.verts; let lo = Infinity, hi = -Infinity, w = 0;
+      for (let o = 0; o < pm.nFaceVerts; o += 3) {
+        const d = [v[o] - m[0], v[o+1] - m[1], v[o+2] - m[2]], t = dot(d, u);
+        lo = Math.min(lo, t); hi = Math.max(hi, t); w = Math.max(w, Math.hypot(d[0] - t*u[0], d[1] - t*u[1], d[2] - t*u[2]));
+      }
+      const tJ = dot(J.map((x, k) => x - m[k]), u), ang = []; let r = 0;
+      for (const c of at) for (const [i] of c.lp) {
+        const d = [P[3*i] - m[0], P[3*i+1] - m[1], P[3*i+2] - m[2]], t = dot(d, u), q = d.map((x, k) => x - t * u[k]);
+        const e1 = unit(u[0] < 0.9 && u[0] > -0.9 ? [0, -u[2], u[1]] : [-u[1], u[0], 0]), e2 = [u[1]*e1[2] - u[2]*e1[1], u[2]*e1[0] - u[0]*e1[2], u[0]*e1[1] - u[1]*e1[0]];
+        ang.push(Math.atan2(dot(q, e2), dot(q, e1))); r = Math.max(r, Math.hypot(...q));
+      }
+      ang.sort((x, y) => x - y);
+      let gap = ang.length ? 2 * Math.PI - (ang[ang.length - 1] - ang[0]) : 2 * Math.PI;
+      for (let i = 1; i < ang.length; i++) gap = Math.max(gap, ang[i] - ang[i - 1]);
+      if (hi - lo >= GRIP * w && Math.min(tJ - lo, hi - tJ) >= MIDDLE * (hi - lo) && 2 * Math.PI - gap >= WRAP && r <= THIN * w) { pin = false; grip = true; a = u; }
+    }
   }
   const big = at.reduce((x, c) => (c.area > x.area ? c : x)); // a free joint twists about its biggest cut
-  let n = pin ? a : unit(big.A);
+  let n = pin || grip ? a : unit(big.A);
   if (!n) { // flat or degenerate cut: from the part's center out through the cut
     const m = [0, 0, 0], v = pm.verts, nv = pm.nFaceVerts / 3;
     for (let o = 0; o < pm.nFaceVerts; o += 3) for (let k = 0; k < 3; k++) m[k] += v[o+k] / nv;
     n = unit(J.map((x, k) => x - m[k])) || [0, 0, 1];
   }
-  return { J, n, axes: jointAxes(n, pin), len: best.len, loop: best.lp, key: loopKey(best.lp), neighbor: nb, pin, hub };
+  return { J, n, axes: jointAxes(n, pin), len: best.len, loop: best.lp, key: loopKey(best.lp), neighbor: nb, pin, hub, center: hub ? centroid(pm) : null };
 }
 
 // The axes a part turns about on its joint, as unit vectors: [n] on a hinge pin; on a free joint (a shoulder, a neck)
@@ -117,6 +165,21 @@ function jointAxes(n, pin) {
   }
   const t = [h[1]*n[2] - h[2]*n[1], h[2]*n[0] - h[0]*n[2], h[0]*n[1] - h[1]*n[0]]; // h x n
   return [n, h, t];
+}
+function centroid(pm) {
+  const m = [0, 0, 0], v = pm.verts, nv = pm.nFaceVerts / 3;
+  for (let o = 0; o < pm.nFaceVerts; o += 3) for (let k = 0; k < 3; k++) m[k] += v[o+k] / nv;
+  return m;
+}
+function mainAxis(pm) { // the part's long axis: main axis of its vertices' spread
+  const m = centroid(pm), v = pm.verts, C = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  for (let o = 0; o < pm.nFaceVerts; o += 3) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[3*i+j] += (v[o+i] - m[i]) * (v[o+j] - m[j]);
+  let a = [0.57735, 0.57735, 0.57735];
+  for (let it = 0; it < 50; it++) {
+    const b = [0, 1, 2].map((i) => C[3*i] * a[0] + C[3*i+1] * a[1] + C[3*i+2] * a[2]), l = Math.hypot(...b);
+    if (l < 1e-12) return null; a = b.map((x) => x / l);
+  }
+  return a;
 }
 function isRound(P, c) {
   const r = c.lp.map(([a]) => Math.hypot(P[3*a]-c.c[0], P[3*a+1]-c.c[1], P[3*a+2]-c.c[2])), rm = r.reduce((s, x) => s + x, 0) / r.length;
@@ -139,8 +202,8 @@ function partGraph(owner, nV, nP) { // parts that share a cut edge
 // Returns a map part -> the part it hangs from, on the way back to pi (a hand hangs from the forearm, not the elbow).
 export function limbOf(S, pi, nb, group = new Set([pi])) {
   const nP = S.parts.length, adj = partGraph(edgeOwner(S), S.nV, nP);
-  if (!(nb > 0 && nb < nP)) return new Map();
-  const body = new Set([...group, nb]), q = [nb];
+  const body = new Set(group), q = nb > 0 && nb < nP ? [nb] : []; // no nb: a trunk carries every part it holds
+  for (const x of q) body.add(x);
   while (q.length) { const x = q.pop(); for (const y of adj[x]) if (!body.has(y)) { body.add(y); q.push(y); } }
   const up = new Map(), seen = new Set(group), fr = [...group];
   while (fr.length) { const x = fr.shift(); for (const y of [...adj[x]].sort((a, b) => a - b)) if (!seen.has(y) && !body.has(y)) { seen.add(y); up.set(y, x); fr.push(y); } }

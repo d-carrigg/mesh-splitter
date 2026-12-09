@@ -2613,7 +2613,10 @@ function partJoint(pi, body = false) {
       if (reachOf(g) > 0) skip.add(reachOf(g));
     }
     const j = core.partJoint(S, pi, skip, group);
-    return { J: new THREE.Vector3(...j.J), n: new THREE.Vector3(...j.n), pca, verts: pm.verts, nv: pm.nFaceVerts, loopLen: j.len, loopKey: j.key, nb: j.neighbor, pin: j.pin, hub: j.hub, group, axes: j.axes.map((a) => new THREE.Vector3(...a)) };
+    if (!j) return null; // it and what moves with it are the whole piece: no cut left to turn on
+    if (j.hub) return { J: new THREE.Vector3(...j.center), n: new THREE.Vector3(0, 0, 1), pca, verts: pm.verts, nv: pm.nFaceVerts, loopLen: j.len, loopKey: j.key, nb: 0, pin: false, hub: true, group,
+      axes: [[0, 0, 1], [1, 0, 0], [0, 1, 0]].map((a) => new THREE.Vector3(...a)) }; // the root: turns about its middle on the model axes
+    return { J: new THREE.Vector3(...j.J), n: new THREE.Vector3(...j.n), pca, verts: pm.verts, nv: pm.nFaceVerts, loopLen: j.len, loopKey: j.key, nb: j.neighbor, pin: j.pin, group, axes: j.axes.map((a) => new THREE.Vector3(...a)) };
   }
   let best = null, bestLen = -1;
   for (const loop of pm.loopList) {
@@ -2930,7 +2933,7 @@ function jointFrame(i) {
     const h = pj.axes[1].clone().applyMatrix3(N); h.addScaledVector(n, -h.dot(n)).normalize();
     q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(h, n, h.clone().cross(n)));
   }
-  return { J, n, q, len: pj.loopLen / Math.PI * 0.75, nb: pj.nb, pin: pj.pin, hub: pj.hub, group: pj.group };
+  return { J, n, q, len: pj.loopLen / Math.PI * 0.75, nb: pj.nb, pin: pj.pin, group: pj.group };
 }
 const jointAxis = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 1, 0)]),
   new THREE.LineDashedMaterial({ color: 0xffa000, dashSize: 0.06, gapSize: 0.04, depthTest: false, transparent: true }));
@@ -2994,9 +2997,8 @@ gizmo.addEventListener("objectChange", () => {
     const d = gzProxy.quaternion.clone().multiply(gzJoint.q0.clone().invert()), n = gzJoint.n;
     const tw = gzJoint.pin ? new THREE.Quaternion(n.x * (d.x*n.x + d.y*n.y + d.z*n.z), n.y * (d.x*n.x + d.y*n.y + d.z*n.z), n.z * (d.x*n.x + d.y*n.y + d.z*n.z), d.w) : d;
     if (tw.lengthSq() < 1e-12) tw.identity(); else tw.normalize();
-    if (gzJoint.carry) { // the parts past the joint join on the first real turn (over 1°): a click alone links nothing.
-      // A trunk part (most of the model on its own side) carries nothing.
-      if (Math.abs(tw.w) > Math.cos(1 * Math.PI / 360)) tw.identity(); else { gzJoint.carry = false; if (!gzJoint.hub) carryLimb(i, gzJoint.nb, gzJoint.group); }
+    if (gzJoint.carry) { // the parts past the joint join on the first real turn (over 1°): a click alone links nothing
+      if (Math.abs(tw.w) > Math.cos(1 * Math.PI / 360)) tw.identity(); else { gzJoint.carry = false; carryLimb(i, gzJoint.nb, gzJoint.group); }
     }
     const e = new THREE.Euler().setFromQuaternion(tw.clone().multiply(gzJoint.r0), "XYZ");
     const p = gzJoint.p0.clone().sub(gzJoint.J).applyQuaternion(tw).add(gzJoint.J);
