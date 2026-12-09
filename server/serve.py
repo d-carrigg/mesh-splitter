@@ -23,7 +23,7 @@ import time
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import llm_review  # noqa: E402
@@ -57,12 +57,12 @@ class Handler(SimpleHTTPRequestHandler):
             return
         # The home screen's examples, from examples/<name>/ (the web app deploy copies them next to the page with
         # examples/app_examples.mjs)
+        names = sorted(d.name for d in (ROOT / "examples").iterdir() if (d / f"{d.name}_parts.3mf").is_file())
         if path == "/app/examples/index.json":
-            names = sorted(d.name for d in (ROOT / "examples").iterdir() if (d / f"{d.name}_parts.3mf").is_file())
             self._json(200, {"default": "robot", "examples": names})
             return
-        m = re.fullmatch(r"/app/examples/([a-z0-9_-]+)_parts\.3mf", path)
-        if m:
+        m = re.fullmatch(r"/app/examples/(.+)_parts\.3mf", unquote(path))
+        if m and m.group(1) in names:
             self.path = f"/examples/{m.group(1)}/{m.group(1)}_parts.3mf"
         if path == "/api/llm/status":
             self._json(200, llm_review.status())
