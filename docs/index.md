@@ -14,7 +14,7 @@ For the example photo, I made the eyes 1 part, then replaced them with a flipped
 
 -   **In a browser**
 
-    Open [splitmesh.carrigg.dev](https://splitmesh.carrigg.dev). Nothing to install, and your model never leaves your computer.
+    Open [splitmesh.carrigg.dev](https://splitmesh.carrigg.dev). Nothing to install. Your model is split in your browser and is never uploaded.
 
 -   **From Claude Code**
 
@@ -36,7 +36,7 @@ For the example photo, I made the eyes 1 part, then replaced them with a flipped
 
     ![The plugin tab after Send to Orca](features/img/orca-send.png)
 
-    The edited model goes back on the plate: next to the original, in its place, or filling the plate, as one part, painted, or one part per filament. [More](features/exporting.md#send-to-orca)
+    Puts the edited model back on the plate, next to the original, in its place, or filling the plate. It prints as one part, painted, or one part per filament. [More](features/exporting.md#send-to-orca)
 
 -   **Replace with…**
 
@@ -46,9 +46,9 @@ For the example photo, I made the eyes 1 part, then replaced them with a flipped
 
 </div>
 
-## Split once, then make it yours
+## Examples
 
-Each model below is split once, then posed, resized or given new parts in Mesh Splitter. [See all examples](examples.md).
+Each model below was split once in Mesh Splitter, then posed, resized or given new parts. [See all examples](examples.md).
 
 | | | |
 | --- | --- | --- |

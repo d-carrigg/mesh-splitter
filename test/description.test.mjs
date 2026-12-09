@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 
 // plugin/DESCRIPTION.md is sent to OrcaCloud as the listing's description on every release
 // (publish-orcacloud.yml, DESCRIPTION_FILE). OrcaCloud fails the publish when it breaks these rules
@@ -9,14 +9,15 @@ const root = new URL("..", import.meta.url);
 const DESCRIPTION = "plugin/DESCRIPTION.md";
 const DOCS_SITE = "https://d-carrigg.github.io/mesh-splitter/";
 const read = (f) => readFileSync(new URL(f, root), "utf8");
-const links = (md) => [...md.matchAll(/(!?)\[[^\]]*\]\(([^)\s]+)\)/g)].map(([, bang, url]) => ({ image: !!bang, url }));
+const links = (md) => [...md.matchAll(/(!?)\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+"[^"]*")?\)/g)].map(([, bang, url]) => ({ image: !!bang, url }));
 
 // Same ids MkDocs' toc extension gives headings: lowercase, punctuation dropped, spaces to dashes.
 const slug = (h) => h.trim().toLowerCase().replace(/[^\w\s-]/g, "").trim().replace(/[\s-]+/g, "-");
 function docsTarget(url) {
   const [path, anchor] = url.slice(DOCS_SITE.length).split("#");
   const page = path.replace(/\/$/, "") || "index";
-  const md = [`${page}.md`, `${page}/index.md`].find((f) => existsSync(new URL(`docs/${f}`, root)));
+  const excluded = read("mkdocs.yml").match(/exclude_docs: \|\n((?: {2}.*\n)+)/)[1].split("\n").map((l) => l.trim()).filter(Boolean);
+  const md = [`${page}.md`, `${page}/index.md`].find((f) => existsSync(new URL(`docs/${f}`, root)) && !excluded.some((x) => f === x || f.startsWith(x)));
   if (!md) return `no docs page for ${url}`;
   const file = `docs/${md}`;
   if (!anchor) return null;
@@ -35,7 +36,7 @@ test("the OrcaCloud description's images and links resolve", () => {
   for (const { image, url } of links(read(DESCRIPTION))) {
     if (/^https?:/.test(url)) continue;
     if (!image) errors.push(`${url}: OrcaCloud rewrites only image paths, so write other links as full URLs`);
-    else if (!existsSync(new URL(url, new URL(DESCRIPTION, root)))) errors.push(`${url}: no such file next to ${DESCRIPTION}`);
+    else if (!existsSync(new URL(url, new URL(DESCRIPTION, root))) || !statSync(new URL(url, new URL(DESCRIPTION, root))).isFile()) errors.push(`${url}: no such file next to ${DESCRIPTION}`);
   }
   assert.deepEqual(errors, []);
 });
