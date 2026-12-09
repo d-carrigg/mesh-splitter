@@ -12,6 +12,7 @@ connection (Cancel in the page) stops the request to the provider.
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import shutil
 import socket
@@ -58,7 +59,9 @@ class Handler(SimpleHTTPRequestHandler):
         # examples/app_examples.mjs)
         names = sorted(d.name for d in (ROOT / "examples").iterdir() if (d / f"{d.name}_parts.3mf").is_file())
         if path == "/app/examples/index.json":
-            self._json(200, {"default": "robot", "examples": names})
+            thumbs = {n: "data:image/png;base64," + base64.b64encode(t.read_bytes()).decode()
+                      for n in names if (t := ROOT / "examples" / n / f"{n}_thumb.png").is_file()}
+            self._json(200, {"default": "robot", "examples": names, "thumbs": thumbs})
             return
         name = unquote(path).removeprefix("/app/examples/").removesuffix("_parts.3mf")
         if name in names and path.startswith("/app/examples/"):

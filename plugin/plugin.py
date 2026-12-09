@@ -293,6 +293,20 @@ def example_bytes(name):
     raise FileNotFoundError(f"The {name} example is missing from the plugin")
 
 
+def example_thumbs():
+    """Each example's chip picture (examples/make_thumbs.mjs) as a data URL: examples/<name>.png in the plugin
+    package, or examples/<name>/<name>_thumb.png in the repo."""
+    here, out = os.path.dirname(os.path.abspath(__file__)), {}
+    for name in example_names():
+        for path in (os.path.join(here, "examples", f"{name}.png"),
+                     os.path.join(here, os.pardir, "examples", name, f"{name}_thumb.png")):
+            if os.path.isfile(path):
+                with open(path, "rb") as f:
+                    out[name] = "data:image/png;base64," + base64.b64encode(f.read()).decode()
+                break
+    return out
+
+
 def file_messages(data, req):
     data = base64.b64encode(data).decode("ascii")
     n = max(1, -(-len(data) // CHUNK))
@@ -423,7 +437,8 @@ class Bridge:
                 for m in mesh_messages(obj.name or "Object", pos, tri, msg.get("req"), groups if len(groups) > 1 else None):
                     self.send(m)
             elif cmd == "examples":
-                self.send({"cmd": "examples", "default": EXAMPLE_DEFAULT, "examples": example_names()})
+                self.send({"cmd": "examples", "default": EXAMPLE_DEFAULT, "examples": example_names(),
+                           "thumbs": example_thumbs()})
             elif cmd == "example":
                 for m in file_messages(example_bytes(msg.get("name")), msg.get("req")):
                     self.send(m)

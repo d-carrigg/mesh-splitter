@@ -4105,6 +4105,7 @@ function orcaFileChunk(m) {
 // The list: examples/index.json next to the page, or from the plugin, which ships them all
 function setExamples(j) {
   HOME.examples = j.examples || [];
+  Object.assign(HOME.thumbs, j.thumbs); // shipped pictures (examples/make_thumbs.mjs): no download to draw a chip
   HOME.ex = HOME.examples.includes(j.default) ? j.default : HOME.examples[0] || null;
   if (HOME.mode === "intro" && HOME.ex) showExample(HOME.ex); else renderChips();
 }

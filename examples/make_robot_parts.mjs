@@ -2,36 +2,16 @@
 // (make_robot_parts.py), export the parts from the app, as Export 3MF does, then close each cut on the CAD surface.
 //   cd plugin && npm ci; cd .. && node examples/make_robot_parts.mjs
 import { execFileSync } from "node:child_process";
-import { createServer } from "node:http";
-import { readFileSync, existsSync, writeFileSync, mkdtempSync } from "node:fs";
-import { createRequire } from "node:module";
+import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { openApp } from "./app_page.mjs";
 const root = path.resolve(import.meta.dirname, ".."), out = path.join(root, "examples", "robot", "robot_parts.3mf");
 const idealJson = path.join(mkdtempSync(path.join(os.tmpdir(), "robot-")), "parts.json");
 const py = (...args) => execFileSync("uv", ["run", "-q", "--with", "manifold3d", "--with", "trimesh", "--with", "scikit-image",
   "--with", "scipy", "--with", "rtree", "python", path.join(root, "examples", "make_robot_parts.py"), ...args], { stdio: "inherit" });
 py(idealJson);
-const app = path.join(root, "app");
-const { chromium } = createRequire(path.join(root, "plugin", "package.json"))("playwright");
-const server = createServer((req, res) => {
-  const rel = decodeURIComponent(new URL(req.url, "http://x").pathname).replace(/\/$/, "/index.html");
-  const file = path.join(app, rel);
-  if (!file.startsWith(app) || !existsSync(file)) { res.writeHead(404).end(); return; }
-  res.writeHead(200, { "Content-Type": file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : "text/html" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-page.on("pageerror", (e) => console.log("pageerror", e.message));
-const nm = path.join(root, "plugin", "node_modules");
-await page.route("https://cdn.jsdelivr.net/npm/**", (r) => {
-  const m = new URL(r.request().url()).pathname.match(/^\/npm\/((?:@[^/]+\/)?[^@/]+)@[^/]+\/(.*)$/);
-  const f = m && path.join(nm, m[1], m[2]);
-  return f && existsSync(f) ? r.fulfill({ body: readFileSync(f), contentType: "text/javascript" }) : r.continue();
-});
-await page.goto(`http://127.0.0.1:${server.address().port}/`);
-await page.waitForFunction(() => !!window.app);
+const { page, close } = await openApp();
 await page.setInputFiles("#fileIn", path.join(root, "examples", "robot", "robot.stl"));
 await page.waitForFunction(() => app.S?.G && /robot/.test(document.getElementById("fileName").textContent));
 const ideal = JSON.parse(readFileSync(idealJson, "utf8"));
@@ -56,7 +36,7 @@ const r = await page.evaluate(async (ideal) => {
   app.refreshUI();
   return { worst, bytes: Array.from(app.buildParts3MF().out) };
 }, ideal);
-await browser.close(); server.close();
+await close();
 if (r.worst > 1e-3) throw new Error(`a face is ${r.worst} mm from every CAD part: robot.stl and make_robot_parts.py disagree`);
 writeFileSync(out, Buffer.from(r.bytes));
 py("--caps", out);

@@ -17,6 +17,8 @@ Each folder has:
   parts instead (hips with the torso, shoulder balls with the arms), made by [make_robot_parts.mjs](make_robot_parts.mjs):
   every face of `robot.stl` goes to the CAD body it lies on, then the app exports the parts. It is the app's home screen
   example: `cd plugin && npm ci`, then `node examples/make_robot_parts.mjs`.
+- `<name>_thumb.png`: the example's picture on the home screen, drawn by the app. After adding or changing an example,
+  run `node examples/make_thumbs.mjs` (after `cd plugin && npm ci`).
 
 ## Try them
 

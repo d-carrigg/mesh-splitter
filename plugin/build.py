@@ -10,7 +10,7 @@ mesh_splitter_any, so existing installs keep updating.
 
 The wheel holds the package mesh_splitter_any/ (__init__.py = plugin.py with llm_providers inlined, handoff.py,
 project3mf.py and savedialog.py for Send to Orca and file exports, page.html = the bundled page, examples/*.msx = the
-home screen's example models, compacted from examples/) and its .dist-info. Code and the page are plain text, so a
+home screen's example models, compacted from examples/, and examples/*.png their pictures) and its .dist-info. Code and the page are plain text, so a
 reviewer can read them as shipped. OrcaSlicer
 installs .whl plugins (Plugins > Install local plugin) and imports the package named in top_level.txt.
 The file name has no version so the local plugin key, and with it the plugin's saved settings, stay the same
@@ -233,6 +233,8 @@ def write_wheel(out, src, page, version, package):
     review_risks(files)
     # The home screen's example models, compacted from the 3MF files in examples/ (plugin.py example_bytes)
     files.update({f"{package}/examples/{n}.msx": compact_example((HERE.parent / "examples" / n / f"{n}_parts.3mf").read_bytes()) for n in EXAMPLES})
+    files.update({f"{package}/examples/{n}.png": (HERE.parent / "examples" / n / f"{n}_thumb.png").read_bytes()
+                  for n in EXAMPLES if (HERE.parent / "examples" / n / f"{n}_thumb.png").is_file()})
     record = ""
     for name, text in files.items():
         data = text if isinstance(text, bytes) else text.encode("utf-8")
