@@ -2970,8 +2970,7 @@ gizmo.addEventListener("dragging-changed", (e) => {
   if (e.value) {
     gzSnap = snapshot(); const x = ensureXf(i);
     const jf = gizmo.mode === "rotate" && gzJointOn && i > 0 ? jointFrame(i) : null;
-    if (jf) carryLimb(i, jf.nb);
-    gzJoint = jf && { ...jf, q0: gzProxy.quaternion.clone(), r0: new THREE.Quaternion().setFromEuler(new THREE.Euler(...x.r.map((d) => d * Math.PI / 180), "XYZ")),
+    gzJoint = jf && { ...jf, carry: true, q0: gzProxy.quaternion.clone(), r0: new THREE.Quaternion().setFromEuler(new THREE.Euler(...x.r.map((d) => d * Math.PI / 180), "XYZ")),
       p0: new THREE.Vector3(...x.c).add(new THREE.Vector3(...x.t)) };
     return;
   }
@@ -2986,6 +2985,9 @@ gizmo.addEventListener("objectChange", () => {
     const d = gzProxy.quaternion.clone().multiply(gzJoint.q0.clone().invert()), n = gzJoint.n;
     const tw = gzJoint.pin ? new THREE.Quaternion(n.x * (d.x*n.x + d.y*n.y + d.z*n.z), n.y * (d.x*n.x + d.y*n.y + d.z*n.z), n.z * (d.x*n.x + d.y*n.y + d.z*n.z), d.w) : d;
     if (tw.lengthSq() < 1e-12) tw.identity(); else tw.normalize();
+    if (gzJoint.carry) { // the parts past the joint join on the first real turn (over 0.05°): a click alone links nothing
+      if (Math.abs(tw.w) > Math.cos(0.05 * Math.PI / 360)) tw.identity(); else { gzJoint.carry = false; carryLimb(i, gzJoint.nb); }
+    }
     const e = new THREE.Euler().setFromQuaternion(tw.clone().multiply(gzJoint.r0), "XYZ");
     const p = gzJoint.p0.clone().sub(gzJoint.J).applyQuaternion(tw).add(gzJoint.J);
     x.r = [e.x, e.y, e.z].map((v) => +(v * r2d).toFixed(2));
