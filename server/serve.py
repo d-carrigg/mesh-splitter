@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import shutil
 import socket
 import subprocess
@@ -61,9 +60,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/app/examples/index.json":
             self._json(200, {"default": "robot", "examples": names})
             return
-        m = re.fullmatch(r"/app/examples/(.+)_parts\.3mf", unquote(path))
-        if m and m.group(1) in names:
-            self.path = f"/examples/{m.group(1)}/{m.group(1)}_parts.3mf"
+        name = unquote(path).removeprefix("/app/examples/").removesuffix("_parts.3mf")
+        if name in names and path.startswith("/app/examples/"):
+            self.path = f"/examples/{name}/{name}_parts.3mf"
         if path == "/api/llm/status":
             self._json(200, llm_review.status())
             return
