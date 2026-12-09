@@ -18,6 +18,8 @@ Under the model's name, **Print as** says how the result prints. Send to Orca an
 
 **Filament colors** (the droplet in the toolbar, or C) previews the print: in **One part** the whole model shows in one color (in OrcaSlicer, the original object's filament color), and in **Painted** and **Parts** each part shows in its filament slot's color.
 
+When the model, put together, is too big for the bed, **Parts** prints the pieces on plates. The main button becomes **Export plates 3MF**, and Send to Orca puts each piece on its plate. See [Too big for the bed](split-to-fit.md#printing-the-plates).
+
 It starts from how the model prints now. An OrcaSlicer object that is color-painted starts as Painted. One that already has several parts starts as Parts. Anything else starts as One part. Painted and Parts add any filament slots the project doesn't have yet, in the parts' colors.
 
 ## Send to Orca

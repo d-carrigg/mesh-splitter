@@ -65,7 +65,7 @@
    "robot_seeds.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "0c8a942d50d58723",
+    "3D/3dmodel.model": "ef7d602d5fdb54e3",
     "Metadata/model_settings.config": "0279fa33ac45d143"
    }
   }
@@ -120,7 +120,7 @@
    "snowman.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "0acd4dfc7ad41bb4",
+    "3D/3dmodel.model": "3105a383a09aba13",
     "Metadata/model_settings.config": "b98ebdfdea5c8df2"
    },
    "snowman_painted.3mf": {
@@ -137,10 +137,10 @@
    "snowman_session.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "0acd4dfc7ad41bb4",
+    "3D/3dmodel.model": "3105a383a09aba13",
     "Metadata/model_settings.config": "b98ebdfdea5c8df2"
    },
-   "snowman_session_merged.stl": "27ae499333040750"
+   "snowman_session_merged.stl": "e82a4575452eb0d3"
   }
  },
  "shells (snowman and rocket side by side)": {
@@ -166,8 +166,43 @@
    "snowman_inside_out.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "92f6fe60b6e5f19f",
+    "3D/3dmodel.model": "7f57d2612ed09899",
     "Metadata/model_settings.config": "b12dc9119a9ff69e"
+   }
+  }
+ },
+ "rocket split to fit a 64 mm bed, on plates": {
+  "log": "bfbfc51e68674591",
+  "files": {
+   "rocket_plates.3mf": {
+    "_rels/.rels": "465f67e7a55f044d",
+    "[Content_Types].xml": "e1c3af6da2b2500c",
+    "3D/3dmodel.model": "dacef30ca9e93444",
+    "Metadata/model_settings.config": "cc87ef88db71e432",
+    "Metadata/project_settings.config": "6336f2f17e1fcb8b"
+   },
+   "rocket_plates.json": "a8b396ee52764524"
+  }
+ },
+ "rocket cut across Z": {
+  "log": "289e6eb447dfa165",
+  "files": {
+   "rocket_cut.3mf": {
+    "_rels/.rels": "465f67e7a55f044d",
+    "[Content_Types].xml": "e1c3af6da2b2500c",
+    "3D/3dmodel.model": "67d10b06269b9907",
+    "Metadata/model_settings.config": "f931b9fdfd0950dd"
+   }
+  }
+ },
+ "robot leg and arm cut between their seams": {
+  "log": "1a7fbfd391d2cd49",
+  "files": {
+   "robot_cut.3mf": {
+    "_rels/.rels": "465f67e7a55f044d",
+    "[Content_Types].xml": "e1c3af6da2b2500c",
+    "3D/3dmodel.model": "e15695029841b9b8",
+    "Metadata/model_settings.config": "d2f257ab31942b5b"
    }
   }
  },

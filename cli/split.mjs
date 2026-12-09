@@ -6,6 +6,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { DOMParser } from "@xmldom/xmldom";
 import * as core from "../app/core.js";
+import ORCA_X1C, { FILAMENT_KEYS } from "../app/orca-x1c.js";
 
 // Release binaries (bun build --compile) get the version baked in with --define; from source it's read from pyproject.toml.
 const VERSION = typeof MESH_SPLITTER_VERSION !== "undefined" ? MESH_SPLITTER_VERSION : (() => {
@@ -29,6 +30,15 @@ Method (pick one; default --auto):
 Combine and rename (after the method, any number of times):
   --merge "NAME=A,B"    join parts A and B (by name, such as "Part 3") into one part called NAME;
                         with one part it just renames it: --merge "Head=Part 3"
+
+Cut and print on plates (after merges):
+  --cut "PART:AXIS=MM"  cut a part in two along a plane across X, Y or Z at MM (mesh coordinates), the app's Cut
+                        tool: --cut "Body:z=120". The pieces are "PART 1" (below) and "PART 2". Any number of times
+  --fit-plate [MM]      Split to fit: cut each part too big for an MM bed (default 256, a Bambu Lab X1 / P1) where
+                        it's narrowest, lay the pieces flat and pack them on plates. Writes a plates 3MF
+  --plates FILE         plates 3MF: each part (piece) on its own, laid flat and packed on plates, with OrcaSlicer's
+                        Bambu Lab X1 Carbon / Generic PLA settings, so OrcaSlicer and Bambu Studio open it as a
+                        project with the plates as laid out. Connectors aren't added on the command line yet
 
 Outputs (default: MESH_parts.3mf next to MESH):
   -o, --out FILE        multi-part 3MF: one object, one part per split part with its filament slot
@@ -60,13 +70,16 @@ export function main(argv) {
   // --auto takes an optional count: a bare "--auto" followed by a non-number means "pick the count"
   const ai = argv.indexOf("--auto");
   if (ai >= 0 && !/^\d+$/.test(argv[ai + 1] ?? "")) argv = [...argv.slice(0, ai + 1), "0", ...argv.slice(ai + 1)];
+  const fi = argv.indexOf("--fit-plate"); // likewise --fit-plate [MM]
+  if (fi >= 0 && !/^\d+(\.\d+)?$/.test(argv[fi + 1] ?? "")) argv = [...argv.slice(0, fi + 1), "256", ...argv.slice(fi + 1)];
   let a;
   try {
     a = parseArgs({
       args: argv, allowPositionals: true, options: {
         auto: { type: "string" }, shells: { type: "boolean" }, seeds: { type: "string" }, session: { type: "string" },
         out: { type: "string", short: "o" }, painted: { type: "string" }, stl: { type: "string" }, merged: { type: "string" },
-        "save-session": { type: "string" }, report: { type: "string" }, merge: { type: "string", multiple: true }, crease: { type: "string" }, denoise: { type: "string" }, filaments: { type: "string" },
+        "save-session": { type: "string" }, report: { type: "string" }, merge: { type: "string", multiple: true }, cut: { type: "string", multiple: true },
+        "fit-plate": { type: "string" }, plates: { type: "string" }, crease: { type: "string" }, denoise: { type: "string" }, filaments: { type: "string" },
         quiet: { type: "boolean", short: "q" }, version: { type: "boolean", short: "v" }, help: { type: "boolean", short: "h" },
       },
     });
@@ -101,7 +114,20 @@ export function main(argv) {
     else if (o.session) applySession(S, read(o.session, "utf8"), log);
     else core.autoSplit(S, +(o.auto ?? 0), opts);
     for (const m of o.merge ?? []) merge(S, m);
+    for (const c of o.cut ?? []) cut(S, c, log);
   } catch (e) { fail(e.message); }
+  const bedW = o["fit-plate"] !== undefined ? +o["fit-plate"] : 256;
+  if (!(bedW >= 50 && bedW <= 1000)) fail("--fit-plate MM must be a bed size from 50 to 1000 mm");
+  const bed = bedW === 256 ? core.X1_BED : { ...core.X1_BED, w: bedW, d: bedW, exclude: [] };
+  if (o["fit-plate"] !== undefined) {
+    if (core.partCounts(S)[0]) { // unassigned faces print as one more part
+      const k = S.parts.length; S.parts.push(core.newPart(S, { name: S.parts.length > 1 ? "Rest" : S.name }));
+      for (let f = 0; f < S.nF; f++) if (S.labels[f] === 0) S.labels[f] = k;
+    }
+    const r = core.splitToFit(S, bed);
+    log(`Split to fit a ${bedW} mm bed: ${r.cuts.length} cut${r.cuts.length === 1 ? "" : "s"}`);
+    for (const i of r.left) console.error(`Warning: ${S.parts[i].name} still doesn't fit the bed: cut it with --cut`);
+  }
 
   const cnt = core.partCounts(S), used = S.parts.map((p, i) => [p, i]).filter(([, i]) => cnt[i] > 0);
   const auto = !o.seeds && !o.session;
@@ -110,11 +136,13 @@ export function main(argv) {
   const nF = S.tri.length / 3;
   log(`${used.length} part${used.length > 1 ? "s" : ""}${nF !== loadedFaces ? ` (${nF.toLocaleString()} faces: cutting along the part boundaries added ${(nF - loadedFaces).toLocaleString()})` : ""}:`);
   for (const [p, i] of used) log(`  ${p.name.padEnd(16)} filament ${String(p.filament).padStart(2)}  ${cnt[i].toLocaleString()} faces`);
-  slotWarnings(used, nFil, o.quiet);
+  if (!o.cut?.length && o["fit-plate"] === undefined) slotWarnings(used, nFil, o.quiet); // cut pieces share their part's slot
 
-  const outs = ["out", "painted", "stl", "merged", "save-session", "report"].some((k) => o[k] !== undefined);
+  const outs = ["out", "painted", "stl", "merged", "save-session", "report", "plates"].some((k) => o[k] !== undefined);
   const base = path.join(path.dirname(file), S.name);
-  write(o.out ?? (outs ? null : `${base}_parts.3mf`), () => core.parts3MF(S.name, soups(S, used)).out, log);
+  const fit = o["fit-plate"] !== undefined;
+  write(o.out ?? (outs || fit ? null : `${base}_parts.3mf`), () => core.parts3MF(S.name, soups(S, used)).out, log);
+  write(o.plates ?? (fit && !outs ? `${base}_plates.3mf` : null), () => plates(S, used, bed, log, fit), log);
   write(o.painted, () => core.painted3MF(S.name, S, (f) => S.parts[S.labels[f]].filament, S.tri === S.mesh0[1] ? S.source : null), log);
   write(o.merged, () => core.stlBinary(concat(soups(S, used).map((p) => p.soup))), log);
   write(o["save-session"], () => core.encodeSession(S, S.reps), log);
@@ -126,6 +154,34 @@ export function main(argv) {
       write(path.join(o.stl, `${nm}.stl`), () => core.stlBinary(p.soup), log);
     }
   }
+}
+
+// --cut "PART:AXIS=MM": the Cut tool. PART 1 is the piece below the plane, PART 2 the piece above.
+const CUT_BAD = "this cut can't leave both pieces solid here (it runs where a seam or an earlier cut meets it). Move it, or cut across another axis";
+function cut(S, spec, log) {
+  const m = spec.match(/^(.+):\s*([xyzXYZ])\s*=\s*(-?[\d.]+)$/);
+  if (!m) throw new Error(`--cut "${spec}": expected PART:AXIS=MM, such as "Body:z=120"`);
+  const i = S.parts.findIndex((p, j) => j > 0 && p.name === m[1].trim());
+  if (i < 0) throw new Error(`--cut "${spec}": no part named "${m[1].trim()}" (parts: ${S.parts.slice(1).map((p) => p.name).join(", ")})`);
+  const ax = "xyz".indexOf(m[2].toLowerCase()), n = [0, 0, 0]; n[ax] = 1;
+  const pl = { n, d: +m[3] }, name = S.parts[i].name;
+  if (core.crossesSeam(S, i, pl)) throw new Error(`--cut "${spec}": the plane runs into a seam where ${name} meets another part, which would leave an uneven cut face. Move it clear of the seam`);
+  const k = core.checkedCut(S, i, pl);
+  if (k === -1) throw new Error(`--cut "${spec}": the plane misses ${name}`);
+  if (k < 0) throw new Error(`--cut "${spec}": ${CUT_BAD}`);
+  S.parts[i].name = `${name} 1`; S.parts[k].name = `${name} 2`;
+  log(`Cut ${name} across ${m[2].toUpperCase()} at ${m[3]}`);
+}
+
+// The plates 3MF: each part on its own, laid flat and packed on plates (core.packPlates), with OrcaSlicer's X1C settings.
+function plates(S, used, bed, log, fit) {
+  const pieces = soups(S, used), P = core.packPlates(pieces.map((p) => ({ v: p.soup, filament: p.filament })), bed);
+  if (P.left.length) throw new Error(`--plates: ${P.left.map((k) => pieces[k].name).join(", ")} fit${P.left.length > 1 ? "" : "s"} no plate: cut ${P.left.length > 1 ? "them" : "it"} with --cut${fit ? "" : ", or use --fit-plate"}`);
+  const list = [];
+  P.plates.forEach((pl, k) => pl.forEach((q) => list.push({ name: pieces[q.k].name, filament: pieces[q.k].filament, soup: core.placeSoup(pieces[q.k].soup, q.R, q.t), plate: k })));
+  const top = Math.max(1, ...list.map((p) => p.filament));
+  log(`${list.length} piece${list.length === 1 ? "" : "s"} on ${P.plates.length} plate${P.plates.length === 1 ? "" : "s"}`);
+  return core.plates3MF(S.name, list, { bed, settings: core.withFilaments(ORCA_X1C, FILAMENT_KEYS, top) }).out;
 }
 
 // Parts that share a filament slot print in the same filament: say so, unless --filaments asked for it.

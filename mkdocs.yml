@@ -17,6 +17,7 @@ nav:
   - Docs:
       - Get started: get-started.md
       - Splitting: features/splitting.md
+      - Too big for the bed: features/split-to-fit.md
       - Editing parts: features/editing-parts.md
       - Move, rotate, scale and heal: features/transforms.md
       - Exporting: features/exporting.md

@@ -1,0 +1,470 @@
+// Printing on plates: plane cuts, Split to fit (cut the parts too big for the bed), laying pieces flat and packing
+// them onto plates. No DOM or three.js, so the app and the command line give the same result.
+//
+// A plane is { n: [x, y, z] (unit), d } for the points p with n·p = d. Its "+" side is n·p > d.
+// A bed is { w, d, h, exclude: [[x0, y0, x1, y1]] } in mm (an X1: 256 x 256 x 250, its purge corner left out).
+import { buildGraph } from "./graph.js";
+import { newPart } from "./parts.js";
+import { closedPart, soupVolume } from "./export.js";
+import { weld, soupIndex } from "./mesh.js";
+
+export const X1_BED = { w: 256, d: 256, h: 250, exclude: [[0, 0, 18, 28]] };
+export const EDGE = 5; // mm kept clear at the bed's edges (brim, skirt)
+export const GAP = 6; // mm between pieces on a plate
+export const TOWER = [10, 215, 80, 256]; // prime tower area on a multi-filament plate (OrcaSlicer's default spot)
+const EPS = 1e-4; // mm: a vertex this close to a cut plane is on it
+
+const dot = (n, P, v) => n[0] * P[3*v] + n[1] * P[3*v+1] + n[2] * P[3*v+2];
+
+// ---------------------------------------------------------------- plane cut
+// Cuts part i of split S along plane pl: every triangle the plane crosses is split along it (in every part, so the
+// mesh stays closed with no T-junctions), and the part's faces on the + side go to a new part. The surface is
+// unchanged: only vertices on the plane are added. Returns the new part's index, or -1 when nothing of part i lies
+// on one of the sides. S.pos, S.tri, S.G, S.labels and the parts' seed faces are replaced.
+export function planeCut(S, i, pl, opts = {}) {
+  const { n, d } = pl, P = S.pos, T = S.tri, nV = S.nV, nF = S.nF;
+  const sd = new Float64Array(nV);
+  for (let v = 0; v < nV; v++) { const s = dot(n, P, v) - d; sd[v] = Math.abs(s) < EPS ? 0 : s; }
+  let plus = 0, minus = 0;
+  for (let f = 0; f < nF; f++) if (S.labels[f] === i) for (let c = 0; c < 3; c++) { const s = sd[T[3*f+c]]; if (s > 0) plus = 1; else if (s < 0) minus = 1; }
+  if (!plus || !minus) return -1;
+  const pos = Array.from(P), tri = [], lab = [], par = [], side = [], at = new Map();
+  const cutAt = (a, b) => { // the vertex where edge a-b meets the plane
+    const k = a < b ? a * nV + b : b * nV + a; let v = at.get(k);
+    if (v === undefined) {
+      const t = sd[a] / (sd[a] - sd[b]); v = pos.length / 3;
+      pos.push(P[3*a] + t * (P[3*b] - P[3*a]), P[3*a+1] + t * (P[3*b+1] - P[3*a+1]), P[3*a+2] + t * (P[3*b+2] - P[3*a+2]));
+      at.set(k, v);
+    }
+    return v;
+  };
+  const sgn = (v) => (sd[v] > 0 ? 1 : sd[v] < 0 ? -1 : 0);
+  const put = (a, b, c, f, s) => { tri.push(a, b, c); lab.push(S.labels[f]); par.push(f); side.push(s); };
+  for (let f = 0; f < nF; f++) {
+    let a = T[3*f], b = T[3*f+1], c = T[3*f+2];
+    const sa = sgn(a), sb = sgn(b), sc = sgn(c);
+    if (!((sa > 0 || sb > 0 || sc > 0) && (sa < 0 || sb < 0 || sc < 0))) { put(a, b, c, f, sa + sb + sc > 0 ? 1 : -1); continue; }
+    let s = [sa, sb, sc];
+    if (s.includes(0)) { // one corner on the plane, the other two either side: two triangles
+      while (s[0] !== 0) { [a, b, c] = [b, c, a]; s = [s[1], s[2], s[0]]; }
+      const m = cutAt(b, c);
+      put(a, b, m, f, s[1]); put(a, m, c, f, s[2]);
+      continue;
+    }
+    // c is the corner alone on its side
+    while (s[0] !== s[1]) { [a, b, c] = [b, c, a]; s = [s[1], s[2], s[0]]; }
+    const p = cutAt(b, c), q = cutAt(c, a);
+    put(p, c, q, f, s[2]); put(a, b, p, f, s[0]); put(a, p, q, f, s[0]);
+  }
+  const k = S.parts.length;
+  const src = S.parts[i];
+  S.parts.push(newPart(S, { name: opts.name || `${src.name} 2`, filament: src.filament, ...(src.xf ? { xf: JSON.parse(JSON.stringify(src.xf)) } : {}) }));
+  for (let t = 0; t < lab.length; t++) if (lab[t] === i && side[t] > 0) lab[t] = k;
+  const first = new Int32Array(nF).fill(-1);
+  par.forEach((f, t) => { if (first[f] < 0) first[f] = t; });
+  for (const p of S.parts) p.seeds = (p.seeds || []).map((f) => first[f]).filter((f) => f >= 0);
+  src.seeds = src.seeds.filter((f) => lab[f] === i);
+  S.labels = Int32Array.from(lab);
+  S.pos = new Float32Array(pos); S.tri = Uint32Array.from(tri); S.nV = S.pos.length / 3; S.nF = S.tri.length / 3;
+  S.G = buildGraph(S.pos, S.tri);
+  return k;
+}
+
+// planeCut, kept only when it makes solid pieces: part i's two pieces close up and, with the parts that touch it, add
+// up to the same volume as before. A cut whose cut faces can't be made right (across a seam that isn't quite flat, a
+// ring or a frame cut both ways, a piece with cut faces all round) is undone, and -2 returned. Else as planeCut.
+export function checkedCut(S, i, pl, opts = {}) {
+  const near = new Set(), nV = S.nV, lab = new Map();
+  for (let f = 0; f < S.nF; f++) for (let c = 0; c < 3; c++) lab.set(S.tri[3*f+c] * nV + S.tri[3*f+(c+1)%3], S.labels[f]);
+  for (let f = 0; f < S.nF; f++) if (S.labels[f] === i) for (let c = 0; c < 3; c++) { const o = lab.get(S.tri[3*f+(c+1)%3] * nV + S.tri[3*f+c]); if (o > 0 && o !== i) near.add(o); }
+  const vol = (ids) => ids.reduce((t, j) => { const v = closedPart(S, j); return t + (v ? soupVolume(v) : 0); }, 0);
+  const save = { pos: S.pos, tri: S.tri, labels: S.labels, G: S.G, nV: S.nV, nF: S.nF, parts: JSON.parse(JSON.stringify(S.parts)) };
+  const v0 = vol([i, ...near]);
+  const k = planeCut(S, i, pl, opts); if (k < 0) return k;
+  const whole = (j) => {
+    const v = closedPart(S, j); if (!v || soupVolume(v) <= 0) return false;
+    const w = weld(v, soupIndex(v)), e = new Map();
+    for (let f = 0; f < w.tri.length; f += 3) for (let c = 0; c < 3; c++) { const a = w.tri[f+c], b = w.tri[f+(c+1)%3]; if (a !== b) { const key = a * 1e7 + b; e.set(key, (e.get(key) || 0) + 1); } }
+    for (const [key, n] of e) { const a = Math.floor(key / 1e7), b = key - a * 1e7; if ((e.get(b * 1e7 + a) || 0) !== n || n > 1) return false; }
+    return true;
+  };
+  const v1 = vol([i, k, ...near]);
+  if (Math.abs(v1 - v0) <= Math.max(1, 1e-4 * Math.abs(v0)) && whole(i) && whole(k)) return k;
+  Object.assign(S, save);
+  return -2;
+}
+
+// Whether plane pl runs into one of part i's seams (where it meets another part) that isn't flat. A flat seam (an
+// earlier plane cut) can be crossed: each piece's cut faces then meet at a corner (capped by flatCaps). A curved seam
+// can't: that cut would leave a cap that isn't flat, so it isn't made. A seam wholly on one side is no matter, so a
+// part with seams at both ends (an arm between a shoulder and a hand) can be cut anywhere between them.
+export function crossesSeam(S, i, pl, seams = seamVerts(S, i)) {
+  const { n, d } = pl;
+  for (const sm of seams) {
+    let plus = false, minus = false;
+    for (const v of sm.verts) { const s = dot(n, S.pos, v) - d; if (s > 0.05) plus = true; else if (s < -0.05) minus = true; if (plus && minus) break; }
+    if (plus && minus && !sm.flat) return true;
+  }
+  return false;
+}
+// Part i's seams: each connected run of edges where it meets one other part, as { nb, verts, flat (all its vertices
+// on one plane) }.
+export function seamVerts(S, i) {
+  const nV = S.nV, lab = new Map(), T = S.tri, up = new Map(), byNb = new Map();
+  for (let f = 0; f < S.nF; f++) for (let c = 0; c < 3; c++) lab.set(T[3*f+c] * nV + T[3*f+(c+1)%3], S.labels[f]);
+  const find = (x) => { while (up.get(x) !== x) { up.set(x, up.get(up.get(x))); x = up.get(x); } return x; };
+  const add = (x) => { if (!up.has(x)) up.set(x, x); };
+  for (let f = 0; f < S.nF; f++) {
+    if (S.labels[f] !== i) continue;
+    for (let c = 0; c < 3; c++) {
+      const a = T[3*f+c], b = T[3*f+(c+1)%3], o = lab.get(b * nV + a);
+      if (o === undefined || o === i) continue;
+      // one union-find per neighbor: key the vertices by it, so runs with different parts stay apart
+      const ka = o * nV + a, kb = o * nV + b; add(ka); add(kb); up.set(find(ka), find(kb));
+      if (!byNb.has(o)) byNb.set(o, new Set()); byNb.get(o).add(ka).add(kb);
+    }
+  }
+  const out = [];
+  for (const [nb, keys] of byNb) {
+    const runs = new Map();
+    for (const k of keys) { const r = find(k); if (!runs.has(r)) runs.set(r, []); runs.get(r).push(k - nb * nV); }
+    for (const verts of runs.values()) out.push({ nb, verts, flat: flatRun(S.pos, verts) });
+  }
+  return out;
+}
+// Whether points (vertex indices into P) lie on one plane, within 0.02 mm.
+function flatRun(P, vs) {
+  if (vs.length < 3) return true;
+  const p = (v) => [P[3*v], P[3*v+1], P[3*v+2]], A = p(vs[0]);
+  let B = A, bd = 0; for (const v of vs) { const q = p(v), d = Math.hypot(...sub(q, A)); if (d > bd) { bd = d; B = q; } }
+  const u = norm(sub(B, A)); let C = null, cd = 0;
+  for (const v of vs) { const q = p(v), w = sub(q, A), t = dot3(w, u), d = Math.hypot(...w.map((x, k) => x - t * u[k])); if (d > cd) { cd = d; C = q; } }
+  if (cd < 0.05) return true; // all on one line
+  const n = norm(cross(sub(B, A), sub(C, A)));
+  return vs.every((v) => Math.abs(dot3(n, sub(p(v), A))) < 0.02);
+}
+
+// Where plane pl crosses the faces of part i (labels): its outlines as closed loops of points, the way the + side's
+// cut face runs, with each loop's area (signed, + for an outline, - for a hole) and length.
+export function section(S, i, pl) {
+  const { n, d } = pl, P = S.pos, T = S.tri, nV = S.nV, segs = new Map(), pts = new Map();
+  const sd = (v) => { const s = dot(n, P, v) - d; return Math.abs(s) < EPS ? 0 : s; };
+  const key = (a, b) => (sd(a) === 0 ? `v${a}` : sd(b) === 0 ? `v${b}` : `e${Math.min(a, b) * nV + Math.max(a, b)}`);
+  const pt = (k, a, b) => {
+    if (!pts.has(k)) { const sa = sd(a), sb = sd(b), t = sa === sb ? 0 : sa / (sa - sb); pts.set(k, [0, 1, 2].map((c) => P[3*a+c] + t * (P[3*b+c] - P[3*a+c]))); }
+    return k;
+  };
+  for (let f = 0; f < S.nF; f++) {
+    if (S.labels[f] !== i) continue;
+    const v = [T[3*f], T[3*f+1], T[3*f+2]], s = v.map(sd);
+    if (s.every((x) => x === 0) || s.every((x) => x > 0) || s.every((x) => x < 0)) continue;
+    const hit = [];
+    for (let e = 0; e < 3; e++) {
+      const a = v[e], b = v[(e + 1) % 3], sa = s[e], sb = s[(e + 1) % 3];
+      if (sa === 0) hit.push(pt(`v${a}`, a, a));
+      else if (sa * sb < 0) hit.push(pt(key(a, b), a, b));
+    }
+    const hs = [...new Set(hit)]; if (hs.length !== 2) continue;
+    // run the segment so the face's part below the plane is on its inner side, the way that part's boundary runs
+    const p0 = pts.get(hs[0]), p1 = pts.get(hs[1]), q = (k) => [P[3*k], P[3*k+1], P[3*k+2]];
+    const A = q(v[0]), fn = cross(sub(q(v[1]), A), sub(q(v[2]), A)), dd = sub(p1, p0);
+    const [from, to] = dot3(cross(fn, dd), n) < 0 ? [hs[0], hs[1]] : [hs[1], hs[0]];
+    // a face whose edge lies in the plane counts once: from the side below
+    if (s.includes(0) && !s.some((x) => x < 0)) continue;
+    segs.set(from, to);
+  }
+  // whole loops, and runs that end at a seam (the part's open side, where an earlier cut's face is): each run is closed
+  // straight across to the nearest run's start, along the line where this plane meets that flat cut face
+  const rings = [], used = new Set(), ends = new Set(segs.values()), runs = [];
+  for (const s of segs.keys()) {
+    if (ends.has(s)) continue;
+    const L = []; let k = s, g = 0;
+    while (k !== undefined && !used.has(k) && g++ < 1e7) { used.add(k); L.push(pts.get(k)); k = segs.get(k); }
+    runs.push(L);
+  }
+  for (const s of segs.keys()) {
+    if (used.has(s)) continue;
+    const L = []; let k = s, g = 0;
+    while (k !== undefined && !used.has(k) && g++ < 1e7) { used.add(k); L.push(pts.get(k)); k = segs.get(k); }
+    if (k === s) rings.push(L);
+  }
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  while (runs.length) {
+    const L = runs.shift();
+    for (let g = 0; runs.length && g < 1000; g++) {
+      const e = L[L.length - 1]; let bi = -1, bd = d2(e, L[0]);
+      runs.forEach((r, j) => { const d = d2(e, r[0]); if (d < bd) { bd = d; bi = j; } });
+      if (bi < 0) break;
+      L.push(...runs.splice(bi, 1)[0]);
+    }
+    rings.push(L);
+  }
+  const loops = [];
+  for (const L of rings) {
+    if (L.length < 3) continue;
+    const [x, y] = basis(n);
+    let A = 0, len = 0;
+    for (let j = 0; j < L.length; j++) {
+      const p = L[j], q = L[(j + 1) % L.length];
+      A += (dot3(p, x) * dot3(q, y) - dot3(q, x) * dot3(p, y)) / 2;
+      len += Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+    }
+    loops.push({ pts: L, area: -A, len });
+  }
+  return loops;
+}
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function basis(n) { // x, y with x × y = n
+  const h = Math.abs(n[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  const x = norm(cross(h, n)); return [x, cross(n, x)];
+}
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
+
+// ---------------------------------------------------------------- fitting the bed
+// Rotations tried when laying a piece down: as it is, and turned 90° onto each side.
+const R0 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+const TURNS = [R0, [1, 0, 0, 0, 0, -1, 0, 1, 0], [1, 0, 0, 0, 0, 1, 0, -1, 0], [0, 0, 1, 0, 1, 0, -1, 0, 0], [0, 0, -1, 0, 1, 0, 1, 0, 0], [1, 0, 0, 0, -1, 0, 0, 0, -1]];
+const rot = (R, x, y, z) => [R[0] * x + R[1] * y + R[2] * z, R[3] * x + R[4] * y + R[5] * z, R[6] * x + R[7] * y + R[8] * z];
+export const mulR = (A, B) => [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => A[3*r] * B[c] + A[3*r+1] * B[3+c] + A[3*r+2] * B[6+c]));
+const rotZ = (t) => { const c = Math.cos(t), s = Math.sin(t); return [c, -s, 0, s, c, 0, 0, 0, 1]; };
+// A rotation that turns direction n to straight down (-Z).
+export function downR(n) {
+  const [a, b, c] = norm(n), t = [0, 0, -1], v = cross([a, b, c], t), s = Math.hypot(...v), co = dot3([a, b, c], t);
+  if (s < 1e-9) return co > 0 ? R0.slice() : [1, 0, 0, 0, -1, 0, 0, 0, -1];
+  const [x, y, z] = v.map((q) => q / s), C = 1 - co;
+  return [co + x*x*C, x*y*C - z*s, x*z*C + y*s, y*x*C + z*s, co + y*y*C, y*z*C - x*s, z*x*C - y*s, z*y*C + x*s, co + z*z*C];
+}
+// Convex hull of 2D points [[x, y], ...] (monotone chain), counterclockwise.
+export function hull2(pts) {
+  const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], hi = [];
+  for (const q of p) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let k = p.length - 1; k >= 0; k--) { const q = p[k]; while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); }
+  return lo.slice(0, -1).concat(hi.slice(0, -1));
+}
+// The footprint of points v (flat xyz) turned by R: the Z rotation (an edge of the hull) that gives the smallest
+// bounding box, and that box. { R (with the Z turn), w, d, h, lo: [x, y, z] of the turned points }.
+export function footprint(v, R = R0) {
+  let zlo = Infinity, zhi = -Infinity; const xy = [];
+  for (let k = 0; k < v.length; k += 3) { const p = rot(R, v[k], v[k+1], v[k+2]); xy.push([p[0], p[1]]); zlo = Math.min(zlo, p[2]); zhi = Math.max(zhi, p[2]); }
+  const H = hull2(xy); let best = null;
+  const angles = [0]; for (let k = 0; k < H.length; k++) { const a = H[k], b = H[(k + 1) % H.length]; angles.push(-Math.atan2(b[1] - a[1], b[0] - a[0])); }
+  for (const t of angles) {
+    const c = Math.cos(t), s = Math.sin(t); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const [x, y] of H) { const X = c * x - s * y, Y = s * x + c * y; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
+    let w = x1 - x0, d = y1 - y0, tt = t;
+    if (d > w) { [w, d] = [d, w]; tt += Math.PI / 2; } // longer side along X
+    if (!best || w * d < best.w * best.d - 1e-6) best = { t: tt, w, d };
+  }
+  const Rz = mulR(rotZ(best.t), R);
+  let lo = [Infinity, Infinity, Infinity];
+  for (let k = 0; k < v.length; k += 3) { const p = rot(Rz, v[k], v[k+1], v[k+2]); for (let c = 0; c < 3; c++) lo[c] = Math.min(lo[c], p[c]); }
+  return { R: Rz, w: best.w, d: best.d, h: zhi - zlo, lo };
+}
+const room = (bed) => [bed.w - 2 * EDGE, bed.d - 2 * EDGE, bed.h];
+// Whether footprint f fits an empty plate the way packPlates places it: inside the edges and clear of the excluded
+// areas (the X1's purge corner), so a piece that "fits" always gets a plate.
+const fitsIn = (f, bed) => {
+  if (f.h > bed.h) return false;
+  const ex = bed.exclude || [], spots = [[EDGE, EDGE], ...ex.flatMap(([, , c, e]) => [[c + GAP, EDGE], [EDGE, e + GAP]])];
+  return [[f.w, f.d], [f.d, f.w]].some(([w, d]) => spots.some(([x, y]) => x + w <= bed.w - EDGE && y + d <= bed.d - EDGE &&
+    ex.every(([a, b, c, e]) => !(x < c + GAP && x + w > a - GAP && y < e + GAP && y + d > b - GAP))));
+};
+
+// Flat faces of a closed triangle soup v that it can lie on: groups of coplanar triangles whose plane has the whole
+// piece on one side. [{ n (outward), area }], largest first.
+export function flatFaces(v) {
+  const groups = new Map();
+  let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let k = 0; k < v.length; k += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], v[k+c]); hi[c] = Math.max(hi[c], v[k+c]); }
+  const size = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) || 1, tol = Math.max(0.02, size * 1e-4);
+  let total = 0;
+  for (let k = 0; k < v.length; k += 9) {
+    const u = [v[k+3] - v[k], v[k+4] - v[k+1], v[k+5] - v[k+2]], w = [v[k+6] - v[k], v[k+7] - v[k+1], v[k+8] - v[k+2]];
+    const c = cross(u, w), A = Math.hypot(...c) / 2; if (A < 1e-9) continue;
+    total += A;
+    const n = c.map((x) => x / (2 * A)), off = dot3(n, [v[k], v[k+1], v[k+2]]);
+    const key = `${Math.round(n[0] * 200)}|${Math.round(n[1] * 200)}|${Math.round(n[2] * 200)}|${Math.round(off / tol)}`;
+    const g = groups.get(key) || { n: [0, 0, 0], area: 0, off: 0 };
+    for (let j = 0; j < 3; j++) g.n[j] += n[j] * A; g.area += A; g.off += off * A; groups.set(key, g);
+  }
+  const out = [];
+  for (const g of groups.values()) {
+    if (g.area < Math.max(25, total * 0.01)) continue; // under 5 x 5 mm, or 1% of the surface: not something to stand on
+    const n = norm(g.n), off = g.off / g.area;
+    let ok = true;
+    for (let k = 0; k < v.length && ok; k += 3) if (n[0] * v[k] + n[1] * v[k+1] + n[2] * v[k+2] > off + tol * 5) ok = false;
+    if (ok) out.push({ n, area: g.area });
+  }
+  return out.sort((a, b) => b.area - a.area);
+}
+
+// How piece v (closed soup, world coordinates) goes on the bed: on its largest flat face that fits, else as it is,
+// else turned onto a side; null when it fits no way. { R, w, d, h, lo, face (the face it lies on, or null) }.
+export function layFlat(v, bed = X1_BED) {
+  for (const f of flatFaces(v)) { const fp = footprint(v, downR(f.n)); if (fitsIn(fp, bed)) return { ...fp, face: f }; }
+  for (const R of TURNS) { const fp = footprint(v, R); if (fitsIn(fp, bed)) return { ...fp, face: null }; }
+  return null;
+}
+
+// ---------------------------------------------------------------- Split to fit
+// Points (flat xyz) of part i, after its transform M (a function (x, y, z) -> [x, y, z], or null).
+function partPoints(S, i, M) {
+  const seen = new Uint8Array(S.nV), out = [];
+  for (let f = 0; f < S.nF; f++) if (S.labels[f] === i) for (let c = 0; c < 3; c++) {
+    const v = S.tri[3*f+c]; if (seen[v]) continue; seen[v] = 1;
+    const p = M ? M(S.pos[3*v], S.pos[3*v+1], S.pos[3*v+2]) : [S.pos[3*v], S.pos[3*v+1], S.pos[3*v+2]];
+    out.push(p[0], p[1], p[2]);
+  }
+  return out;
+}
+// Whether part i fits the bed some way (lying on a flat face, as it is, or on a side). Its points only: a cut part's
+// flat cut face is found from its section outline.
+export function partFits(S, i, bed = X1_BED, M = null) {
+  const v = partPoints(S, i, M); if (!v.length) return true;
+  for (const R of TURNS) if (fitsIn(footprint(v, R), bed)) return true;
+  return false;
+}
+// The smallest distance from the inside of an outline to its edge, roughly: 2 x area / length (exact for a circle).
+const inRadius = (l) => (2 * Math.abs(l.area)) / l.len;
+export const MIN_PIECE = 15; // mm: no piece thinner than this along a cut (no wafers)
+export const PIN_ROOM = 3.65; // mm: a section narrower than this (radius) can't take a 3 mm pin with 2 mm of wall
+
+// Cuts every part that fits the bed no way into pieces that do, along its longest axis, at the narrowest section in
+// reach (the shortest outline: a neck, a waist) that still has room for a pin. Parts that fit stay whole: their
+// seams are the model's own. Each cut part's pieces are named "<name> 1", "<name> 2", ... along the axis.
+// opts.matrix(i): part i's transform as a function, or null. Returns { cuts: [{ part, piece, plane }], left: [parts
+// that still don't fit] }.
+export function splitToFit(S, bed = X1_BED, opts = {}) {
+  const cuts = [], left = [], M = opts.matrix || (() => null);
+  const reach = Math.max(bed.w, bed.d, bed.h) - 2 * EDGE;
+  const todo = [];
+  for (let i = 1; i < S.parts.length; i++) if (!partFits(S, i, bed, M(i))) todo.push({ i, base: S.parts[i].name, pieces: [i] });
+  for (const job of todo) {
+    // cut until every piece fits: a piece still too big (in another direction too) is cut again
+    const queue = [job.i]; let guard = 0;
+    while (queue.length && guard++ < 48) {
+      const cur = queue.shift();
+      if (partFits(S, cur, bed, M(cur))) continue;
+      let c = null, k = -1;
+      for (const cand of bestCuts(S, cur, bed, reach, M(cur))) { k = checkedCut(S, cur, cand.plane); if (k >= 0) { c = cand; break; } if (k === -1) break; }
+      if (k < 0) { left.push(cur); continue; }
+      cuts.push({ part: cur, piece: k, plane: c.plane });
+      job.pieces.push(k); queue.push(cur, k);
+    }
+    // name the pieces along the cut axis
+    if (job.pieces.length > 1) {
+      const ax = cuts.find((c) => job.pieces.includes(c.piece))?.plane.n || [0, 0, 1];
+      const at = (j) => { const p = partPoints(S, j, null); let s = 0; for (let k = 0; k < p.length; k += 3) s += dot3(ax, [p[k], p[k+1], p[k+2]]); return s / (p.length / 3 || 1); };
+      job.pieces.sort((a, b) => at(a) - at(b)).forEach((j, k) => { S.parts[j].name = `${job.base} ${k + 1}`; });
+    }
+  }
+  return { cuts, left: [...new Set(left)].filter((j) => !partFits(S, j, bed, M(j))) };
+}
+// Planes that cut the first piece off part i: across its longest axis, where the piece below fits the bed and
+// enough length is left for the rest, at the shortest outline with room for a pin, best first.
+function bestCuts(S, i, bed, reach, M) {
+  const v = partPoints(S, i, null); if (!v.length) return [];
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let k = 0; k < v.length; k += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], v[k+c]); hi[c] = Math.max(hi[c], v[k+c]); }
+  const axes = [0, 1, 2].sort((a, b) => (hi[b] - lo[b]) - (hi[a] - lo[a])), sv = seamVerts(S, i), [W, D] = room(bed);
+  const under = (ax, t) => { const p = []; for (let k = 0; k < v.length; k += 3) if (v[k+ax] <= t) p.push(...(M ? M(v[k], v[k+1], v[k+2]) : [v[k], v[k+1], v[k+2]])); return p; };
+  const plans = axes.map((ax) => {
+    const L = hi[ax] - lo[ax]; if (L < 2 * MIN_PIECE) return [];
+    const pieces = Math.max(2, Math.ceil(L / reach)), n = [0, 0, 0]; n[ax] = 1;
+    // the first cut leaves at most (pieces - 1) x reach for the rest, and no piece thinner than MIN_PIECE
+    const t0 = Math.max(lo[ax] + MIN_PIECE, hi[ax] - (pieces - 1) * reach), t1 = Math.min(hi[ax] - MIN_PIECE, lo[ax] + reach);
+    if (t1 < t0) return [];
+    const step = Math.max(1, (t1 - t0) / 80), cand = [];
+    for (let t = t0; t <= t1 + 1e-9; t += step) {
+      const loops = section(S, i, { n, d: t }); if (!loops.length) continue;
+      const big = loops.reduce((m, l) => (Math.abs(l.area) > Math.abs(m.area) ? l : m)), outs = loops.filter((l) => Math.sign(l.area) === Math.sign(big.area));
+      if (outs.some((l) => inRadius(l) < PIN_ROOM) || crossesSeam(S, i, { n, d: t }, sv)) continue;
+      cand.push({ t, len: loops.reduce((s, l) => s + l.len, 0) });
+    }
+    // shortest outline first (a neck, a waist); among about equal ones (a box, a slab), the one nearest equal pieces
+    const even = lo[ax] + L / pieces, score = (c) => c.len * (1 + (0.3 * Math.abs(c.t - even)) / L);
+    return cand.sort((a, b) => score(a) - score(b)).slice(0, 40).map((c) => ({ ...c, ax, n }));
+  });
+  // best: the piece below fits the bed; else (too big in two directions) it fits across this direction, which is one
+  // that's too long, and is cut again across another. A few of each, in order, for checkedCut to try.
+  const out = [], plane = (c) => ({ plane: { n: c.n, d: c.t }, axis: c.ax });
+  for (const cs of plans) for (const c of cs) if (out.length < 6 && TURNS.some((R) => fitsIn(footprint(under(c.ax, c.t), R), bed))) out.push(plane(c));
+  for (const cs of plans) for (const c of cs) {
+    if (out.length >= 12 || hi[c.ax] - lo[c.ax] <= Math.min(W, D)) continue;
+    const p = under(c.ax, c.t); let a = Infinity, b = -Infinity; for (let k = c.ax; k < p.length; k += 3) { a = Math.min(a, p[k]); b = Math.max(b, p[k]); }
+    if (b - a <= Math.min(W, D)) out.push(plane(c));
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- plates
+// Packs pieces onto plates. pieces: [{ v (closed soup, world), filament }]. Each lies on its largest flat face (layFlat)
+// and goes on the first plate with room, biggest first (shelves along X, then rows along Y), GAP apart and EDGE from the
+// bed's edges, clear of its excluded areas, and of the prime tower when the plate's pieces use more than one filament.
+// Returns { plates: [[{ k (piece index), R, t: [x, y, z] (bed coordinates of the turned piece's min corner shift) }]],
+// left: [pieces that fit no way] }. A piece's printed points are R·p + t.
+export function packPlates(pieces, bed = X1_BED) {
+  const lay = pieces.map((p, k) => ({ k, f: layFlat(p.v, bed), fil: p.filament }));
+  const left = lay.filter((x) => !x.f).map((x) => x.k);
+  const todo = lay.filter((x) => x.f).sort((a, b) => b.f.w * b.f.d - a.f.w * a.f.d);
+  const plates = [];
+  const hits = (x0, y0, w, d, [a, b, c, e]) => x0 < c + GAP && x0 + w > a - GAP && y0 < e + GAP && y0 + d > b - GAP;
+  const free = (pl, x0, y0, w, d, fils) => {
+    if (x0 < EDGE || y0 < EDGE || x0 + w > bed.w - EDGE || y0 + d > bed.d - EDGE) return false;
+    const boxes = [...(bed.exclude || []), ...(fils.size > 1 ? [TOWER] : [])];
+    for (const B of boxes) if (hits(x0, y0, w, d, B)) return false;
+    // a second filament brings the prime tower: the pieces already there must be clear of it too
+    if (fils.size > 1 && pl.some((o) => hits(o.x, o.y, o.w, o.d, TOWER))) return false;
+    for (const o of pl) if (x0 < o.x + o.w + GAP && x0 + w + GAP > o.x && y0 < o.y + o.d + GAP && y0 + d + GAP > o.y) return false;
+    return true;
+  };
+  const spots = (pl) => { // candidate corners: every pairing of the edges' and placed pieces' x and y, lowest first
+    const xs = new Set([EDGE]), ys = new Set([EDGE]);
+    for (const [, , c, e] of [...(bed.exclude || []), TOWER]) { xs.add(c + GAP); ys.add(e + GAP); }
+    for (const o of pl) { xs.add(o.x); xs.add(o.x + o.w + GAP); ys.add(o.y); ys.add(o.y + o.d + GAP); }
+    const s = []; for (const y of ys) for (const x of xs) s.push([x, y]);
+    return s.sort((p, q) => p[1] - q[1] || p[0] - q[0]);
+  };
+  for (const it of todo) {
+    let put = false;
+    for (const pl of plates) {
+      const fils = new Set([...pl.map((o) => o.fil), it.fil]);
+      for (const [x, y] of spots(pl)) {
+        for (const [w, d, turn] of [[it.f.w, it.f.d, false], [it.f.d, it.f.w, true]]) {
+          if (!free(pl, x, y, w, d, fils)) continue;
+          pl.push({ ...it, x, y, w, d, turn }); put = true; break;
+        }
+        if (put) break;
+      }
+      if (put) break;
+    }
+    if (!put) {
+      const pl = [], fils = new Set([it.fil]);
+      const s = spots(pl).find(([x, y]) => free(pl, x, y, it.f.w, it.f.d, fils)) || spots(pl).find(([x, y]) => free(pl, x, y, it.f.d, it.f.w, fils));
+      if (!s) { left.push(it.k); continue; }
+      const turn = !free(pl, s[0], s[1], it.f.w, it.f.d, fils);
+      pl.push({ ...it, x: s[0], y: s[1], w: turn ? it.f.d : it.f.w, d: turn ? it.f.w : it.f.d, turn });
+      plates.push(pl);
+    }
+  }
+  return {
+    plates: plates.map((pl) => pl.map((o) => {
+      const R = o.turn ? mulR([0, -1, 0, 1, 0, 0, 0, 0, 1], o.f.R) : o.f.R;
+      let lo = [Infinity, Infinity, Infinity]; const v = pieces[o.k].v;
+      for (let k = 0; k < v.length; k += 3) { const p = rot(R, v[k], v[k+1], v[k+2]); for (let c = 0; c < 3; c++) lo[c] = Math.min(lo[c], p[c]); }
+      return { k: o.k, R, t: [o.x - lo[0], o.y - lo[1], -lo[2]], face: o.f.face };
+    })),
+    left,
+  };
+}
+// Piece v placed: R·p + t for each point.
+export function placeSoup(v, R, t) {
+  const out = new Float32Array(v.length);
+  for (let k = 0; k < v.length; k += 3) { const p = rot(R, v[k], v[k+1], v[k+2]); out[k] = p[0] + t[0]; out[k+1] = p[1] + t[1]; out[k+2] = p[2] + t[2]; }
+  return out;
+}

@@ -76,6 +76,128 @@ ${tr.join("\n")}
   return zipSync({ "[Content_Types].xml": CONTENT_TYPES(), "_rels/.rels": RELS(), "3D/3dmodel.model": strToU8(model) }, { level: 6 });
 }
 
+// The cap over loop lp ([[a, b], ...] vertex index pairs into P): flat (flatCap) when it lies in a plane, else a fan
+// from its middle. Pushes triangles (flat xyz) into out.
+// labOf (optional): (a, b) -> the part across edge a -> b, for a loop over several flat cuts (flatCaps).
+export function capLoop(P, lp, out, labOf = null) {
+  const R = new Float64Array(3 * lp.length);
+  lp.forEach(([a], k) => { R[3*k] = P[3*a]; R[3*k+1] = P[3*a+1]; R[3*k+2] = P[3*a+2]; });
+  // Both parts on a seam cap the same loop, in opposite directions. Clip it in one order, from its lowest point, so
+  // the two caps are the same triangles facing apart, and a reload (newSplit) can pair them up and remove them.
+  const n = lp.length, lt = (i, j) => { for (let x = 0; x < 3; x++) if (R[3*i+x] !== R[3*j+x]) return R[3*i+x] < R[3*j+x]; return false; };
+  let s = 0; for (let k = 1; k < n; k++) if (lt(k, s)) s = k;
+  const rev = lt((s + n - 1) % n, (s + 1) % n), ord = Array.from({ length: n }, (_, k) => (rev ? s - k + n : s + k) % n);
+  const Q = new Float64Array(3 * n); ord.forEach((k, i) => { Q[3*i] = R[3*k]; Q[3*i+1] = R[3*k+1]; Q[3*i+2] = R[3*k+2]; });
+  const F = flatCap(Q), at = (k) => [Q[3*k], Q[3*k+1], Q[3*k+2]];
+  if (F) { for (const [a, b, c] of F) out.push(...at(a), ...(rev ? at(c) : at(b)), ...(rev ? at(b) : at(c))); return; }
+  const C = labOf && flatCaps(R, lp.map(([a, b]) => labOf(a, b)));
+  if (C) { for (const x of C) out.push(x); return; }
+  let cx = 0, cy = 0, cz = 0;
+  for (const [v] of lp) { cx += P[3*v]; cy += P[3*v+1]; cz += P[3*v+2]; }
+  cx /= lp.length; cy /= lp.length; cz /= lp.length;
+  for (const [a, b] of lp) out.push(P[3*b], P[3*b+1], P[3*b+2], P[3*a], P[3*a+1], P[3*a+2], cx, cy, cz);
+}
+// The cap over a loop that runs across several flat cuts meeting at a corner (a piece cut in two directions): one flat
+// face per cut plane, the faces meeting along the line where their planes cross. R: the loop's points (flat xyz),
+// labs[k]: the part across edge k -> k + 1. Each run of edges along one part must lie in a plane. Triangles as flat
+// xyz, wound like flatCap; null when the loop isn't made that way.
+export function flatCaps(R, labs) {
+  const n = R.length / 3; if (n < 4) return null;
+  const P = (k) => [R[3*k], R[3*k+1], R[3*k+2]], d3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const sb = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  let s0 = -1; for (let k = 0; k < n; k++) if (labs[k] !== labs[(k + n - 1) % n]) { s0 = k; break; }
+  if (s0 < 0) return null;
+  let size = 0; for (let k = 1; k < n; k++) size = Math.max(size, Math.hypot(...sb(P(k), P(0))));
+  const tol = Math.max(0.01, size * 2e-5), planes = [];
+  const runPlane = (pts) => { // the plane through pts; null for a straight run, false when they aren't on a plane
+    const A = pts[0]; let B = A, bd = 0; for (const q of pts) { const d = Math.hypot(...sb(q, A)); if (d > bd) { bd = d; B = q; } }
+    let C = null, cd = 0; const u = sb(B, A), ul = Math.hypot(...u) || 1;
+    for (const q of pts) { const d = Math.hypot(...cr(sb(q, A), u)) / ul; if (d > cd) { cd = d; C = q; } }
+    if (cd < tol * 5) return null;
+    let nn = cr(sb(B, A), sb(C, A)); const l = Math.hypot(...nn); nn = nn.map((x) => x / l);
+    return pts.every((q) => Math.abs(d3(nn, sb(q, A))) < tol) ? { n: nn, d: d3(nn, A) } : false;
+  };
+  let k = s0;
+  do {
+    const run = [P(k)]; let j = k;
+    while (labs[(j + 1) % n] === labs[k] && (j + 1) % n !== s0) { j = (j + 1) % n; run.push(P(j)); }
+    run.push(P((j + 1) % n));
+    const pl = runPlane(run); if (pl === false) return null;
+    if (pl && !planes.some((q) => { const c = d3(q.n, pl.n); return Math.abs(c) > 0.9999 && Math.abs(q.d - Math.sign(c) * pl.d) < tol; })) planes.push(pl);
+    k = (j + 1) % n;
+  } while (k !== s0);
+  if (planes.length < 2) return null;
+  const on = Array.from({ length: n }, (_, k) => planes.map((q, i) => (Math.abs(d3(q.n, P(k)) - q.d) < tol ? i : -1)).filter((i) => i >= 0));
+  if (on.some((o) => !o.length)) return null;
+  const corner = (a, b, c) => { // where three planes meet
+    const [A, B, C] = [planes[a], planes[b], planes[c]], bc = cr(B.n, C.n), det = d3(A.n, bc); if (Math.abs(det) < 1e-9) return null;
+    const ca = cr(C.n, A.n), ab = cr(A.n, B.n);
+    return [0, 1, 2].map((x) => (A.d * bc[x] + B.d * ca[x] + C.d * ab[x]) / det);
+  };
+  const out = [];
+  for (let p = 0; p < planes.length; p++) {
+    let st = -1; for (let m = 0; m < n; m++) if (on[m].includes(p) && !on[(m + n - 1) % n].includes(p)) { st = m; break; }
+    if (st < 0) return null;
+    const poly = [];
+    for (let s = 0; s < n;) {
+      const m = (st + s) % n;
+      if (on[m].includes(p)) { poly.push(...P(m)); s++; continue; }
+      // off this plane: from the last point on it to the next, along the line it shares with the planes left by and
+      // come back on, through their corner when those differ
+      const prev = (m + n - 1) % n, a = on[m].find((x) => x !== p && on[prev].includes(x)) ?? on[m][0];
+      let e = s; while (e < n && !on[(st + e) % n].includes(p)) e++;
+      const last = (st + e - 1) % n, back = (st + e) % n, b = on[last].find((x) => x !== p && on[back].includes(x)) ?? on[last][0];
+      if (a !== b) { const c = corner(p, a, b); if (c) poly.push(...c); }
+      s = e;
+    }
+    const F = flatCap(poly); if (!F) return null;
+    for (const t of F) for (const i of t) out.push(poly[3*i], poly[3*i+1], poly[3*i+2]);
+  }
+  return out;
+}
+// A flat cap over a boundary loop that lies in a plane (a plane cut, a flat-bottomed part): ear clipping, so it is
+// right for any outline shape, where the fan from the middle folds over a concave one (an L, a crescent). R: the
+// loop's points in order (flat xyz). Index triples into R, wound like the fan cap (facing back along the loop's
+// Newell normal); null when the loop isn't flat or doesn't clip cleanly (the caller falls back to the fan).
+export function flatCap(R) {
+  const n = R.length / 3; if (n < 3) return null;
+  let nx = 0, ny = 0, nz = 0, lo = Infinity, hi = -Infinity;
+  for (let k = 0; k < n; k++) {
+    const j = (k + 1) % n, [x, y, z] = [R[3*k], R[3*k+1], R[3*k+2]], [X, Y, Z] = [R[3*j], R[3*j+1], R[3*j+2]];
+    nx += (y - Y) * (z + Z); ny += (z - Z) * (x + X); nz += (x - X) * (y + Y);
+  }
+  const l = Math.hypot(nx, ny, nz); if (!(l > 0)) return null;
+  nx /= l; ny /= l; nz /= l;
+  let size = 0;
+  for (let k = 0; k < n; k++) { const d = nx * R[3*k] + ny * R[3*k+1] + nz * R[3*k+2]; lo = Math.min(lo, d); hi = Math.max(hi, d); size = Math.max(size, Math.hypot(R[3*k] - R[0], R[3*k+1] - R[1], R[3*k+2] - R[2])); }
+  if (hi - lo > Math.max(1e-3, size * 1e-4)) return null;
+  const h = Math.abs(nz) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+  let ux = h[1] * nz - h[2] * ny, uy = h[2] * nx - h[0] * nz, uz = h[0] * ny - h[1] * nx; const ul = Math.hypot(ux, uy, uz); ux /= ul; uy /= ul; uz /= ul;
+  const vx = ny * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - ny * ux;
+  const X = new Float64Array(n), Y = new Float64Array(n);
+  for (let k = 0; k < n; k++) { X[k] = ux * R[3*k] + uy * R[3*k+1] + uz * R[3*k+2]; Y[k] = vx * R[3*k] + vy * R[3*k+1] + vz * R[3*k+2]; }
+  const cr = (a, b, c) => (X[b] - X[a]) * (Y[c] - Y[a]) - (Y[b] - Y[a]) * (X[c] - X[a]);
+  const eps = 1e-12 * size * size;
+  const inside = (a, b, c, p) => cr(a, b, p) > eps && cr(b, c, p) > eps && cr(c, a, p) > eps;
+  const idx = Array.from({ length: n }, (_, k) => k), out = [];
+  let guard = 0;
+  while (idx.length > 3 && guard++ < 4 * n * n) {
+    let cut = false;
+    for (let q = 0; q < idx.length; q++) {
+      const a = idx[(q + idx.length - 1) % idx.length], b = idx[q], c = idx[(q + 1) % idx.length];
+      const c0 = cr(a, b, c);
+      if (c0 <= eps) { if (Math.abs(c0) <= eps && idx.length > 3) { idx.splice(q, 1); out.push([a, c, b]); cut = true; break; } continue; }
+      let ear = true;
+      for (const p of idx) if (p !== a && p !== b && p !== c && inside(a, b, c, p)) { ear = false; break; }
+      if (!ear) continue;
+      out.push([a, c, b]); idx.splice(q, 1); cut = true; break;
+    }
+    if (!cut) return null;
+  }
+  if (idx.length === 3) { const [a, b, c] = idx; if (cr(a, b, c) < -eps) return null; out.push([a, c, b]); }
+  return out;
+}
+
 // One closed mesh per part: the part's faces plus a fan cap over each open boundary loop.
 export function meshOf(S, inSet) {
   const tri = [], triLab = [];
@@ -90,7 +212,11 @@ export function meshOf(S, inSet) {
   }
   const verts = []; for (const v of tri) verts.push(S.pos[3*v], S.pos[3*v+1], S.pos[3*v+2]);
   const caps = [], loopList = [];
-  let loops = 0;
+  let loops = 0, tw = null;
+  const labOf = (a, b) => { // the part across edge a -> b (a loop over several flat cuts needs it)
+    if (!tw) { tw = new Map(); for (let f = 0; f < S.nF; f++) for (let e = 0; e < 3; e++) tw.set(S.tri[3*f+e] * S.nV + S.tri[3*f+(e+1)%3], S.labels[f]); }
+    return tw.get(b * S.nV + a) ?? -1;
+  };
   for (const [start] of nextOf) {
     while (nextOf.get(start)?.length) {
       const loop = []; let a = start, guard = 0;
@@ -100,10 +226,7 @@ export function meshOf(S, inSet) {
       } while (a !== start && guard++ < 1e7);
       if (loop.length < 3) continue;
       loops++; loopList.push(loop);
-      let cx = 0, cy = 0, cz = 0;
-      for (const [v] of loop) { cx += S.pos[3*v]; cy += S.pos[3*v+1]; cz += S.pos[3*v+2]; }
-      cx /= loop.length; cy /= loop.length; cz /= loop.length;
-      for (const [a2, b2] of loop) caps.push(S.pos[3*b2], S.pos[3*b2+1], S.pos[3*b2+2], S.pos[3*a2], S.pos[3*a2+1], S.pos[3*a2+2], cx, cy, cz);
+      capLoop(S.pos, loop, caps, labOf);
     }
   }
   return { verts: verts.concat(caps), loops, loopList, triLab, nFaceVerts: verts.length };
@@ -183,10 +306,7 @@ export function closedPart(S, i, pockets = new Map()) {
     const nbs = new Map(); for (const [a, b] of lp) { const n = tw.get(b * nV + a); if (n !== undefined) nbs.set(n, (nbs.get(n) || 0) + 1); }
     const nb = [...nbs].sort((x, y) => y[1] - x[1])[0]?.[0], np = nb !== undefined ? pk(nb) : null;
     if (np && np.key === key) { parts.push(reverseSoup(np.tris)); continue; }
-    const fan = []; let cx = 0, cy = 0, cz = 0;
-    for (const [v] of lp) { cx += S.pos[3*v]; cy += S.pos[3*v+1]; cz += S.pos[3*v+2]; }
-    cx /= lp.length; cy /= lp.length; cz /= lp.length;
-    for (const [a, b] of lp) fan.push(S.pos[3*b], S.pos[3*b+1], S.pos[3*b+2], S.pos[3*a], S.pos[3*a+1], S.pos[3*a+2], cx, cy, cz);
+    const fan = []; capLoop(S.pos, lp, fan, (a, b) => tw.get(b * nV + a) ?? -1);
     parts.push(Float32Array.from(fan));
   }
   const out = new Float32Array(parts.reduce((n, a) => n + a.length, 0)); let o = 0;
@@ -262,4 +382,68 @@ ${cfg.join("\n")}
     "Metadata/model_settings.config": strToU8(config),
   }, { level: 6 });
   return { out, parts: kept };
+}
+
+// Pieces laid out on plates, as an OrcaSlicer / Bambu Studio project: each piece its own object (one part, on its
+// filament) at its place on its plate, the plates listed in Metadata/model_settings.config the way those slicers write
+// them, and the printer settings in Metadata/project_settings.config, so opening the file (File > Open, or Open as
+// project) keeps every plate and position. pieces: [{ name, filament, soup (closed, in its plate's bed coordinates),
+// plate (0-based) }]. opts.bed: { w, d } (mm); opts.settings: the project settings (JSON object) to write.
+// Returns { out: zip bytes, plates: number of plates }.
+export const PLATE_GAP = 1 / 5; // OrcaSlicer's LOGICAL_PART_PLATE_GAP: plates sit 1.2 bed widths apart
+export function plateOrigin(k, n, bed) { // PartPlateList::compute_shape_position
+  const root = Math.sqrt(Math.max(1, n)), cols = Math.round(root) + (root > Math.round(root) ? 1 : 0);
+  return [(k % cols) * bed.w * (1 + PLATE_GAP), -Math.floor(k / cols) * bed.d * (1 + PLATE_GAP)];
+}
+// Project settings (settings: a full OrcaSlicer config with one filament, keys: its per-filament settings) for
+// filament slots 1..top, each filament in colors[slot] when given.
+export function withFilaments(settings, keys, top, colors = {}) {
+  const s = { ...settings };
+  for (const k of keys) if (Array.isArray(s[k])) s[k] = Array(top).fill(s[k][0]);
+  s.filament_colour = Array.from({ length: top }, (_, j) => colors[j + 1] || "#F2F2F2");
+  return s;
+}
+export function plates3MF(name, pieces, opts = {}) {
+  const bed = opts.bed || { w: 256, d: 256 }, n = Math.max(1, ...pieces.map((p) => p.plate + 1));
+  const objs = [], items = [], cfg = [], byPlate = Array.from({ length: n }, () => []);
+  let id = 1;
+  for (const p of pieces) {
+    const w = weld(p.soup, soupIndex(p.soup)), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < w.pos.length; i += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], w.pos[i+c]); hi[c] = Math.max(hi[c], w.pos[i+c]); }
+    const c = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]], v = [], t = [];
+    for (let i = 0; i < w.pos.length; i += 3) v.push(`<vertex x="${num(w.pos[i] - c[0])}" y="${num(w.pos[i+1] - c[1])}" z="${num(w.pos[i+2] - c[2])}"/>`);
+    for (let i = 0; i < w.tri.length; i += 3) if (w.tri[i] !== w.tri[i+1] && w.tri[i+1] !== w.tri[i+2] && w.tri[i] !== w.tri[i+2])
+      t.push(`<triangle v1="${w.tri[i]}" v2="${w.tri[i+1]}" v3="${w.tri[i+2]}"/>`);
+    if (!t.length) continue;
+    const mesh = id, obj = id + 1; id += 2;
+    const [ox, oy] = opts.local ? [0, 0] : plateOrigin(p.plate, n, bed); // local: each piece where it is on its own plate
+    objs.push(`  <object id="${mesh}" type="model">\n   <mesh>\n    <vertices>\n${v.join("\n")}\n    </vertices>\n    <triangles>\n${t.join("\n")}\n    </triangles>\n   </mesh>\n  </object>`);
+    objs.push(`  <object id="${obj}" type="model" name="${xmlEsc(p.name)}">\n   <components>\n    <component objectid="${mesh}"/>\n   </components>\n  </object>`);
+    items.push(`  <item objectid="${obj}" transform="1 0 0 0 1 0 0 0 1 ${num(c[0] + ox)} ${num(c[1] + oy)} ${num(c[2])}" printable="1"/>`);
+    cfg.push(`  <object id="${obj}">\n    <metadata key="name" value="${xmlEsc(p.name)}"/>\n    <metadata key="extruder" value="${p.filament}"/>\n    <part id="${mesh}" subtype="normal_part">\n      <metadata key="name" value="${xmlEsc(p.name)}"/>\n      <metadata key="extruder" value="${p.filament}"/>\n    </part>\n  </object>`);
+    byPlate[p.plate].push(obj);
+  }
+  if (!items.length) throw new Error("No pieces with printable triangles to export.");
+  const plates = byPlate.map((ids, k) => `  <plate>\n    <metadata key="plater_id" value="${k + 1}"/>\n    <metadata key="plater_name" value=""/>\n    <metadata key="locked" value="false"/>\n` +
+    ids.map((o) => `    <model_instance>\n      <metadata key="object_id" value="${o}"/>\n      <metadata key="instance_id" value="0"/>\n      <metadata key="identify_id" value="${o}"/>\n    </model_instance>\n`).join("") + "  </plate>");
+  const model = `<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+ <metadata name="Application">MeshSplitter</metadata>
+ <metadata name="Title">${xmlEsc(name)}</metadata>
+ <resources>
+${objs.join("\n")}
+ </resources>
+ <build>
+${items.join("\n")}
+ </build>
+</model>`;
+  const config = `<?xml version="1.0" encoding="UTF-8"?>\n<config>\n${cfg.join("\n")}\n${plates.join("\n")}\n</config>`;
+  const files = {
+    "[Content_Types].xml": CONTENT_TYPES('<Default Extension="config" ContentType="text/xml"/>'),
+    "_rels/.rels": RELS(),
+    "3D/3dmodel.model": strToU8(model),
+    "Metadata/model_settings.config": strToU8(config),
+  };
+  if (opts.settings) files["Metadata/project_settings.config"] = strToU8(JSON.stringify(opts.settings, null, 4));
+  return { out: zipSync(files, { level: 6 }), plates: n };
 }

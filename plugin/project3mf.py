@@ -40,7 +40,7 @@ PLATE_GAP = 1 / 5  # OrcaSlicer's LOGICAL_PART_PLATE_GAP: plates sit 1.2 bed wid
 SPACING = 6.0  # mm between copies when filling a plate
 
 FLUSH_DEFAULT = 280.0
-MODES = ("add", "replace_object", "replace_plate", "fill_plate")
+MODES = ("add", "replace_object", "replace_plate", "fill_plate", "plates")
 # Colors for filament slots the project doesn't have yet when the page sends none (app/parts.js PALETTE)
 PALETTE = ["#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#42d4f4", "#f032e6", "#bfef45",
            "#fabed4", "#469990", "#dcbeff", "#9a6324", "#fffac8", "#800000", "#aaffc3", "#000075"]
@@ -123,6 +123,40 @@ def read_split(data):
     if not parts:
         raise ValueError("The split has no parts")
     return parts
+
+
+def read_plates(data):
+    """[(name, extruder, vertices, triangles, plate)] from the page's plates 3MF (its pieces laid out on plates):
+    each piece's vertices in the bed coordinates of its plate (0-based), as its build item places it."""
+    z = zipfile.ZipFile(io.BytesIO(data))
+    root = ET.fromstring(z.read(MAIN))
+    cfg = ET.fromstring(z.read(CONFIG)) if CONFIG in z.namelist() else ET.Element("config")
+    meshes, comps = {}, {}
+    for o in root.find(q("resources")).findall(q("object")):
+        if o.find(q("mesh")) is not None:
+            meshes[o.get("id")] = o.find(q("mesh"))
+        elif o.find(q("components")) is not None and len(o.find(q("components"))):
+            comps[o.get("id")] = o.find(q("components"))[0].get("objectid")
+    on = {meta(mi, "object_id"): k for k, pl in enumerate(cfg.findall("plate")) for mi in pl.findall("model_instance")}
+    info = {o.get("id"): (meta(o, "name"), int(meta(o, "extruder") or 1)) for o in cfg.findall("object")}
+    out = []
+    for it in root.find(q("build")).findall(q("item")):
+        oid = it.get("objectid")
+        mesh = meshes.get(comps.get(oid, oid))
+        if mesh is None:
+            continue
+        m = [float(x) for x in (it.get("transform") or "1 0 0 0 1 0 0 0 1 0 0 0").split()]
+        V = []
+        for e in mesh.find(q("vertices")):
+            x, y, zz = float(e.get("x")), float(e.get("y")), float(e.get("z"))
+            V.append((m[0] * x + m[3] * y + m[6] * zz + m[9], m[1] * x + m[4] * y + m[7] * zz + m[10],
+                      m[2] * x + m[5] * y + m[8] * zz + m[11]))
+        T = [(int(e.get("v1")), int(e.get("v2")), int(e.get("v3"))) for e in mesh.find(q("triangles"))]
+        name, ext = info.get(oid, (None, 1))
+        out.append((name or f"Piece {len(out) + 1}", ext, V, T, on.get(oid, 0)))
+    if not out:
+        raise ValueError("The split has no pieces")
+    return out
 
 
 def paint_state(code):
@@ -300,6 +334,36 @@ class Project:
                 pl.append(mi)
         self.config_order()
 
+    def add_plates(self, count):
+        """Add `count` empty plates after the last one. OrcaSlicer lays plates out in a grid whose width depends on
+        how many there are, so every object already on a plate moves with its plate. Returns the new plates' indexes."""
+        before = [self.plate_origin(i) for i in range(max(1, len(self.plates())))]
+        if not self.plates():  # a project without plate entries: everything is on plate 1
+            pl = ET.SubElement(self.cfg, "plate")
+            for k, v in (("plater_id", 1), ("plater_name", ""), ("locked", "false")):
+                ET.SubElement(pl, "metadata", {"key": k, "value": str(v)})
+            for oid in self.object_ids():
+                mi = ET.SubElement(pl, "model_instance")
+                for k, v in (("object_id", oid), ("instance_id", 0), ("identify_id", oid)):
+                    ET.SubElement(mi, "metadata", {"key": k, "value": str(v)})
+        first = len(self.plates())
+        for k in range(count):
+            pl = ET.SubElement(self.cfg, "plate")
+            for key, v in (("plater_id", first + k + 1), ("plater_name", ""), ("locked", "false")):
+                ET.SubElement(pl, "metadata", {"key": key, "value": str(v)})
+        for it in self.build.findall(q("item")):
+            i = self.plate_of(it.get("objectid"))
+            if i >= len(before):
+                continue
+            (x0, y0), (x1, y1) = before[i], self.plate_origin(i)
+            if (x0, y0) == (x1, y1):
+                continue
+            m = (it.get("transform") or "1 0 0 0 1 0 0 0 1 0 0 0").split()
+            m[9], m[10] = fmt(float(m[9]) + x1 - x0), fmt(float(m[10]) + y1 - y0)
+            it.set("transform", " ".join(m))
+        self.config_order()
+        return list(range(first, first + count))
+
     def config_order(self):
         """OrcaSlicer reads objects before plates: keep <object>s first, then <plate>s, then <assemble>."""
         kids = list(self.cfg)
@@ -417,6 +481,34 @@ def beside(parts, here, bed, origin, gap=10.0):
     return (*spots[0], here[2])
 
 
+def apply_plates(proj, split_data, src=None, colors=None):
+    """The page's pieces on their own plates: on plates left empty once the original object is removed (it doesn't
+    fit the bed), then on new plates after the project's last one, each where the page put it on its plate."""
+    pieces = read_plates(split_data)
+    gone = [src] if src is not None else []
+    for oid in gone:
+        proj.remove_object(oid)
+    want = max(p[4] for p in pieces) + 1
+    empty = [i for i in range(len(proj.plates())) if not proj.objects_on_plate(i)]
+    # a project whose only plate is now empty: OrcaSlicer still counts it, so it's the first plate to fill
+    if not proj.plates() and not proj.object_ids():
+        empty = [0]
+    targets = empty[:want]
+    if len(targets) < want:
+        targets += proj.add_plates(want - len(targets))
+    bx, by, _, _ = proj.bed()
+    used = [p[1] for p in pieces]
+    added = proj.ensure_filaments(max(used), colors or {})
+    for pname, ext, V, T, k in pieces:
+        lo, hi = bounds([(pname, ext, V, T)])
+        ox, oy = proj.plate_origin(targets[k])
+        pos = ((lo[0] + hi[0]) / 2 + bx + ox, (lo[1] + hi[1]) / 2 + by + oy, lo[2])
+        proj.add_object([(pname, ext, V, T)], pname, [pos], targets[k])
+    return proj.save(), {"removed": len(gone), "copies": 1, "plate": targets[0] + 1, "parts": len(pieces),
+                         "plates": len(set(targets)), "filaments_added": added,
+                         "source_at": None}  # the model is now its pieces: no one object to send to again
+
+
 def apply(project_data, split_data, mode, index=None, name=None, object_name=None, colors=None, single=False,
           in_place=False):
     """Returns (the project with the split in it, summary). index: OrcaSlicer's model index of the object the split
@@ -428,6 +520,9 @@ def apply(project_data, split_data, mode, index=None, name=None, object_name=Non
     if mode not in MODES:
         raise ValueError(f"Unknown mode {mode}")
     proj = Project(project_data)
+    if mode == "plates":
+        src = proj.resolve(index, name=object_name) if index is not None else None
+        return apply_plates(proj, split_data, src, colors)
     parts = read_split(split_data)
     lo, hi = bounds(parts)
     here = ((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2])  # bottom center, plate coordinates
