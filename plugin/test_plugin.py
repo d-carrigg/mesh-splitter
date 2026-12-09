@@ -719,7 +719,7 @@ class SendToOrcaTests(unittest.TestCase):
         m = self.send("add")
         self.assertEqual(self.handed, [])
         self.assertEqual(m["cmd"], "save_error")
-        self.assertIn("can't reach", m["message"])
+        self.assertIn("isn't available", m["message"])
         self.assertEqual(os.listdir(self.store.name), [])
 
     def test_a_send_never_touches_the_open_project_file(self):

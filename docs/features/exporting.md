@@ -42,8 +42,8 @@ What goes back depends on [Print as](#print-as).
 OrcaSlicer's plugin API can read the plate but can't add or replace objects. So the plugin edits a copy of the open project, keeps it in its own folder as `<project> - Mesh Splitter.3mf`, and hands it to OrcaSlicer the same way opening a file from your file manager does. Everything else in the project (other objects and plates, settings, paint) stays as it was.
 
 - **Pick Open as project.** **Import geometry only** adds the whole project a second time.
-- **To keep the project in a folder of yours,** use **File > Save Project As**.
-- The file exports in the arrow menu (**Multi-part 3MF**, **Painted 3MF**, **Part STLs**, **Merged STL**) save a file instead. Your system's Save dialog asks where. The first time you save a file, OrcaSlicer asks you to allow it: click **Yes**. Import a 3MF with **Ctrl+I**.
+- To keep the project in your own folder, use **File > Save Project As**.
+- The file exports in the arrow menu (**Multi-part 3MF**, **Painted 3MF**, **Part STLs**, **Merged STL**) save a file instead. Your system's Save dialog asks where. OrcaSlicer then asks once to allow each new file. Click **Yes**. Import a 3MF with **Ctrl+I**.
 - The plugin asks for no folder access when you install it.
 
 ## Other exports

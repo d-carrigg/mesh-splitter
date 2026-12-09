@@ -135,8 +135,8 @@ def _send_dbus(lib, paths):
         # whichever started first owns the name
         ids = [h for h, name in _bus_names(lib, bus) if _owner_pid(lib, bus, name) == os.getpid()]
         if not ids:
-            raise RuntimeError("this OrcaSlicer isn't listening on the session bus (another OrcaSlicer from the same "
-                               "program may be open: close it, or send from that one)")
+            raise RuntimeError("this OrcaSlicer isn't on the session bus. Another OrcaSlicer started from the same "
+                               "program may be open. Close it, or send from that one")
         iface = "com.orcaslicer.OrcaSlicer.InstanceCheck.Object" + ids[0]
         message = fn(lib, "g_dbus_message_new_method_call", vp, cp, cp, cp, cp)(
             iface.encode(), ("/com/orcaslicer/OrcaSlicer/InstanceCheck/Object" + ids[0]).encode(), iface.encode(),

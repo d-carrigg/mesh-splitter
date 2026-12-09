@@ -316,8 +316,8 @@ def send_to_orca(data, msg):
     'Open as project' loads it. Unsaved changes are already in that copy, so 'No' is fine when it offers to save.
     """
     if not handoff.supported():
-        raise RuntimeError("Send to Orca can't reach this OrcaSlicer: Mesh Splitter can't call its window toolkit "
-                           "here.")
+        raise RuntimeError("Send to Orca isn't available here. Mesh Splitter can't call OrcaSlicer's window toolkit on "
+                           "this system.")
     mode, src = msg["mode"], msg.get("source") or {}
     name = re.sub(r"_parts$", "", os.path.splitext(safe_name(msg.get("name")))[0]) or "Split"
     index, src_name = object_index(orca.host.model(), src) if src else (None, None)
@@ -347,7 +347,7 @@ def send_to_orca(data, msg):
         handoff.send([path], storage_dir())
     except Exception as e:  # nothing was sent: remove only the file this send just made
         os.remove(path)
-        raise RuntimeError(f"Couldn't reach OrcaSlicer ({e}). Nothing was sent.") from e
+        raise RuntimeError(f"Couldn't reach OrcaSlicer, so nothing was sent. Reason: {e}.") from e
     note = ("Sent to OrcaSlicer. When it asks, pick Open as project. It already has your unsaved changes, so No is "
             "fine when it offers to save. To keep the project in a folder of yours, use File > Save Project As.")
     notify("Mesh Splitter: " + note)
