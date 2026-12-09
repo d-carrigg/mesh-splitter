@@ -227,7 +227,14 @@ body.inOrca #intro { left:24px; width:430px; padding:24px 24px 20px; }
 #drop.plate #dropOrca { display:none; }
 body.inOrca #intro h2 { font-size:32px; }
 body.inOrca #homeSide { right:18px; top:18px; width:240px; }
-@media (max-width:900px) { #homeSide { display:none; } #intro { left:16px; right:16px; width:auto; } #welcomeFoot { flex-direction:column; align-items:flex-start; gap:4px; } #welcomeFoot p { text-align:left; } }
+/* Narrow windows: the cards stack (open, then the plate, then examples and recent files) and the page scrolls */
+@media (max-width:900px) {
+  #drop { display:flex; flex-direction:column; gap:14px; overflow:auto; padding:16px 16px 0; }
+  #intro, #homeSide, body.inOrca #intro, body.inOrca #homeSide { position:relative; left:auto; right:auto; top:auto; transform:none; width:auto; max-height:none; flex:none; }
+  #homeSide { margin-top:max(36vh, 220px); }
+  #welcomeFoot { position:relative; margin:auto -16px 0; flex-direction:column; align-items:flex-start; gap:4px; }
+  #welcomeFoot p { text-align:left; }
+}
 body.empty #side, body.empty #toolbar, body.empty #acts, body.empty #rightCol, body.empty .gp, body.empty #info,
 body.home #side, body.home #toolbar, body.home #acts, body.home #rightCol, body.home .gp, body.home #info { display:none !important; }
 body.empty #view, body.home #view { grid-column:1 / -1; }

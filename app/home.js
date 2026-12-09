@@ -45,7 +45,7 @@ function buildParts(parts) {
   return { box, items };
 }
 
-export function createHome({ host, tag, avoid = () => ({ left: 0, right: 0 }), motion = () => true }) {
+export function createHome({ host, tag, avoid = () => ({ left: 0, right: 0, top: 0, bottom: 0 }), motion = () => true }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
@@ -74,6 +74,7 @@ export function createHome({ host, tag, avoid = () => ({ left: 0, right: 0 }), m
   const turntable = new THREE.Group(); scene.add(turntable);
   let parts = [], modelH = 100, modelR = 60, W = 1, H = 1, running = false, frozen = null, raf = 0;
   const t0 = performance.now();
+  frame();
 
   function frame() {
     const r = Math.max(modelR * 1.15, modelH * 0.62, 70, PLATE * 0.42);
@@ -91,7 +92,7 @@ export function createHome({ host, tag, avoid = () => ({ left: 0, right: 0 }), m
     for (const p of parts) { p.mesh.geometry.dispose(); p.mesh.material.dispose(); }
     turntable.clear(); parts = [];
     const { box, items } = buildParts(list);
-    if (!items.length) { draw(); return; }
+    if (!items.length) { modelH = 100; modelR = 60; frame(); layout(); draw(); return; } // the empty plate
     const ctr = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
     modelH = size.y;
     const core = new THREE.Vector3(0, modelH * 0.5, 0);
@@ -119,9 +120,12 @@ export function createHome({ host, tag, avoid = () => ({ left: 0, right: 0 }), m
     W = host.clientWidth || 1; H = host.clientHeight || 1;
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
-    // Center the plate in the space the cards leave free.
-    const a = avoid(), free = (a.left + (W - a.right)) / 2;
-    camera.setViewOffset(W, H, -(free - W / 2), H * -0.02, W, H);
+    // Center the plate in the space the cards leave free, smaller when the cards leave little height (narrow windows,
+    // where they stack above and below it).
+    const a = avoid(), top = a.top || 0, bottom = a.bottom || 0;
+    const fx = (a.left + (W - a.right)) / 2, fy = (top + (H - bottom)) / 2 + H * 0.02;
+    camera.zoom = Math.min(1, Math.max(0.3, ((H - top - bottom) / H) * 1.2));
+    camera.setViewOffset(W, H, W / 2 - fx, H / 2 - fy, W, H);
     camera.updateProjectionMatrix();
   }
 
