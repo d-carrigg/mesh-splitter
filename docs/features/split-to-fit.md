@@ -39,7 +39,7 @@ When the model, put together, is too big for the bed, a switch at the bottom of 
 - Pieces go on from the biggest down, 6 mm apart and 5 mm from the bed's edges. They stay clear of the X1's purge corner, and of the prime tower when a plate has more than one filament.
 - Dowels are pieces of their own.
 
-No piece is ever left out. If one fits the bed no way, the switch counts it as too big. Exporting and **Send to Orca** then stop and name it, so you can cut it first. This happens to a block too big in all three directions: its middle piece would have no outside surface.
+No piece is ever left out. If one fits the bed no way, the switch counts it as too big. Exporting and **Send to Orca** then stop and name it, so you can cut it first. This happens to a block too big in all three directions. Its middle piece would have no outside surface, so the pieces around it stay too big.
 
 The view is for looking. Editing switches back to **Model**.
 
