@@ -137,10 +137,6 @@ table.parts td.pins svg.i { width:12px; height:12px; vertical-align:-2px; margin
 .menu button { width:100%; justify-content:flex-start; background:none; border-color:transparent; padding:6px 8px; }
 .menu button:hover { background:#4D4D54; border-color:transparent; }
 .menu .meta { margin-left:auto; padding-left:12px; color:var(--mute); font-size:11px; }
-#dropOrca, #dropRecent { display:flex; flex-direction:column; gap:2px; min-width:280px; }
-#dropOrca button, #dropRecent button { justify-content:flex-start; background:none; border-color:transparent; font-size:13px; padding:5px 8px; }
-#dropOrca button:hover, #dropRecent button:hover { background:#4D4D54; }
-#dropOrca .meta, #dropRecent .meta { margin-left:auto; padding-left:12px; color:var(--mute); font-size:11px; }
 /* tool panels hang under their toolbar icon, like Orca's gizmo panels */
 .gp { top:48px; right:12px; max-height:calc(100% - 140px); overflow:auto; z-index:4; padding:12px 16px 10px; display:flex; flex-direction:column; gap:8px; width:320px; }
 .gp h3 { margin:0; font-size:13.5px; font-weight:600; color:var(--fg); }
@@ -172,21 +168,87 @@ html #paintSw button.on { box-shadow:0 0 0 2px var(--gp), 0 0 0 4px var(--fg); }
 #info { right:0; bottom:0; border-radius:0; border-left:3px solid #05A394; padding:7px 14px 7px 10px; line-height:1.55; font-variant-numeric:tabular-nums; z-index:2; pointer-events:none; }
 #status { position:absolute; left:12px; bottom:8px; color:#D0D0D3; font-size:12px; pointer-events:none; text-shadow:0 1px 2px #0008; }
 #busy { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:#0008; font-size:15px; z-index:6; }
-#drop { position:absolute; inset:20px; pointer-events:none; border:2px dashed #7a7a82; border-radius:8px; display:flex; flex-direction:column; gap:10px; align-items:center; justify-content:center; color:#D0D0D3; font-size:16px; }
-#drop button, #drop #dropRecent { pointer-events:auto; }
-#drop > button { font-size:14px; padding:8px 14px; }
-#welcome { text-align:center; margin-bottom:14px; }
-#welcome h1 { margin:0 0 6px; font-size:28px; font-weight:600; color:var(--fg); letter-spacing:.2px; }
-#welcome p { margin:0; color:var(--lbl); font-size:14px; }
-#welcomeFoot { display:flex; flex-direction:column; align-items:center; gap:10px; margin-top:22px; padding-top:16px; border-top:1px solid var(--sep); min-width:360px; pointer-events:auto; }
-#welcomeFoot .local { display:flex; align-items:center; gap:7px; margin:0; color:var(--lbl); font-size:12.5px; }
-#welcomeFoot svg { width:14px; height:14px; fill:none; stroke:var(--acch); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
-#welcomeFoot .sub { margin:-4px 0 0; color:var(--mute); font-size:12px; }
-#welcomeFoot nav { display:flex; gap:18px; font-size:13px; }
+/* Home screen (no model open): a live plate preview with the open actions, examples, recent files and links */
+#drop { position:absolute; inset:0; z-index:5; overflow:hidden; color:var(--fg); font-size:13px;
+  background:radial-gradient(120% 90% at 58% 40%, #6A6A72 0%, #5C5C63 42%, #46464C 100%); }
+#homePlate { position:absolute; inset:0; pointer-events:none; }
+#homePlate canvas { width:100%; height:100%; }
+.hcard { position:absolute; background:rgba(38,38,43,.6); border:1px solid rgba(255,255,255,.09); border-radius:16px;
+  backdrop-filter:blur(18px) saturate(140%); box-shadow:0 1px 0 rgba(255,255,255,.05) inset, 0 18px 50px rgba(0,0,0,.28); }
+#intro { left:40px; top:50%; transform:translateY(-54%); width:420px; padding:28px 28px 22px; }
+#intro .eyebrow { display:flex; align-items:center; gap:8px; font-size:11.5px; font-weight:600; letter-spacing:.9px; text-transform:uppercase; color:var(--acch); margin-bottom:14px; }
+#intro .eyebrow i { width:6px; height:6px; border-radius:50%; background:var(--acch); box-shadow:0 0 0 4px rgba(38,166,154,.18); }
+#intro h2 { margin:0 0 12px; font-size:36px; line-height:1.08; font-weight:650; letter-spacing:-.6px; color:var(--fg); text-transform:none; }
+#intro h2 span { color:var(--lbl); font-weight:500; }
+#intro .lede { margin:0 0 20px; color:var(--lbl); font-size:14px; line-height:1.5; }
+#intro .actions { display:flex; gap:10px; align-items:center; }
+html #drop button.big { height:40px; padding:0 18px; border-radius:10px; font-size:14px; font-weight:600; gap:8px; }
+html #drop button.big .i { width:17px; height:17px; }
+html #drop button.pri.big { box-shadow:0 6px 18px rgba(0,150,136,.35); }
+html #drop button.quiet { background:none; border-color:transparent; color:var(--lbl); font-weight:500; box-shadow:none; padding:0 8px; }
+html #drop button.quiet:hover { background:rgba(255,255,255,.06); color:var(--fg); }
+#drop button.quiet .i { display:none; }
+#intro .hint { margin:12px 0 0; color:var(--mute); font-size:12.5px; }
+#intro .hint b { color:var(--lbl); font-weight:600; }
+#intro .local { display:flex; gap:9px; align-items:flex-start; margin:20px 0 0; padding-top:14px; border-top:1px solid rgba(255,255,255,.08); color:var(--lbl); font-size:12.5px; line-height:1.45; }
+#intro .local svg { width:15px; height:15px; flex:none; margin-top:1px; fill:none; stroke:var(--acch); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+#dropOrca { display:flex; flex-direction:column; gap:2px; margin-top:10px; max-height:30vh; overflow:auto; }
+#dropOrca:empty { display:none; }
+#dropOrca button { justify-content:flex-start; background:none; border-color:transparent; font-size:13px; padding:5px 8px; }
+#dropOrca button:hover { background:rgba(255,255,255,.08); }
+#dropOrca .meta { margin-left:auto; padding-left:12px; color:var(--mute); font-size:11px; }
+#plateTag { position:absolute; left:50%; top:80%; transform:translate(-50%,-50%); pointer-events:none; white-space:nowrap; display:flex; align-items:center; gap:7px;
+  padding:7px 14px 7px 11px; border-radius:999px; font-size:13px; color:var(--fg); background:rgba(30,30,34,.55); border:1px dashed rgba(38,166,154,.75); backdrop-filter:blur(10px); }
+#plateTag svg { width:15px; height:15px; fill:none; stroke:var(--acch); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+#plateTagFn { max-width:300px; overflow:hidden; text-overflow:ellipsis; }
+#plateTagSrc { color:var(--lbl); }
+#plateTagSrc:empty { display:none; }
+#drop.dragging #plateTag { border-style:solid; background:rgba(0,150,136,.85); }
+#drop.dragging #plateTag svg { stroke:#fff; }
+#homeSide { right:24px; top:22px; width:250px; padding:14px 14px 12px; max-height:calc(100% - 90px); overflow:auto; }
+#homeSide h3 { display:flex; justify-content:space-between; align-items:baseline; margin:0 0 10px; font-size:11.5px; font-weight:600; letter-spacing:.8px; text-transform:uppercase; color:var(--mute); }
+#homeSide h3 a { font-size:11.5px; font-weight:500; letter-spacing:0; text-transform:none; color:var(--acch); text-decoration:none; }
+#exChips { display:grid; grid-template-columns:repeat(auto-fill, minmax(62px, 1fr)); gap:6px; } /* any number of examples: they wrap */
+html #exChips button { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex-direction:column; gap:4px; padding:8px 0 7px; min-height:0; border-radius:10px; background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.08); color:var(--lbl); font-size:12px; }
+#exChips img, #exChips .ph { width:40px; height:40px; object-fit:contain; }
+#exChips .ph { border-radius:8px; background:rgba(255,255,255,.04); }
+html #exChips button:hover { background:rgba(255,255,255,.09); color:var(--fg); }
+html #exChips button[aria-pressed="true"] { background:rgba(0,150,136,.22); border-color:rgba(38,166,154,.75); color:var(--fg); }
+html #exOpen { margin-top:10px; width:100%; height:32px; border-radius:10px; background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.12); font-weight:600; }
+html #exOpen:hover:not(:disabled) { background:rgba(255,255,255,.12); }
+#exOpen .meta { color:var(--mute); font-weight:500; }
+#homeRecent { margin:14px -6px 0; padding:12px 0 0; border-top:1px solid rgba(255,255,255,.08); }
+#homeRecent h3 { margin:0 6px 6px; }
+#dropRecent { display:flex; flex-direction:column; gap:1px; }
+html #dropRecent button { justify-content:flex-start; gap:10px; padding:5px 6px; min-height:0; border-radius:8px; background:none; border-color:transparent; text-align:left; }
+html #dropRecent button:hover { background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.08); }
+#dropRecent img, #dropRecent .ph { width:34px; height:34px; flex:none; border-radius:6px; object-fit:cover; background:#4B4B53; }
+#dropRecent .txt { min-width:0; flex:1; display:flex; flex-direction:column; }
+#dropRecent .nm { font-size:12.5px; color:var(--fg); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#dropRecent .mt { font-size:11.5px; color:var(--mute); white-space:nowrap; }
+#welcomeFoot { position:absolute; left:0; right:0; bottom:0; display:flex; align-items:center; justify-content:space-between; gap:20px; padding:9px 24px 10px;
+  font-size:12px; color:var(--mute); background:rgba(36,36,40,.62); border-top:1px solid rgba(255,255,255,.06); backdrop-filter:blur(14px); }
+#welcomeFoot nav { display:flex; gap:18px; flex-wrap:wrap; }
+#welcomeFoot p { margin:0; text-align:right; }
 #welcomeFoot a { color:var(--acch); text-decoration:none; }
 #welcomeFoot a:hover { text-decoration:underline; }
-body.empty #side, body.empty #toolbar, body.empty #acts, body.empty #rightCol, body.empty .gp, body.empty #info { display:none !important; }
-body.empty #view { grid-column:1 / -1; }
+body.inOrca #intro { left:24px; width:430px; padding:24px 24px 20px; }
+#drop.plate #dropOrca { display:none; }
+body.inOrca #intro h2 { font-size:32px; }
+body.inOrca #homeSide { right:18px; top:18px; width:240px; }
+/* Narrow windows: the cards stack (open, then the plate, then examples and recent files), short enough that the examples
+   show without scrolling on most screens */
+@media (max-width:900px) {
+  #drop { display:flex; flex-direction:column; gap:14px; overflow:auto; padding:16px 16px 0; }
+  #intro, #homeSide, body.inOrca #intro, body.inOrca #homeSide { position:relative; left:auto; right:auto; top:auto; transform:none; width:auto; max-height:none; flex:none; }
+  #intro .lede, #plateTag { display:none; }
+  #homeSide { margin-top:clamp(140px, 24vh, 300px); }
+  #welcomeFoot { position:relative; margin:auto -16px 0; flex-direction:column; align-items:flex-start; gap:4px; }
+  #welcomeFoot p { text-align:left; }
+}
+body.empty #side, body.empty #toolbar, body.empty #acts, body.empty #rightCol, body.empty .gp, body.empty #info,
+body.home #side, body.home #toolbar, body.home #acts, body.home #rightCol, body.home .gp, body.home #info { display:none !important; }
+body.empty #view, body.home #view { grid-column:1 / -1; }
 #placeHint { pointer-events:none; padding:3px 8px; font-size:12px; z-index:7; transform:translate(14px, 14px); white-space:nowrap; }
 #view.placing canvas { cursor:crosshair; }
 #flowPop { z-index:4; padding:8px 10px; width:max-content; }

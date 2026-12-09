@@ -5,7 +5,7 @@
    "robot_auto.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "0b75a0ea4dc31286",
+    "3D/3dmodel.model": "1183111174138e2f",
     "Metadata/model_settings.config": "a757fb0d117483c3"
    },
    "robot_auto.json": "6472d81240bf6df5"
@@ -17,7 +17,7 @@
    "robot_f4.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "d0d2713e909c8b9a",
+    "3D/3dmodel.model": "c8efe36ee3cbe054",
     "Metadata/model_settings.config": "0fd70df22ee3eb97"
    }
   }
@@ -28,44 +28,44 @@
    "robot16.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "47a5219bf9f26aa9",
+    "3D/3dmodel.model": "4d24e216c6272997",
     "Metadata/model_settings.config": "fc547b0554b423f8"
    },
    "robot16_painted.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "ec0f198c3805b3ed",
-    "3D/3dmodel.model": "4767e96ff1841f9a"
+    "3D/3dmodel.model": "c58d455e3065163d"
    },
    "robot16_stl": {
-    "robot_Part_1.stl": "8b19dec942f5efa5",
+    "robot_Part_1.stl": "76bb644aaad23d9c",
     "robot_Part_10.stl": "b42deaceeb546de6",
-    "robot_Part_11.stl": "7f6e042c715192d1",
-    "robot_Part_12.stl": "3562970db400beb8",
+    "robot_Part_11.stl": "6e1c5639023a150f",
+    "robot_Part_12.stl": "417fd446288ac354",
     "robot_Part_13.stl": "df46bc202108d15f",
     "robot_Part_14.stl": "53577d583589fac0",
-    "robot_Part_15.stl": "22a3d94e72b6920a",
-    "robot_Part_16.stl": "046808558144e04f",
-    "robot_Part_2.stl": "4a68347438a5f92c",
-    "robot_Part_3.stl": "d33048977f3e4f01",
-    "robot_Part_4.stl": "4f7d2120eab8ce62",
+    "robot_Part_15.stl": "796af5d1c5daeb34",
+    "robot_Part_16.stl": "2e9c105426d9238d",
+    "robot_Part_2.stl": "ff53acb643f19b17",
+    "robot_Part_3.stl": "6ce48d9a97db1df0",
+    "robot_Part_4.stl": "185e0d3bca4a13f6",
     "robot_Part_5.stl": "23e132e060ade20b",
-    "robot_Part_6.stl": "ca8f9918c7171bc5",
-    "robot_Part_7.stl": "53b46ca56bd8d1a7",
+    "robot_Part_6.stl": "10ee828b3743cccc",
+    "robot_Part_7.stl": "f30f9d8797107b81",
     "robot_Part_8.stl": "353e3a0805d0c65d",
-    "robot_Part_9.stl": "196a446c411e3e16"
+    "robot_Part_9.stl": "6e6099648d0d9ef8"
    },
-   "robot16_merged.stl": "512a5b4931134965",
-   "robot16.split.json": "c6ed4c9c0e4b6274",
+   "robot16_merged.stl": "4b4389b8bc774b22",
+   "robot16.split.json": "a8491bd65161cc14",
    "robot16.json": "65b06c9ef60a0633"
   }
  },
  "robot seeds, crease/denoise": {
-  "log": "9a1b05c6710331bb",
+  "log": "5dc2ab9ff2343a85",
   "files": {
    "robot_seeds.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "4a394424fbfcb6cd",
+    "3D/3dmodel.model": "ef7d602d5fdb54e3",
     "Metadata/model_settings.config": "0279fa33ac45d143"
    }
   }
@@ -88,19 +88,19 @@
    "rocket.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "1bb7887214ee211d",
+    "3D/3dmodel.model": "bbf1374698aa06b5",
     "Metadata/model_settings.config": "6ed4834cb7a1a334"
    },
    "rocket_stl": {
-    "rocket_Part_1.stl": "ee5d041114619f75",
-    "rocket_Part_2.stl": "029c35380f229a2e",
-    "rocket_Part_3.stl": "2d83594d85d4d2f7",
+    "rocket_Part_1.stl": "070e08903dd59563",
+    "rocket_Part_2.stl": "3f80c2cd60bb71aa",
+    "rocket_Part_3.stl": "bc458f546e851907",
     "rocket_Part_4.stl": "48149234a191c618",
     "rocket_Part_5.stl": "16571b5e631605c6",
-    "rocket_Part_6.stl": "361d179bf35607b0",
-    "rocket_Part_7.stl": "9853f147ea5e7f7a"
+    "rocket_Part_6.stl": "df6491a65dc2a6cc",
+    "rocket_Part_7.stl": "0f9cc0f6aae4af8c"
    },
-   "rocket.json": "0f6146f15d47354d"
+   "rocket.json": "8a421e608c5b64b9"
   }
  },
  "rocket session": {
@@ -114,60 +114,60 @@
    }
   }
  },
- "bear seeds": {
-  "log": "4750a23c8efccbe8",
+ "snowman seeds": {
+  "log": "ce2e16bba94b6057",
   "files": {
-   "bear.3mf": {
+   "snowman.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "14241ed0e289549f",
-    "Metadata/model_settings.config": "9db035872ea5554f"
+    "3D/3dmodel.model": "3105a383a09aba13",
+    "Metadata/model_settings.config": "b98ebdfdea5c8df2"
    },
-   "bear_painted.3mf": {
+   "snowman_painted.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "ec0f198c3805b3ed",
-    "3D/3dmodel.model": "d9cddd5d3b7db48a"
+    "3D/3dmodel.model": "4b1d39160f334ca8"
    },
-   "bear.split.json": "f97df554d29dd09f"
+   "snowman.split.json": "e6e2a5f74f30d8c9"
   }
  },
- "bear session": {
-  "log": "343e5b9a793a9fb7",
+ "snowman session": {
+  "log": "d51249654c8e75f4",
   "files": {
-   "bear_session.3mf": {
+   "snowman_session.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "14241ed0e289549f",
-    "Metadata/model_settings.config": "9db035872ea5554f"
+    "3D/3dmodel.model": "3105a383a09aba13",
+    "Metadata/model_settings.config": "b98ebdfdea5c8df2"
    },
-   "bear_session_merged.stl": "e548b416f17d72f3"
+   "snowman_session_merged.stl": "e82a4575452eb0d3"
   }
  },
- "shells (bear and rocket side by side)": {
-  "log": "beb7a369c21f54f0",
+ "shells (snowman and rocket side by side)": {
+  "log": "dbf569b63fbc620c",
   "files": {
    "two_shells.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "be5f886f584e148b",
+    "3D/3dmodel.model": "ce8e4a22b3df59c4",
     "Metadata/model_settings.config": "1a226893c0ee1399"
    },
    "two_shells_stl": {
-    "two_shells_Shell_1.stl": "59e34882a5922e5e",
+    "two_shells_Shell_1.stl": "c7020966bcf03337",
     "two_shells_Shell_2.stl": "7de17927b13791ed",
     "two_shells_Shell_3.stl": "420131c7df29ad56"
    },
-   "two_shells.json": "30e5a5f609acaae3"
+   "two_shells.json": "47260891b807c0e2"
   }
  },
- "inside-out input (bear, flipped)": {
-  "log": "fce151b55671b825",
+ "inside-out input (snowman, flipped)": {
+  "log": "ef45304ac1986e64",
   "files": {
-   "bear_inside_out.3mf": {
+   "snowman_inside_out.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "18cc5f14a3ce17c8",
-    "Metadata/model_settings.config": "035b6d50f49cebb2"
+    "3D/3dmodel.model": "7f57d2612ed09899",
+    "Metadata/model_settings.config": "b12dc9119a9ff69e"
    }
   }
  },
@@ -177,7 +177,7 @@
    "rocket_plates.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "570a7ba68b0eecef",
+    "3D/3dmodel.model": "dacef30ca9e93444",
     "Metadata/model_settings.config": "cc87ef88db71e432",
     "Metadata/project_settings.config": "6336f2f17e1fcb8b"
    },
@@ -190,7 +190,7 @@
    "rocket_cut.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "535c0ace27b0252c",
+    "3D/3dmodel.model": "67d10b06269b9907",
     "Metadata/model_settings.config": "f931b9fdfd0950dd"
    }
   }
@@ -201,24 +201,24 @@
    "robot_cut.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "89c03ea55276d113",
+    "3D/3dmodel.model": "e15695029841b9b8",
     "Metadata/model_settings.config": "d2f257ab31942b5b"
    }
   }
  },
  "3MF input (robot parts)": {
-  "log": "f575ccf8ebda2532",
+  "log": "89c99847ede70c56",
   "files": {
    "robot_from3mf.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "ec7227b7b3cfec85",
-    "Metadata/model_settings.config": "2c07a534a1854ddb"
+    "3D/3dmodel.model": "bba89dc7d34edfee",
+    "Metadata/model_settings.config": "9bd38b8f92810b9c"
    },
    "robot_from3mf_painted.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "ec0f198c3805b3ed",
-    "3D/3dmodel.model": "78f4d4c6258e767f"
+    "3D/3dmodel.model": "f355e32f751b44cf"
    }
   }
  },
@@ -230,8 +230,8 @@
   "snapCreases": 1119,
   "smoothCut": 1155,
   "labelsAfterCleanup": "7332fbf49c21f13c",
-  "meshAfterCleanup": "eb1cd14e82038dbb40b112fde48444e7",
-  "session": "55ac9221f74f2a5c",
+  "meshAfterCleanup": "a4e01e9d44b5772d40b112fde48444e7",
+  "session": "eb7d16a2db7ee6c6",
   "sessionRoundTrip": "7332fbf49c21f13c"
  }
 }

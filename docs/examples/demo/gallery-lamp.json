@@ -1,0 +1,75 @@
+{
+ "assets": "examples/lamp",
+ "model": "lamp.stl",
+ "out": null,
+ "shots": "docs/examples/img",
+ "viewport": {
+  "width": 1300,
+  "height": 900
+ },
+ "camera": {
+  "az": -25,
+  "el": 15,
+  "dist": 1.0,
+  "lift": 0
+ },
+ "css": "#view > :not(canvas) { visibility: hidden !important }",
+ "steps": [
+  {
+   "do": "load"
+  },
+  {
+   "do": "session",
+   "file": "lamp.split.json"
+  },
+  {
+   "do": "script",
+   "file": "gallery.js"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Base\": \"#2e3035\", \"Lower arm\": \"#b9bdc4\", \"Upper arm\": \"#b9bdc4\", \"Shade\": \"#d6452f\", \"Bulb\": \"#f6e7b0\"}); G.follow([\"Upper arm\", \"Shade\", \"Bulb\"], \"Lower arm\"); G.follow([\"Shade\", \"Bulb\"], \"Upper arm\"); G.follow(\"Bulb\", \"Shade\");  G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "lamp-model",
+   "clip": "#view"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Base\": \"#2e3035\", \"Lower arm\": \"#b9bdc4\", \"Upper arm\": \"#b9bdc4\", \"Shade\": \"#d6452f\", \"Bulb\": \"#f6e7b0\"}); G.follow([\"Upper arm\", \"Shade\", \"Bulb\"], \"Lower arm\"); G.follow([\"Shade\", \"Bulb\"], \"Upper arm\"); G.follow(\"Bulb\", \"Shade\"); G.rotate('Shade',[0,1,0],38); G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "lamp-shade-tilt",
+   "clip": "#view"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Base\": \"#2e3035\", \"Lower arm\": \"#b9bdc4\", \"Upper arm\": \"#b9bdc4\", \"Shade\": \"#d6452f\", \"Bulb\": \"#f6e7b0\"}); G.follow([\"Upper arm\", \"Shade\", \"Bulb\"], \"Lower arm\"); G.follow([\"Shade\", \"Bulb\"], \"Upper arm\"); G.follow(\"Bulb\", \"Shade\"); G.rotate('Upper arm',[0,1,0],-30); G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "lamp-arm-up",
+   "clip": "#view"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Base\": \"#2e3035\", \"Lower arm\": \"#b9bdc4\", \"Upper arm\": \"#b9bdc4\", \"Shade\": \"#d6452f\", \"Bulb\": \"#f6e7b0\"}); G.follow([\"Upper arm\", \"Shade\", \"Bulb\"], \"Lower arm\"); G.follow([\"Shade\", \"Bulb\"], \"Upper arm\"); G.follow(\"Bulb\", \"Shade\"); G.rotate('Upper arm',[0,1,0],20); G.rotate('Shade',[0,1,0],-25); G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "lamp-reach",
+   "clip": "#view"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Base\": \"#2e3035\", \"Lower arm\": \"#b9bdc4\", \"Upper arm\": \"#b9bdc4\", \"Shade\": \"#d6452f\", \"Bulb\": \"#f6e7b0\"}); G.follow([\"Upper arm\", \"Shade\", \"Bulb\"], \"Lower arm\"); G.follow([\"Shade\", \"Bulb\"], \"Upper arm\"); G.follow(\"Bulb\", \"Shade\"); G.scale('Shade',125); G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "lamp-big-shade",
+   "clip": "#view"
+  }
+ ]
+}

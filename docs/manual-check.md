@@ -8,7 +8,7 @@ A hands-on pass over every feature, run on request ("check the whole app") rathe
   - `examples/robot/robot.stl`: one shell, hard creases. Main model for this check.
   - `examples/robot/parts/top_hat.stl`: a replacement part.
   - `examples/rocket/rocket.stl`: two shells.
-  - `examples/bear/bear.stl` + `bear.split.json`: a saved session.
+  - `examples/snowman/snowman.stl` + `snowman.split.json`: a saved session.
   - `curler.stl` (curling figure, from the project files): for comparing with the docs images.
 - Browser app: `uv run mesh-splitter` (opens `http://127.0.0.1:8766`). Use a fresh browser profile, or clear the site's storage: the app remembers each file's last split (reopening it says "Restored your last session"), and the recent files and AI settings.
 - Mock AI model: `uv run python server/mock_llm_server.py --port 1234 --models mock-vision-1` (an OpenAI-compatible server, like LM Studio, that names each part "mock part N").
@@ -19,7 +19,7 @@ A hands-on pass over every feature, run on request ("check the whole app") rathe
 
 | # | Do | Expect |
 |---|---|---|
-| 1.1 | Open the app with no model. | Empty view with "Drop an STL or 3MF here" and **Open…**. No export or editing until a model is open. 📷 |
+| 1.1 | Open the app with no model. | Home screen: the robot example on a plate, its parts easing apart and back together, with **Open…**, a chip for each example in `examples/` and up to 5 recent files. **Open this example** opens it split. No export or editing until a model is open. 📷 |
 | 1.2 | **Open…** in the drop area (or Ctrl+O), pick `robot.stl`. | Model loads standing on the grid, framed. Header shows the name, faces and `1 shell`. It is auto split at once: several colored parts in the list (`Part 1`, `Part 2`, …), each with a filament slot. The status bar reports the split. 📷 |
 | 1.3 | Check the model's position. | Whole model sits on the plate as one piece. No part is stretched or moved on its own. |
 | 1.4 | Drag the model onto the view instead (drop a file). | Same result as 1.2. |
@@ -75,7 +75,7 @@ A hands-on pass over every feature, run on request ("check the whole app") rathe
 | 4.3 | Press R. | Scale handles. Panel shows **only Scale**, **Uniform scale** and **Stretch / Auto / Gap**. Shift snaps 5%. 📷 |
 | 4.4 | Type values in the panel fields. | Part follows the typed position / rotation / scale. Uniform scale keeps X/Y/Z equal. |
 | 4.5 | Q. | Handles hide. |
-| 4.6 | Select the arm, press J (or Rotate around > **Joint**). | One ring, a dashed axis line and the cut outlined in green, centered on the shoulder. Drag: the arm turns about the shoulder and stays seated. 📷 compare with `rotate-joint-ui.png` |
+| 4.6 | Select the arm, press J (or Rotate around > **Joint**). | Three rings, a dashed axis line and the cut outlined in green, centered on the shoulder. Drag a ring: the arm turns about the shoulder and stays seated, and the parts past the shoulder turn with it. Clicking a ring without turning links nothing. 📷 compare with `rotate-joint-ui.png` |
 | 4.7 | Rotate the arm with E (part center) by ~45°. At the cut = **Open** (default), Heal joint off. | A visible gap/step at the shoulder; the hole in the body shows. **No part changes color.** 📷 compare with `gap-fill.png` (left) and `heal-joint.png` (left) |
 | 4.8 | At the cut > **Fill**. | Body hole is patched following its curve; arm end closed flat. |
 | 4.9 | At the cut > **Anchor**. | New material sweeps from the body to the moved arm, no folds. 📷 compare with `gap-anchor.png` |
@@ -114,7 +114,7 @@ A hands-on pass over every feature, run on request ("check the whole app") rathe
 | 8.1 | For each **Print as**, click the main export button (or Ctrl+E). | **One part:** `Export 3MF` downloads `robot.3mf`, one object with one part. **Painted:** `Export painted 3MF` downloads one part painted per slot. **Parts:** `Export parts 3MF` downloads `robot_parts.3mf`: one object, one part per split part, names and filament slots kept, moved parts where you put them. Check each in OrcaSlicer. |
 | 8.2 | Export arrow > menu. | Menu draws on top of the Transform panel: Multi-part 3MF, Painted 3MF, Part STLs (.zip), Merged STL. 📷 |
 | 8.3 | Each format. | Painted 3MF: one mesh painted per slot. STLs zip: one closed STL per part. Merged STL: whole model as one STL with moved parts in place. |
-| 8.4 | **Open > Save session**, reload the page, open `robot.stl`, **Load session…**. | Split, names, slots and transforms come back. Also: `bear.stl` + `bear.split.json` loads the bear's finished split. |
+| 8.4 | **Open > Save session**, reload the page, open `robot.stl`, **Load session…**. | Split, names, slots and transforms come back. Also: `snowman.stl` + `snowman.split.json` loads the snowman's finished split. |
 
 ## 9. Menus, tooltips and layering
 
@@ -130,12 +130,12 @@ A hands-on pass over every feature, run on request ("check the whole app") rathe
 | # | Do | Expect |
 |---|---|---|
 | 10.1 | Start OrcaSlicer with the plugin installed. | It loads with no error; the **Mesh Splitter** tab is there. |
-| 10.2 | Put one object on the plate, open the tab. | The page shows the plugin UI (no browser top bar); the single object opens by itself and is auto split. With several objects, they are listed under **From the plate** in the Open menu. 📷 compare with `orca-plate-menu.png` |
+| 10.2 | Put one object on the plate, open the tab. | The page shows the plugin UI (no browser top bar); the single object opens by itself, split, on the home screen ("Your model, split into N parts"); **Start with this model** opens the editor. With several objects, they are listed under **From the plate** in the Open menu. 📷 compare with `orca-plate-menu.png` |
 | 10.3 | Print as **One part**. Turn a part on its joint with **Heal joint** on. **Send to Orca**. | OrcaSlicer asks how to open the file: pick **Open as project**. The model is added next to the original: one object, one part, on the original's filament, with the turned part. No added filaments. 📷 |
 | 10.4 | Print as **Painted**, **Send to Orca** again. | One object, one part, painted with the parts' colors. OrcaSlicer has the extra filaments it needs. 📷 |
 | 10.5 | Print as **Parts**, **Send to Orca**. | The model is placed next to the original with one part per split part, each on its own filament. 📷 |
 | 10.6 | Delete the original (and the sent copies) in OrcaSlicer, go back to the tab, **Send to Orca**. | No error: the model goes where the original was. Repeat once more: still no error. |
-| 10.7 | Arrow > **Multi-part 3MF**. | Windows: the Save dialog asks where (starts in Downloads). Elsewhere: saves `<name>_parts.3mf` to Downloads. Ctrl+I imports it as one object with a part per split part. |
+| 10.7 | Arrow > **Multi-part 3MF**. | The system's Save dialog asks where (starts in Downloads). OrcaSlicer asks once to allow that file. Cancel saves nothing. Ctrl+I imports it as one object with a part per split part. |
 | 10.8 | AI names in the plugin against the mock server. | OrcaSlicer asks to allow the address; after Yes, names come back. |
 
 ## 11. Command line
@@ -144,7 +144,7 @@ A hands-on pass over every feature, run on request ("check the whole app") rathe
 |---|---|---|
 | 11.1 | `uv run mesh-splitter split examples/rocket/rocket.stl -o build/rocket_parts.3mf` | Writes the 3MF; prints the parts. |
 | 11.2 | `uv run mesh-splitter split examples/robot/robot.stl --seeds examples/robot/robot.seeds.json --stl build/robot_stl --merged build/robot.stl --painted build/robot_painted.3mf --report build/robot.json` | Writes every output; the report lists each part. |
-| 11.3 | `uv run mesh-splitter split examples/bear/bear.stl --session examples/bear/bear.split.json -o build/bear.3mf` | Writes the 3MF with the session's parts and names. |
+| 11.3 | `uv run mesh-splitter split examples/snowman/snowman.stl --session examples/snowman/snowman.split.json -o build/snowman.3mf` | Writes the 3MF with the session's parts and names. |
 | 11.4 | `uv run mesh-splitter split --version` | Prints the version. |
 
 ## 12. Docs and examples

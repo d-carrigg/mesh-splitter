@@ -25,6 +25,10 @@ import re
 import xml.etree.ElementTree as ET
 import zipfile
 
+# zipfile decodes names with cp437, which Python would otherwise import on the first Send to Orca. A module imported
+# then gets its bytecode cached, a file write OrcaSlicer asks about (with no file name to show); at load it doesn't.
+import encodings.cp437  # noqa: E402,F401
+
 CORE = "http://schemas.microsoft.com/3dmanufacturing/core/2015/02"
 PROD = "http://schemas.microsoft.com/3dmanufacturing/production/2015/06"
 RELS = "http://schemas.openxmlformats.org/package/2006/relationships"

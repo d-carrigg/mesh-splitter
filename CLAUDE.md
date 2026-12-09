@@ -9,6 +9,7 @@ The slow checks run only on the Release Please PR: the plugin end-to-end test (`
 | Rule | Enforced by |
 | --- | --- |
 | The site's CSP allows everything the page loads | `test/csp.browser.mjs`: Chromium reports no CSP violation |
+| The site works in Firefox with Cloudflare's module script in `<head>` | `test/csp.browser.mjs --firefox` (and `test/html.test.mjs` on every PR: the import map is the first script) |
 | Moving a part shows the gap by default and Fill/Anchor stay closed | `plugin/e2e.mjs` |
 
 ## Judgment calls nothing checks

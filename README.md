@@ -31,7 +31,7 @@ The only official release is by @dcarrigg, on the [OrcaCloud Plugin Hub](https:/
 
 1. Download `mesh_splitter_any.whl` from the [latest release](https://github.com/d-carrigg/mesh-splitter/releases/latest).
 2. In OrcaSlicer 2.5, open **Plugins**, click the arrow next to **Browse plugins**, then **Install local plugin** and pick the file.
-3. Tick **Activate** and allow writing to Downloads. A **Mesh Splitter** tab appears next to Prepare / Preview.
+3. Tick **Activate**. A **Mesh Splitter** tab appears next to Prepare / Preview.
 
 The tab lists the objects on your plate, and a single object opens automatically. **Send to Orca** puts the split on the plate, next to the original. The arrow next to it can also replace the original or its plate, or fill the plate with copies. OrcaSlicer asks how to open it: pick **Open as project**.
 
@@ -76,7 +76,7 @@ Then ask, for example, "split figure.stl into head, body and base and give me a 
 | Key | Action |
 | --- | --- |
 | W / E / R / Q | Move / rotate / scale handles, then hide them |
-| J | Rotate on joint: one ring about the part's cut axis, pivoting at the cut's center |
+| J | Rotate on joint: rings at the cut's center that twist and swing the part (one ring on a hinge pin) |
 | Shift (while dragging) | Snap to 1 mm, 15° or 5% |
 | C | Toggle part colors / filament colors (follows Print as) |
 | Home | Frame the model |
@@ -115,7 +115,7 @@ The key is saved on your computer and is never sent to the page. Details: [AI pa
 - Hosted web app: `.github/workflows/web-app.yml` publishes `app/` to Azure Static Web Apps (Free plan) on each release, with the headers in `app/staticwebapp.config.json`. `app/llms.txt` ([llmstxt.org](https://llmstxt.org/) format, served at `/llms.txt`) points AI assistants to the repo, docs, OrcaSlicer plugin, command line and Claude Code plugin; update it when those links or install steps change. There is no server there, so AI naming goes straight from the browser to the provider (`app/llm-direct.js`, a port of `server/llm_providers.py`; `node --test test/llm-direct.test.mjs`). Each PR that changes `app/` also gets a preview copy (`.github/workflows/web-app-preview.yml`): the link is posted as a PR comment, and the preview is deleted when the PR closes. The Free plan allows 3 previews at once; past that, the comment says none is available and the check still passes.
 - Docs site: `mkdocs.yml` + `docs/`, built with MkDocs Material and deployed to [GitHub Pages](https://d-carrigg.github.io/mesh-splitter/) by `.github/workflows/docs.yml` on every merge to `main`. Preview locally with `pip install mkdocs-material && mkdocs serve`.
 
-The OrcaCloud listing description lives in `plugin/DESCRIPTION.md`. OrcaCloud's GitHub publishing only takes the version, changelog and files, so paste it into **Edit plugin** when it changes.
+The OrcaCloud listing description lives in `plugin/DESCRIPTION.md`. Each release sends it to OrcaCloud and replaces the listing's description, so edit the file, not **Edit plugin**. Images use repo paths. `test/description.test.mjs` checks its length, images and docs links.
 
 CI builds and tests the plugin on every push, and publishes it to the release from `main`. Releasing uses [Release Please](https://github.com/googleapis/release-please). Title PRs as [Conventional Commits](https://www.conventionalcommits.org/) (`feat: ...`, `fix: ...`); they land in the changelog. Each merge to `main` updates an open `chore(main): release X.Y.Z` PR that bumps `pyproject.toml` and `CHANGELOG.md`. Merge that PR whenever you want to ship: it creates the `vX.Y.Z` GitHub release, and the workflow builds the plugin, attaches it, and publishes it to the [OrcaCloud Plugin Hub](https://cloud.orcaslicer.com/app/plugins/plugin-hub) with the changelog.
 

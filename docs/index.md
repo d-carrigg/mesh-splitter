@@ -6,52 +6,59 @@ For the example photo, I made the eyes 1 part, then replaced them with a flipped
 
 ![Splitting a curling-stone figure, picking the eyes as a part, and replacing them with a flipped version](demo.gif)
 
-## Guides
+<div class="grid cards" markdown>
 
-- **[Splitting](features/splitting.md):** auto split, split by shells, seeds and Add part
-- **[Editing parts](features/editing-parts.md):** fill, brush, merge, Replace with…, show only, rename
-- **[AI part naming](features/ai-naming.md):** optional, opt-in part names and cut review
-- **[Move, rotate, scale and heal](features/transforms.md):** handles, snapping, undo, rotate on joint, heal joint, fill and anchor
-- **[Exporting](features/exporting.md):** Print as (one part, painted or parts), Send to Orca, part STLs, merged STL
-- **[Command line](features/command-line.md):** split and export from a script with `uv run mesh-splitter split`
-- **[Claude Code plugin](features/claude-code.md):** ask Claude Code to split and export a model for you
-- **[How it works](how-it-works.md):** the splitting algorithm, the shared core, and the math behind joint transforms
+-   **In OrcaSlicer**
 
-## Install in OrcaSlicer
+    Get **Mesh Splitter** from the [OrcaCloud Plugin Hub](https://cloud.orcaslicer.com/app/plugins/plugin-hub), or [install the file](get-started.md#install-in-orcaslicer) from GitHub. It opens as a tab next to Prepare / Preview.
 
-1. Download `mesh_splitter_any.whl` from the [latest release](https://github.com/d-carrigg/mesh-splitter/releases/latest).
-2. In OrcaSlicer 2.5, open **Plugins**, click the arrow next to **Browse plugins**, then **Install local plugin** and pick the file.
-3. Tick **Activate** and allow writing to Downloads. A **Mesh Splitter** tab appears next to Prepare / Preview.
+-   **In a browser**
 
-The tab lists the objects on your plate, and a single object opens automatically. **[Print as](features/exporting.md#print-as)** picks how the result prints: as one part on its original filament (the default for a plain object), painted, or as separate parts on their own filaments. **Send to Orca** puts the split on the plate, next to the original. The arrow next to it can also replace the original or its plate, or fill the plate with copies. OrcaSlicer asks how to open it: pick **Open as project**.
+    Open [splitmesh.carrigg.dev](https://splitmesh.carrigg.dev). Nothing to install. Your model is split in your browser and is never uploaded.
 
-## Run in a browser
+-   **From Claude Code**
 
-Open **[splitmesh.carrigg.dev](https://splitmesh.carrigg.dev)**. Nothing to install. Your model is split in your browser and is never uploaded.
+    Ask Claude to split a model and hand you a 3MF for your slicer. [Set it up](features/claude-code.md).
 
-To run it on your own computer instead, install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run:
+</div>
 
-```
-uv run mesh-splitter
-```
+## What's new
 
-It opens at `http://127.0.0.1:8766/app/`. Everything runs locally, and nothing is uploaded.
+<div class="grid cards" markdown>
 
-## Controls
+-   **Connectors**
 
-| Key | Action |
-| --- | --- |
-| W / E / R / Q | Move / rotate / scale handles, then hide them |
-| J | Rotate on joint: one ring about the part's cut axis, pivoting at the cut's center |
-| Shift (while dragging) | Snap to 1 mm, 15° or 5% |
-| C | Toggle part colors / filament colors (follows Print as) |
-| Home | Frame the model |
-| Del | Delete the part (its faces join the neighbor) |
-| Ctrl+Z / Ctrl+Y | Undo / redo |
-| Right-click | Part actions: rename, show only, replace, … |
+    ![Connectors between parts](features/img/connectors.png)
+
+    A peg and a matching hole (or a separate dowel) wherever parts touch, so parts printed separately line up and glue together. [More](features/editing-parts.md#connectors)
+
+-   **Send to Orca**
+
+    ![The plugin tab after Send to Orca](features/img/orca-send.png)
+
+    Puts the edited model back on the plate, next to the original, in its place, or filling the plate. It prints as one part, painted, or one part per filament. [More](features/exporting.md#send-to-orca)
+
+-   **Replace with…**
+
+    ![The eyes replaced with eyes looking the other way](features/img/replace.png)
+
+    Swap a part for another STL. It snaps onto the joint and keeps the part's name and filament. [More](features/editing-parts.md#replace-with)
+
+</div>
+
+## Examples
+
+Each model below was split once in Mesh Splitter, then posed, resized or given new parts. [See all examples](examples.md).
+
+| | | |
+| --- | --- | --- |
+| ![Robot: original](examples/img/robot-model.png)<br>Original | ![Robot: both arms up](examples/img/robot-arms-up.png)<br>Arms up | ![Robot: walking legs](examples/img/robot-walk.png)<br>Walking legs |
+| ![Robot: antenna swapped for a top hat](examples/img/robot-top-hat.png)<br>Antenna swapped for a top hat | ![Robot: crown](examples/img/robot-crown.png)<br>Crown | ![Robot: head turned](examples/img/robot-head-turn.png)<br>Head turned |
+| ![Rocket: original](examples/img/rocket-model.png)<br>Original | ![Rocket: longer body](examples/img/rocket-long-body.png)<br>Longer body | ![Rocket: bigger fins](examples/img/rocket-big-fins.png)<br>Bigger fins |
+| ![Rocket: wider body](examples/img/rocket-wide-body.png)<br>Wider body | ![Rocket: bigger window](examples/img/rocket-big-window.png)<br>Bigger window | ![Rocket: lifted off the stand](examples/img/rocket-lift-off.png)<br>Lifted off the stand |
 
 ## Credits
 
-Source, issues and releases: [github.com/d-carrigg/mesh-splitter](https://github.com/d-carrigg/mesh-splitter). MIT license.
+Source, issues and releases: [github.com/d-carrigg/mesh-splitter](https://github.com/d-carrigg/mesh-splitter). MIT license. The only official release is by @dcarrigg, on the OrcaCloud Plugin Hub and on GitHub.
 
 The figure in these docs is a model created with [Meshy](https://www.meshy.ai/) under the [CC BY 4.0 License](https://creativecommons.org/licenses/by/4.0/). The model is not included in the repo.

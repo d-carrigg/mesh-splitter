@@ -12,6 +12,7 @@ connection (Cancel in the page) stops the request to the provider.
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import shutil
 import socket
@@ -22,7 +23,7 @@ import time
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import llm_review  # noqa: E402
@@ -54,6 +55,17 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Location", PAGE)
             self.end_headers()
             return
+        # The home screen's examples, from examples/<name>/ (the web app deploy copies them next to the page with
+        # examples/app_examples.mjs)
+        names = sorted(d.name for d in (ROOT / "examples").iterdir() if (d / f"{d.name}_parts.3mf").is_file())
+        if path == "/app/examples/index.json":
+            thumbs = {n: "data:image/png;base64," + base64.b64encode(t.read_bytes()).decode()
+                      for n in names if (t := ROOT / "examples" / n / f"{n}_thumb.png").is_file()}
+            self._json(200, {"default": "robot", "examples": names, "thumbs": thumbs})
+            return
+        name = unquote(path).removeprefix("/app/examples/").removesuffix("_parts.3mf")
+        if name in names and path.startswith("/app/examples/"):
+            self.path = f"/examples/{name}/{name}_parts.3mf"
         if path == "/api/llm/status":
             self._json(200, llm_review.status())
             return

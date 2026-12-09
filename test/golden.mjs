@@ -35,14 +35,14 @@ const CASES = {
   "robot merge": [[ex("robot/robot.stl"), "--auto", "6", "--merge", "Joined=Part 1,Part 2", "-o", out("robot_merge.3mf"), "--report", out("robot_merge.json")]],
   "rocket auto (recesses)": [[ex("rocket/rocket.stl"), "-o", out("rocket.3mf"), "--stl", out("rocket_stl"), "--report", out("rocket.json")]],
   "rocket session": [[ex("rocket/rocket.stl"), "--session", ex("rocket/rocket.split.json"), "-o", out("rocket_session.3mf")]],
-  "bear seeds": [[ex("bear/bear.stl"), "--seeds", ex("bear/bear.seeds.json"), "-o", out("bear.3mf"), "--painted", out("bear_painted.3mf"), "--save-session", out("bear.split.json")]],
-  "bear session": [[ex("bear/bear.stl"), "--session", ex("bear/bear.split.json"), "-o", out("bear_session.3mf"), "--merged", out("bear_session_merged.stl")]],
-  "shells (bear and rocket side by side)": [[out("two_shells.stl"), "--shells", "-o", out("two_shells.3mf"), "--stl", out("two_shells_stl"), "--report", out("two_shells.json")]],
-  "inside-out input (bear, flipped)": [[out("bear_inside_out.stl"), "--seeds", ex("bear/bear.seeds.json"), "-o", out("bear_inside_out.3mf")]],
+  "snowman seeds": [[ex("snowman/snowman.stl"), "--seeds", ex("snowman/snowman.seeds.json"), "-o", out("snowman.3mf"), "--painted", out("snowman_painted.3mf"), "--save-session", out("snowman.split.json")]],
+  "snowman session": [[ex("snowman/snowman.stl"), "--session", ex("snowman/snowman.split.json"), "-o", out("snowman_session.3mf"), "--merged", out("snowman_session_merged.stl")]],
+  "shells (snowman and rocket side by side)": [[out("two_shells.stl"), "--shells", "-o", out("two_shells.3mf"), "--stl", out("two_shells_stl"), "--report", out("two_shells.json")]],
+  "inside-out input (snowman, flipped)": [[out("snowman_inside_out.stl"), "--seeds", ex("snowman/snowman.seeds.json"), "-o", out("snowman_inside_out.3mf")]],
   "rocket split to fit a 64 mm bed, on plates": [[ex("rocket/rocket.stl"), "--shells", "--fit-plate", "64", "--plates", out("rocket_plates.3mf"), "--report", out("rocket_plates.json")]],
   "rocket cut across Z": [[ex("rocket/rocket.stl"), "--shells", "--cut", "Shell 1:z=60", "-o", out("rocket_cut.3mf")]],
   "robot leg and arm cut between their seams": [[ex("robot/robot.stl"), "--session", ex("robot/robot.split.json"), "--cut", "Left leg:z=20", "--cut", "Left arm:z=55", "-o", out("robot_cut.3mf")]],
-  "3MF input (robot parts)": [[ex("robot/robot_parts.3mf"), "--shells", "-o", out("robot_from3mf.3mf"), "--painted", out("robot_from3mf_painted.3mf")]],
+  "3MF input (robot parts)": [[ex("robot/robot_parts.3mf"), "--auto", "6", "-o", out("robot_from3mf.3mf"), "--painted", out("robot_from3mf_painted.3mf")]],
 };
 
 function hashPath(p) {
@@ -52,12 +52,12 @@ function hashPath(p) {
   return sha(b);
 }
 
-// The bear with every triangle's winding reversed, so the inside-out repair runs.
-fs.writeFileSync(out("bear_inside_out.stl"), core.stlBinary(core.reverseSoup(core.parseSTL(fs.readFileSync(ex("bear/bear.stl"))))));
+// The snowman with every triangle's winding reversed, so the inside-out repair runs.
+fs.writeFileSync(out("snowman_inside_out.stl"), core.stlBinary(core.reverseSoup(core.parseSTL(fs.readFileSync(ex("snowman/snowman.stl"))))));
 
-// Two separate shells in one STL: the bear, and the rocket moved 200 mm along X.
+// Two separate shells in one STL: the snowman, and the rocket moved 200 mm along X.
 {
-  const a = core.parseSTL(fs.readFileSync(ex("bear/bear.stl"))), b = core.parseSTL(fs.readFileSync(ex("rocket/rocket.stl")));
+  const a = core.parseSTL(fs.readFileSync(ex("snowman/snowman.stl"))), b = core.parseSTL(fs.readFileSync(ex("rocket/rocket.stl")));
   const v = new Float32Array(a.length + b.length); v.set(a); v.set(b, a.length);
   for (let i = a.length; i < v.length; i += 3) v[i] += 200;
   fs.writeFileSync(out("two_shells.stl"), core.stlBinary(v));
