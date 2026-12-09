@@ -75,7 +75,7 @@ A hands-on pass over every feature, run on request ("check the whole app") rathe
 | 4.3 | Press R. | Scale handles. Panel shows **only Scale**, **Uniform scale** and **Stretch / Auto / Gap**. Shift snaps 5%. 📷 |
 | 4.4 | Type values in the panel fields. | Part follows the typed position / rotation / scale. Uniform scale keeps X/Y/Z equal. |
 | 4.5 | Q. | Handles hide. |
-| 4.6 | Select the arm, press J (or Rotate around > **Joint**). | One ring, a dashed axis line and the cut outlined in green, centered on the shoulder. Drag: the arm turns about the shoulder and stays seated. 📷 compare with `rotate-joint-ui.png` |
+| 4.6 | Select the arm, press J (or Rotate around > **Joint**). | Three rings, a dashed axis line and the cut outlined in green, centered on the shoulder. Drag a ring: the arm turns about the shoulder and stays seated, and the parts past the shoulder turn with it. Clicking a ring without turning links nothing. 📷 compare with `rotate-joint-ui.png` |
 | 4.7 | Rotate the arm with E (part center) by ~45°. At the cut = **Open** (default), Heal joint off. | A visible gap/step at the shoulder; the hole in the body shows. **No part changes color.** 📷 compare with `gap-fill.png` (left) and `heal-joint.png` (left) |
 | 4.8 | At the cut > **Fill**. | Body hole is patched following its curve; arm end closed flat. |
 | 4.9 | At the cut > **Anchor**. | New material sweeps from the body to the moved arm, no folds. 📷 compare with `gap-anchor.png` |

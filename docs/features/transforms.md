@@ -45,10 +45,10 @@ Spins a part about its cut instead of the world axes. The axis is the cut's norm
 ### How to use it
 
 1. Select the part.
-2. Press **J** (or set **Rotate around** to **Joint** in the Transform panel). One ring appears, with a dashed line showing the joint's axis and the cut outlined in green.
-3. Drag the ring. Hold **Shift** to snap to 15°.
+2. Press **J** (or set **Rotate around** to **Joint** in the Transform panel). Rings appear at the joint, with a dashed line showing the joint's axis and the cut outlined in green. The ring around the dashed line twists the part in its cut. The other two swing it, like raising an arm at the shoulder. A part on a hinge pin, or held in a fork, gets only the ring around the pin.
+3. Drag a ring. Hold **Shift** to snap to 15°. The parts past the joint (a hand, the broom it holds) turn with it, as **Move with** on their cards. One undo takes back the turn and the link.
 
-![Rotate on joint on the handle: one ring, the axis and the cut](img/rotate-joint-ui.png)
+![Rotate on joint on the handle: the rings, the axis and the cut](img/rotate-joint-ui.png)
 
 ![Rotating the handle on its joint](img/rotate-on-joint.gif)
 

@@ -118,7 +118,7 @@ A part without a cut (a whole shell) has no joint.
 
 ### Rotate on joint
 
-[Rotate on joint](features/transforms.md#rotate-on-joint) ([#23](https://github.com/d-carrigg/mesh-splitter/pull/23)) shows one ring whose axis is **n**, centered on **J**. While you drag, only the twist about **n** is kept, and the part is rotated about **J** instead of its own center. Because the cut spins in its own plane around its own center, it stays on the neighbor's surface.
+[Rotate on joint](features/transforms.md#rotate-on-joint) ([#23](https://github.com/d-carrigg/mesh-splitter/pull/23)) shows rings centered on **J**: one about **n**, and on a free joint two more about the model axes most square to **n**, so the part can swing. A hinge pin (round cuts, or a fork's two cuts on either side) keeps only the twist about the pin. The part is rotated about **J** instead of its own center. The twist spins the cut in its own plane around its own center, so it stays on the neighbor's surface. On the first real turn the parts past the joint (those cut off from the body side) are set to move with the part they hang from.
 
 ![Plain rotate vs. rotate on joint](features/img/rotate-on-joint.png)
 
