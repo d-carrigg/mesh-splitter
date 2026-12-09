@@ -28,7 +28,7 @@ Inside OrcaSlicer, the main button is **Send to Orca**. It puts the edited model
 
 ### How to use it
 
-1. Install the plugin (see [Install in OrcaSlicer](../index.md#install-in-orcaslicer)) and open the **Mesh Splitter** tab.
+1. Install the plugin (see [Install in OrcaSlicer](../get-started.md#install-in-orcaslicer)) and open the **Mesh Splitter** tab.
 2. Pick the object from the plate in the file menu. A single object on the plate opens by itself.
 3. Split it, then click **Send to Orca**. The split goes next to the original. If you deleted the original in OrcaSlicer, it goes where the original was.
 4. OrcaSlicer asks how to open the file. Pick **Open as project**. If it offers to save the current project, **No** is fine: your unsaved changes are already in the new one.

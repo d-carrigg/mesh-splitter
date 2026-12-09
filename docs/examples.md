@@ -1,6 +1,6 @@
 # Examples
 
-Split a model once, then pose it, resize parts, or swap them out. Every picture below is the same model, edited in Mesh Splitter.
+Split a model once, then pose it, resize parts, or swap them out. Every picture below was edited in Mesh Splitter.
 
 ## Robot
 
