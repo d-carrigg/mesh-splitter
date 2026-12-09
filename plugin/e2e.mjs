@@ -75,12 +75,15 @@ const jt = await page.evaluate(() => {
   const jf0 = app.jointFrame(cap); if (!jf0) return { err: "no joint frame" };
   const { gizmo, gzProxy } = app, THREE = gzProxy.quaternion.constructor;
   const before = S.hist.past.length;
+  // The twist ring (local Y) on the cut's normal, the swing ring (local X) on the world axis most square to it (world Y).
+  const ax = (x, y, z) => gzProxy.up.clone().set(x, y, z).applyQuaternion(gzProxy.quaternion);
+  const frame = { twist: Math.abs(ax(0, 1, 0).dot(jf0.n)), normal: Math.abs(jf0.n.x * n[0] + jf0.n.z * n[2]), swing: Math.abs(ax(1, 0, 0).y) };
   gizmo.dispatchEvent({ type: "dragging-changed", value: true });
   gzProxy.quaternion.multiply(new THREE().setFromAxisAngle(gzProxy.up.clone().set(0, 1, 0), Math.PI / 3)); // 60° on the ring's axis
   gizmo.dispatchEvent({ type: "objectChange" });
   gizmo.dispatchEvent({ type: "dragging-changed", value: false });
   const jf1 = app.jointFrame(cap), x = S.parts[cap].xf;
-  const out = { r: x.r, t: x.t, dJ: jf1.J.distanceTo(jf0.J), dot: jf1.n.dot(jf0.n), undo: S.hist.past.length - before, ring: { x: gizmo.showX, y: gizmo.showY, z: gizmo.showZ } };
+  const out = { r: x.r, t: x.t, dJ: jf1.J.distanceTo(jf0.J), dot: jf1.n.dot(jf0.n), undo: S.hist.past.length - before, ring: { x: gizmo.showX, y: gizmo.showY, z: gizmo.showZ }, frame };
   // A free joint also swings (local X ring): the part tilts about the joint's center, which stays put. Then undo.
   gizmo.dispatchEvent({ type: "dragging-changed", value: true });
   gzProxy.quaternion.multiply(new THREE().setFromAxisAngle(gzProxy.up.clone().set(1, 0, 0), Math.PI / 9));
@@ -93,7 +96,7 @@ const jt = await page.evaluate(() => {
 });
 console.log("joint:", JSON.stringify(jt));
 if (jt.err || jt.dJ > 1e-3 || jt.dot < 0.9999 || jt.r.every((v) => v === 0) || jt.undo !== 1 || !jt.ring.x || !jt.ring.y || !jt.ring.z
-  || jt.swing.dJ > 1e-3 || !(jt.swing.dot < 0.99)) errors.push("rotate on joint moved the joint: " + JSON.stringify(jt));
+  || jt.swing.dJ > 1e-3 || !(jt.swing.dot < 0.99) || !(jt.frame.twist > 0.999 && jt.frame.normal > 0.98 && jt.frame.swing > 0.999)) errors.push("rotate on joint moved the joint: " + JSON.stringify(jt));
 if (shot) await page.screenshot({ path: shot.replace(/\.png$/, "_joint.png") });
 // Move with: the head follows the cap; spinning the cap on its joint carries the head rigidly, and undo puts it back.
 const mw = await page.evaluate(() => {

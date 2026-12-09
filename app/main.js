@@ -606,6 +606,12 @@ function carryMat(l, j) {
   return M.multiply(new THREE.Matrix4().makeTranslation(d.x, d.y, d.z));
 }
 function leaderOf(i) { const f = S.parts[i]?.follow; return f ? S.parts.findIndex((q, j) => j > 0 && q.uid === f.to) : -1; }
+// i and every part that moves with it, directly or through another follower
+function groupOf(i) {
+  const g = new Set([i]);
+  for (let grew = true; grew;) { grew = false; for (const j of [...g]) for (const f of followersOf(j)) if (!g.has(f)) { g.add(f); grew = true; } }
+  return g;
+}
 function followersOf(i) { const u = S.parts[i]?.uid; return u ? S.parts.map((q, j) => (j > 0 && q.follow?.to === u ? j : -1)).filter((j) => j > 0) : []; }
 function setXfMatrix(j, M) {
   const x = ensureXf(j), pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
@@ -2600,11 +2606,14 @@ function partJoint(pi, body = false) {
   const P = (v) => new THREE.Vector3(S.pos[3*v], S.pos[3*v+1], S.pos[3*v+2]);
   const pca = soupPCA(pm.verts.slice(0, pm.nFaceVerts));
   if (body && pm.loopList.length) {
-    const u = S.parts[pi].uid, skip = new Set(followersOf(pi));
-    if (u) S.parts.forEach((q, j) => { if (j > 0 && (q.hold?.a === u || q.hold?.b === u)) skip.add(j); });
-    if (reachOf(pi) > 0) skip.add(reachOf(pi));
-    const j = core.partJoint(S, pi, skip);
-    return { J: new THREE.Vector3(...j.J), n: new THREE.Vector3(...j.n), pca, verts: pm.verts, nv: pm.nFaceVerts, loopLen: j.len, loopKey: j.key, nb: j.neighbor, pin: j.pin, axes: j.axes.map((a) => new THREE.Vector3(...a)) };
+    const group = groupOf(pi), skip = new Set();
+    for (const g of group) {
+      const u = S.parts[g].uid;
+      if (u) S.parts.forEach((q, j) => { if (j > 0 && (q.hold?.a === u || q.hold?.b === u || q.reach?.to === u)) skip.add(j); });
+      if (reachOf(g) > 0) skip.add(reachOf(g));
+    }
+    const j = core.partJoint(S, pi, skip, group);
+    return { J: new THREE.Vector3(...j.J), n: new THREE.Vector3(...j.n), pca, verts: pm.verts, nv: pm.nFaceVerts, loopLen: j.len, loopKey: j.key, nb: j.neighbor, pin: j.pin, hub: j.hub, group, axes: j.axes.map((a) => new THREE.Vector3(...a)) };
   }
   let best = null, bestLen = -1;
   for (const loop of pm.loopList) {
@@ -2921,7 +2930,7 @@ function jointFrame(i) {
     const h = pj.axes[1].clone().applyMatrix3(N); h.addScaledVector(n, -h.dot(n)).normalize();
     q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(h, n, h.clone().cross(n)));
   }
-  return { J, n, q, len: pj.loopLen / Math.PI * 0.75, nb: pj.nb, pin: pj.pin };
+  return { J, n, q, len: pj.loopLen / Math.PI * 0.75, nb: pj.nb, pin: pj.pin, hub: pj.hub, group: pj.group };
 }
 const jointAxis = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 1, 0)]),
   new THREE.LineDashedMaterial({ color: 0xffa000, dashSize: 0.06, gapSize: 0.04, depthTest: false, transparent: true }));
@@ -2953,10 +2962,10 @@ document.querySelectorAll("#gzModes [data-gz]").forEach((b) => (b.onclick = () =
 // Turning part i on its joint carries what hangs off it, as with real parts: every part past the joint (away from the
 // body side, neighbor nb) that doesn't move with something yet now moves with the part it hangs from. Part of the
 // drag's undo step. Never makes a loop (a part that i already moves with stays put).
-function carryLimb(i, nb) {
-  const added = [];
-  for (const [j, l] of core.limbOf(S, i, nb)) {
-    if (S.parts[j].follow || S.parts[j].hold || reachOf(j) > 0) continue;
+function carryLimb(i, nb, group) {
+  const added = [], reached = new Set([...group].map(reachOf));
+  for (const [j, l] of core.limbOf(S, i, nb, group)) {
+    if (S.parts[j].follow || S.parts[j].hold || reachOf(j) > 0 || reached.has(j)) continue;
     let k = l, loop = false; for (let n = 0; k > 0 && n < S.parts.length; n++) { if (k === j) { loop = true; break; } k = leaderOf(k); }
     if (loop) continue;
     S.parts[j].follow = { to: uidOf(l), rel: carryMat(l, j).invert().multiply(baseMat(j)).toArray() };
@@ -2985,8 +2994,9 @@ gizmo.addEventListener("objectChange", () => {
     const d = gzProxy.quaternion.clone().multiply(gzJoint.q0.clone().invert()), n = gzJoint.n;
     const tw = gzJoint.pin ? new THREE.Quaternion(n.x * (d.x*n.x + d.y*n.y + d.z*n.z), n.y * (d.x*n.x + d.y*n.y + d.z*n.z), n.z * (d.x*n.x + d.y*n.y + d.z*n.z), d.w) : d;
     if (tw.lengthSq() < 1e-12) tw.identity(); else tw.normalize();
-    if (gzJoint.carry) { // the parts past the joint join on the first real turn (over 0.05°): a click alone links nothing
-      if (Math.abs(tw.w) > Math.cos(0.05 * Math.PI / 360)) tw.identity(); else { gzJoint.carry = false; carryLimb(i, gzJoint.nb); }
+    if (gzJoint.carry) { // the parts past the joint join on the first real turn (over 1°): a click alone links nothing.
+      // A trunk part (most of the model on its own side) carries nothing.
+      if (Math.abs(tw.w) > Math.cos(1 * Math.PI / 360)) tw.identity(); else { gzJoint.carry = false; if (!gzJoint.hub) carryLimb(i, gzJoint.nb, gzJoint.group); }
     }
     const e = new THREE.Euler().setFromQuaternion(tw.clone().multiply(gzJoint.r0), "XYZ");
     const p = gzJoint.p0.clone().sub(gzJoint.J).applyQuaternion(tw).add(gzJoint.J);
