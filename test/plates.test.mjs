@@ -145,19 +145,34 @@ test("project settings repeat the one filament for every slot the pieces use", (
   assert.equal(s.layer_height, "0.2");
 });
 
-test("a cut never loses material: one whose cut faces can't be made right is undone", () => {
-  // a ring cut into a top and a bottom half, then across through that cut
+test("a ring cut both ways and a 3 x 3 grid come apart into closed pieces that add up to the whole", () => {
+  const solidOK = (S) => { // every piece closed, and together the same volume as the whole
+    let t = 0;
+    for (let i = 1; i < S.parts.length; i++) {
+      const v = core.closedPart(S, i), w = core.weld(v, core.soupIndex(v)), e = new Map();
+      for (let f = 0; f < w.tri.length; f += 3) for (let c = 0; c < 3; c++) { const k = `${w.tri[f+c]},${w.tri[f+(c+1)%3]}`; e.set(k, (e.get(k) || 0) + 1); }
+      for (const [k, n] of e) { const [a, b] = k.split(","); assert.equal(e.get(`${b},${a}`) || 0, n, `${S.parts[i].name} is closed`); }
+      t += core.soupVolume(v);
+    }
+    return t;
+  };
+  const part = (soup, name) => { const S = core.newSplit(name, { pos: soup, tri: core.soupIndex(soup), source: { type: "stl" } }); S.labels.fill(1); S.parts.push(core.newPart(S, { name })); return S; };
+  // a ring: in half across its hole, then each half cut twice more
   const R = 120, r = 25, nu = 48, nv = 16, out = [];
   const P = (i, j) => { const u = 2 * Math.PI * i / nu, v = 2 * Math.PI * j / nv; return [(R + r * Math.cos(v)) * Math.cos(u), (R + r * Math.cos(v)) * Math.sin(u), r * Math.sin(v)]; };
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) out.push(...P(i, j), ...P(i + 1, j), ...P(i + 1, j + 1), ...P(i, j), ...P(i + 1, j + 1), ...P(i, j + 1));
-  const soup = Float32Array.from(out), S = core.newSplit("ring", { pos: soup, tri: core.soupIndex(soup), source: { type: "stl" } });
-  S.labels.fill(1); S.parts.push(core.newPart(S, { name: "Ring" }));
-  const total = () => { let t = 0; for (let i = 1; i < S.parts.length; i++) if (core.partCounts(S)[i]) t += core.soupVolume(core.closedPart(S, i)); return t; };
-  const v0 = total();
-  assert.ok(core.checkedCut(S, 1, { n: [0, 0, 1], d: 0.5 }) > 0);
-  for (const [i, pl] of [[1, { n: [1, 0, 0], d: 7 }], [2, { n: [1, 0, 0], d: -5 }], [1, { n: [0, 1, 0], d: 4 }]]) {
-    const nF = S.nF, k = core.checkedCut(S, i, pl);
-    if (k < 0) assert.equal(S.nF, nF, "a refused cut leaves the mesh as it was");
-    assert.ok(Math.abs(total() - v0) < v0 * 1e-4, `volume ${total()} vs ${v0}`);
-  }
+  const ring = part(Float32Array.from(out), "Ring"), v0 = solidOK(ring);
+  for (const [i, pl] of [[1, { n: [0, 0, 1], d: 0.5 }], [1, { n: [1, 0, 0], d: 7 }], [2, { n: [1, 0, 0], d: -5 }], [1, { n: [0, 1, 0], d: 4 }]]) assert.ok(core.checkedCut(ring, i, pl) > 0);
+  assert.equal(ring.parts.length - 1, 5);
+  assert.ok(Math.abs(solidOK(ring) - v0) < v0 * 1e-4);
+  // a 300 x 300 x 20 mm slab cut in thirds both ways: the middle piece has cut faces on all four sides
+  const p = [[0, 0, 0], [300, 0, 0], [300, 300, 0], [0, 300, 0], [0, 0, 20], [300, 0, 20], [300, 300, 20], [0, 300, 20]];
+  const F = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
+  const slab = part(Float32Array.from(F.flatMap((t) => t.flatMap((k) => p[k]))), "Slab");
+  assert.ok(core.checkedCut(slab, 1, { n: [1, 0, 0], d: 100 }) > 0);
+  assert.ok(core.checkedCut(slab, 2, { n: [1, 0, 0], d: 200 }) > 0);
+  for (const i of [1, 2, 3]) { assert.ok(core.checkedCut(slab, i, { n: [0, 1, 0], d: 100 }) > 0); }
+  for (const i of [4, 5, 6]) assert.ok(core.checkedCut(slab, i, { n: [0, 1, 0], d: 200 }) > 0);
+  assert.equal(slab.parts.length - 1, 9);
+  assert.ok(Math.abs(solidOK(slab) - 300 * 300 * 20) < 1);
 });

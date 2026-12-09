@@ -2,6 +2,7 @@
 import { zipSync, strFromU8, strToU8 } from "fflate";
 import { weld, soupIndex } from "./mesh.js";
 import { components } from "./graph.js";
+import { clipSoup } from "./solid.js";
 
 // ---------------------------------------------------------------- writing files
 export const safeName = (s) => s.replace(/[^\w.-]+/g, "_").replace(/^_+|_+$/g, "") || "part";
@@ -295,13 +296,45 @@ export const reverseSoup = (v) => { const r = Float32Array.from(v); for (let i =
 // Closed triangle soup of part i in its original place: its faces, a fan cap over each cut, and the recess skin
 // (pocketShell) on a rim it shares with a recess part. pockets: optional Map part -> pocketShell result (a cache).
 export function closedPart(S, i, pockets = new Map()) {
-  const m = meshOf(S, (l) => l === i); if (!m) return null;
+  return solidPiece(S, i, pockets) || closedSet(S, (l) => l === i, i, pockets);
+}
+// A piece made by plane cuts (part.solid = { fam, hs }): its family's whole solid (the parts that share fam, closed
+// as one) clipped by its half-spaces hs. null when the part isn't one, or its faces no longer lie in its half-spaces
+// (repainted or merged since), so closedPart caps its own loops instead. cache: reused across calls (the family
+// solids). opt.base: the family's solid to clip (the app's, with its connectors); opt.tubes: Map hs index ->
+// connectors in that cut face (clipSoup's tubes); opt.face: k, to return the outlines of cut face k (clipSoup's face)
+// instead of the solid; opt.hs: other half-spaces in place of the piece's own (for the face two pieces share).
+export function solidPiece(S, i, cache = new Map(), opt = {}) {
+  const sp = S.parts[i]?.solid; if (!isSolidPiece(S, i)) return null;
+  const key = `solid:${sp.fam}`;
+  let v = opt.base;
+  if (!v) {
+    if (!cache.has(key)) cache.set(key, closedSet(S, (l) => S.parts[l]?.solid?.fam === sp.fam && l > 0, -1, cache));
+    v = cache.get(key);
+  }
+  const hs = opt.hs || sp.hs, face = opt.face !== undefined ? [] : null, order = hs.map((_, k) => k);
+  if (face) order.push(...order.splice(opt.face, 1)); // the face's own plane last, so it's the whole face
+  for (const k of order) { if (!v) return null; v = clipSoup(v, hs[k], { tubes: opt.tubes?.get(k), face: k === opt.face ? face : null }); }
+  return face || v;
+}
+// Whether part i is a piece made by plane cuts whose faces all still lie on the kept side of its cuts.
+export function isSolidPiece(S, i) {
+  const sp = S.parts[i]?.solid; if (!sp?.hs?.length) return false;
+  const tol = 1e-3; let any = false;
+  for (let f = 0; f < S.nF; f++) if (S.labels[f] === i) for (let c = 0; c < 3; c++) {
+    const v = S.tri[3*f+c]; any = true;
+    for (const { n, d, s } of sp.hs) if (s * (n[0] * S.pos[3*v] + n[1] * S.pos[3*v+1] + n[2] * S.pos[3*v+2] - d) < -tol) return false;
+  }
+  return any;
+}
+export function closedSet(S, inSet, i = -1, pockets = new Map()) {
+  const m = meshOf(S, inSet); if (!m) return null;
   const pk = (l) => { if (l <= 0) return null; if (!pockets.has(l)) pockets.set(l, pocketShell(S, l)); return pockets.get(l); };
   const tw = new Map(), nV = S.nV;
   for (let f = 0; f < S.nF; f++) for (let e = 0; e < 3; e++) tw.set(S.tri[3*f+e] * nV + S.tri[3*f+(e+1)%3], S.labels[f]);
   const parts = [Float32Array.from(m.verts.slice(0, m.nFaceVerts))];
   for (const lp of m.loopList) {
-    const key = loopKey(lp), own = pk(i);
+    const key = loopKey(lp), own = i > 0 ? pk(i) : null;
     if (own && own.key === key) { parts.push(own.tris); continue; }
     const nbs = new Map(); for (const [a, b] of lp) { const n = tw.get(b * nV + a); if (n !== undefined) nbs.set(n, (nbs.get(n) || 0) + 1); }
     const nb = [...nbs].sort((x, y) => y[1] - x[1])[0]?.[0], np = nb !== undefined ? pk(nb) : null;

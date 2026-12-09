@@ -58,7 +58,10 @@ export function planeCut(S, i, pl, opts = {}) {
   }
   const k = S.parts.length;
   const src = S.parts[i];
-  S.parts.push(newPart(S, { name: opts.name || `${src.name} 2`, filament: src.filament, ...(src.xf ? { xf: JSON.parse(JSON.stringify(src.xf)) } : {}) }));
+  // both pieces are the part's whole solid cut by their planes (solidPiece): the family it came from and its sides
+  const fam = src.solid?.fam ?? 1 + Math.max(0, ...S.parts.map((p) => p.solid?.fam || 0)), hs = src.solid?.hs || [];
+  src.solid = { fam, hs: [...hs, { n: [...n], d, s: -1 }] };
+  S.parts.push(newPart(S, { name: opts.name || `${src.name} 2`, filament: src.filament, solid: { fam, hs: [...hs, { n: [...n], d, s: 1 }] }, ...(src.xf ? { xf: JSON.parse(JSON.stringify(src.xf)) } : {}) }));
   for (let t = 0; t < lab.length; t++) if (lab[t] === i && side[t] > 0) lab[t] = k;
   const first = new Int32Array(nF).fill(-1);
   par.forEach((f, t) => { if (first[f] < 0) first[f] = t; });
@@ -94,10 +97,8 @@ export function checkedCut(S, i, pl, opts = {}) {
   return -2;
 }
 
-// Whether plane pl runs into one of part i's seams (where it meets another part) that isn't flat. A flat seam (an
-// earlier plane cut) can be crossed: each piece's cut faces then meet at a corner (capped by flatCaps). A curved seam
-// can't: that cut would leave a cap that isn't flat, so it isn't made. A seam wholly on one side is no matter, so a
-// part with seams at both ends (an arm between a shoulder and a hand) can be cut anywhere between them.
+// Whether plane pl runs into one of part i's seams (where it meets another part) that isn't flat (an earlier plane cut
+// is). Split to fit cuts clear of those first. A seam wholly on one side is no matter.
 export function crossesSeam(S, i, pl, seams = seamVerts(S, i)) {
   const { n, d } = pl;
   for (const sm of seams) {
@@ -383,12 +384,13 @@ function bestCuts(S, i, bed, reach, M) {
     for (let t = t0; t <= t1 + 1e-9; t += step) {
       const loops = section(S, i, { n, d: t }); if (!loops.length) continue;
       const big = loops.reduce((m, l) => (Math.abs(l.area) > Math.abs(m.area) ? l : m)), outs = loops.filter((l) => Math.sign(l.area) === Math.sign(big.area));
-      if (outs.some((l) => inRadius(l) < PIN_ROOM) || crossesSeam(S, i, { n, d: t }, sv)) continue;
-      cand.push({ t, len: loops.reduce((s, l) => s + l.len, 0) });
+      if (outs.some((l) => inRadius(l) < PIN_ROOM)) continue;
+      cand.push({ t, len: loops.reduce((s, l) => s + l.len, 0), cross: crossesSeam(S, i, { n, d: t }, sv) });
     }
     // shortest outline first (a neck, a waist); among about equal ones (a box, a slab), the one nearest equal pieces
     const even = lo[ax] + L / pieces, score = (c) => c.len * (1 + (0.3 * Math.abs(c.t - even)) / L);
-    return cand.sort((a, b) => score(a) - score(b)).slice(0, 40).map((c) => ({ ...c, ax, n }));
+    // clear of the part's curved seams first: a cut across one is solid, but splits that seam between two pieces
+    return cand.sort((a, b) => a.cross - b.cross || score(a) - score(b)).slice(0, 40).map((c) => ({ ...c, ax, n }));
   });
   // best: the piece below fits the bed; else (too big in two directions) it fits across this direction, which is one
   // that's too long, and is cut again across another. A few of each, in order, for checkedCut to try.
