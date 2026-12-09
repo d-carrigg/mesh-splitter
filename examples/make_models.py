@@ -122,7 +122,7 @@ def save_cad(parts, name, edge=None, out=None):
         g = f
         while g < len(label) and label[g] == label[f]: g += 1
         runs.append([int(label[f]), g - f]); f = g
-    (HERE / name / f"{name}.cad.json").write_text(json.dumps({"parts": names, "joints": JOINTS[name], "faces": runs}, separators=(",", ":")) + "\n")
+    (HERE / name / f"{name}.cad.json").write_text(json.dumps({"parts": names, "joints": JOINTS[name], "pose": POSES[name], "faces": runs}, separators=(",", ":")) + "\n")
     print(f"{out.relative_to(HERE.parent)}: {len(tm.faces)} faces, {len(names)} CAD parts, watertight={tm.is_watertight}, "
           f"size={np.round(tm.extents, 1)} mm")
 

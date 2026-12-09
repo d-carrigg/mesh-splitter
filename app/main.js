@@ -2604,7 +2604,7 @@ function partJoint(pi, body = false) {
     if (u) S.parts.forEach((q, j) => { if (j > 0 && (q.hold?.a === u || q.hold?.b === u)) skip.add(j); });
     if (reachOf(pi) > 0) skip.add(reachOf(pi));
     const j = core.partJoint(S, pi, skip);
-    return { J: new THREE.Vector3(...j.J), n: new THREE.Vector3(...j.n), pca, verts: pm.verts, nv: pm.nFaceVerts, loopLen: j.len, loopKey: j.key, nb: j.neighbor, pin: j.pin };
+    return { J: new THREE.Vector3(...j.J), n: new THREE.Vector3(...j.n), pca, verts: pm.verts, nv: pm.nFaceVerts, loopLen: j.len, loopKey: j.key, nb: j.neighbor, pin: j.pin, axes: j.axes.map((a) => new THREE.Vector3(...a)) };
   }
   let best = null, bestLen = -1;
   for (const loop of pm.loopList) {
@@ -2914,8 +2914,14 @@ function jointFrame(i) {
   const pj = bodyJoint(i);
   if (!pj?.loopLen) return null; // no cut: plain world-axis rotation
   const M = xfMatrix(S.parts[i]) || new THREE.Matrix4();
-  const J = pj.J.clone().applyMatrix4(M), n = pj.n.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(M)).normalize();
-  return { J, n, q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n), len: pj.loopLen / Math.PI * 0.75, nb: pj.nb, pin: pj.pin };
+  const N = new THREE.Matrix3().getNormalMatrix(M), J = pj.J.clone().applyMatrix4(M), n = pj.n.clone().applyMatrix3(N).normalize();
+  // The gizmo frame: local Y on n (the twist ring); on a free joint local X and Z on the two swing axes (core.partJoint).
+  let q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+  if (pj.axes?.length === 3) {
+    const h = pj.axes[1].clone().applyMatrix3(N); h.addScaledVector(n, -h.dot(n)).normalize();
+    q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(h, n, h.clone().cross(n)));
+  }
+  return { J, n, q, len: pj.loopLen / Math.PI * 0.75, nb: pj.nb, pin: pj.pin };
 }
 const jointAxis = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 1, 0)]),
   new THREE.LineDashedMaterial({ color: 0xffa000, dashSize: 0.06, gapSize: 0.04, depthTest: false, transparent: true }));

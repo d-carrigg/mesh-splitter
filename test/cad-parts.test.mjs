@@ -107,3 +107,60 @@ for (const name of Object.keys(MAX_MM)) test(`${name}: turning a part on its joi
   });
   assert.deepEqual(bad, [], bad.join("; "));
 });
+
+// Rotate around joint offers rings on the joint's axes (core.partJoint axes): one of them must lie within MAX_DEG of
+// the CAD hinge axis. Then the CAD pose (examples/make_models.py POSES, in cad.json) made the app's way (each joint
+// turned on that ring about the app's pivot, carrying core.limbOf) must put every part's points within POSE_MM of the
+// CAD pose. Limits are where the app is today; lower them when it gets better, never raise one to pass a change.
+const MAX_DEG = {
+  snowman: { Head: 1, Hat: 1, "Left arm": 1, "Right arm": 2, Broom: 23 }, // the broom turns about the forearm, 23° off X
+  excavator: { House: 1, Boom: 1, Stick: 1, Bucket: 1 },
+  lamp: { "Lower arm": 6, "Upper arm": 2, Shade: 1 },
+};
+const POSE_MM = { snowman: { all: 1, Broom: 11 }, excavator: { all: 0.5 }, lamp: { all: 3.5 } }; // Broom: its ring is 23° off
+const rot = (axis, deg, p) => { // 4x4 row-major: turn deg about the unit axis through p
+  const [x, y, z] = axis, t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t), C = 1 - c;
+  const R = [[c + x*x*C, x*y*C - z*s, x*z*C + y*s], [y*x*C + z*s, c + y*y*C, y*z*C - x*s], [z*x*C - y*s, z*y*C + x*s, c + z*z*C]];
+  return R.map((r, i) => [...r, p[i] - r[0]*p[0] - r[1]*p[1] - r[2]*p[2]]).concat([[0, 0, 0, 1]]);
+};
+const mul = (A, B) => A.map((r) => [0, 1, 2, 3].map((j) => r.reduce((s, v, k) => s + v * B[k][j], 0)));
+const apply = (M, p) => [0, 1, 2].map((i) => M[i][0]*p[0] + M[i][1]*p[1] + M[i][2]*p[2] + M[i][3]);
+const dir = (M, a) => [0, 1, 2].map((i) => M[i][0]*a[0] + M[i][1]*a[1] + M[i][2]*a[2]);
+const I4 = () => [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]];
+for (const [name, maxDeg] of Object.entries(MAX_DEG)) test(`${name}: the joint rings lie on the CAD hinge axes and pose the model like CAD`, () => {
+  const ex = (f) => new URL(`../examples/${name}/${f}`, import.meta.url);
+  const cad = JSON.parse(readFileSync(ex(`${name}.cad.json`), "utf8"));
+  assert.deepEqual(Object.keys(maxDeg), Object.keys(cad.joints), "a limit for every CAD joint");
+  assert.ok(cad.pose && Object.keys(cad.pose).length, "cad.json has the pose");
+  const pos0 = core.parseSTL(readFileSync(ex(`${name}.stl`)));
+  const S = core.newSplit(name, { pos: pos0, tri: core.soupIndex(pos0), source: { type: "stl" } });
+  fromSeeds(name)(S);
+  const idx = (n) => S.parts.findIndex((q, i) => i > 0 && q.name === n);
+  const ring = {}, bad = [];
+  for (const [part, { axis }] of Object.entries(cad.joints)) {
+    const j = core.partJoint(S, idx(part)), dots = j.axes.map((a) => a[0]*axis[0] + a[1]*axis[1] + a[2]*axis[2]);
+    const k = dots.reduce((b, d, i) => (Math.abs(d) > Math.abs(dots[b]) ? i : b), 0), deg = Math.acos(Math.min(1, Math.abs(dots[k]))) * 180 / Math.PI;
+    if (!(deg <= maxDeg[part])) bad.push(`${part} ring ${deg.toFixed(1)}° off the CAD axis (limit ${maxDeg[part]}°)`);
+    ring[part] = { J: j.J, a: j.axes[k], sign: Math.sign(dots[k]) || 1, limb: [...core.limbOf(S, idx(part), j.neighbor).keys()].map((i) => S.parts[i].name) };
+  }
+  // Pose both ways, parents first, as make_models.pose does: CAD on the CAD joints, the app on its rings.
+  const names = S.parts.slice(1).map((q) => q.name), Mc = {}, Ma = {};
+  for (const n of names) { Mc[n] = I4(); Ma[n] = I4(); }
+  for (const [part, deg] of Object.entries(cad.pose)) {
+    const j = cad.joints[part], r = ring[part];
+    const Rc = rot(((a) => { const l = Math.hypot(...a); return a.map((x) => x / l); })(dir(Mc[part], j.axis)), deg, apply(Mc[part], j.pivot));
+    for (const m of [part, ...j.with]) Mc[m] = mul(Rc, Mc[m]);
+    const Ra = rot(dir(Ma[part], r.a).map((x) => x * r.sign), deg, apply(Ma[part], r.J));
+    for (const m of [part, ...r.limb]) Ma[m] = mul(Ra, Ma[m]);
+  }
+  for (const n of names) {
+    const i = idx(n); let e = 0;
+    for (let f = 0; f < S.nF; f++) if (S.labels[f] === i) for (let c = 0; c < 3; c++) {
+      const v = S.tri[3*f+c], p = [S.pos[3*v], S.pos[3*v+1], S.pos[3*v+2]], a = apply(Ma[n], p), b = apply(Mc[n], p);
+      e = Math.max(e, Math.hypot(a[0]-b[0], a[1]-b[1], a[2]-b[2]));
+    }
+    const lim = POSE_MM[name][n] ?? POSE_MM[name].all;
+    if (!(e <= lim)) bad.push(`${n} ${e.toFixed(1)} mm from the CAD pose (limit ${lim} mm)`);
+  }
+  assert.deepEqual(bad, [], bad.join("; "));
+});

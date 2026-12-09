@@ -12,6 +12,7 @@
 // axis runs through them, as in CAD.
 import { meshOf, soupVolume, loopKey } from "./export.js";
 
+const FORK = 0.5; // a fork's smaller cut is at least half as long as the bigger, and each faces out within 60° of the line
 const ROUND = 0.05; // a cut is round when its points' distance from their center varies by under 5% of the radius
 
 export function partJoint(S, pi, skip = new Set()) {
@@ -57,7 +58,15 @@ export function partJoint(S, pi, skip = new Set()) {
   const unit = (v) => { const l = Math.hypot(...v); return l > 1e-12 ? v.map((x) => x / l) : null; };
   const bs = stats(best.lp);
   let J = bs.c, n = unit(bs.nrm);
-  const pins = at.map((c) => stats(c.lp)).filter((s) => s.round);
+  let pins = at.map((c) => stats(c.lp)).filter((s) => s.round);
+  if (pins.length < 2) { // a fork: two cuts of about the same size, facing opposite ways on either side of the
+    // neighbor, turn only about the line through their centers, like a pin, even when the split leaves them ragged
+    const two = at.slice().sort((x, y) => y.len - x.len).slice(0, 2);
+    if (two.length === 2 && two[1].len >= FORK * two[0].len) {
+      const [a, b] = two.map((c) => stats(c.lp)), ax = unit(b.c.map((x, k) => x - a.c[k])), cos = (s) => { const u = unit(s.nrm); return u && ax ? u[0]*ax[0] + u[1]*ax[1] + u[2]*ax[2] : 0; };
+      if (Math.abs(cos(a)) >= FORK && Math.abs(cos(b)) >= FORK && cos(a) * cos(b) < 0) pins = [a, b];
+    }
+  }
   if (pins.length) { // hinge pin: pivot in the middle of the round cuts, axis through their centers
     J = [0, 1, 2].map((k) => pins.reduce((s, p) => s + p.c[k], 0) / pins.length);
     const ax = pins.length > 1 ? unit(pins[pins.length - 1].c.map((x, k) => x - pins[0].c[k])) : unit(pins[0].nrm);
@@ -68,9 +77,22 @@ export function partJoint(S, pi, skip = new Set()) {
     for (let o = 0; o < pm.nFaceVerts; o += 3) for (let k = 0; k < 3; k++) m[k] += v[o+k] / nv;
     n = unit(J.map((x, k) => x - m[k])) || [0, 0, 1];
   }
-  return { J, n, len: best.len, loop: best.lp, key: loopKey(best.lp), neighbor: best.nb, pin: pins.length > 1 };
+  return { J, n, axes: jointAxes(n, pins.length > 1), len: best.len, loop: best.lp, key: loopKey(best.lp), neighbor: best.nb, pin: pins.length > 1 };
 }
 
+// The axes a part turns about on its joint, as unit vectors: [n] on a hinge pin; on a free joint (a shoulder, a neck)
+// also the two swings: the model axis most square to n (models are built square to X, Y and Z, so a shoulder raises
+// the arm about Y and a hat tips forward about X), and the axis square to both. The gizmo's rings sit on these.
+function jointAxes(n, pin) {
+  if (pin) return [n];
+  let h = null, hl = -1;
+  for (const e of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+    const d = e[0]*n[0] + e[1]*n[1] + e[2]*n[2], p = e.map((x, k) => x - d * n[k]), l = Math.hypot(...p);
+    if (l > hl + 1e-9) { h = p.map((x) => x / l); hl = l; }
+  }
+  const t = [h[1]*n[2] - h[2]*n[1], h[2]*n[0] - h[0]*n[2], h[0]*n[1] - h[1]*n[0]]; // h x n
+  return [n, h, t];
+}
 function edgeOwner(S) { // directed edge a->b -> label of the face that has it
   const owner = new Map(), nV = S.nV;
   for (let f = 0; f < S.nF; f++) for (let e = 0; e < 3; e++) owner.set(S.tri[3*f+e] * nV + S.tri[3*f+(e+1)%3], S.labels[f]);
