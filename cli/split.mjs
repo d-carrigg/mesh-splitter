@@ -142,7 +142,7 @@ export function main(argv) {
   const base = path.join(path.dirname(file), S.name);
   const fit = o["fit-plate"] !== undefined;
   write(o.out ?? (outs || fit ? null : `${base}_parts.3mf`), () => core.parts3MF(S.name, soups(S, used)).out, log);
-  write(o.plates ?? (fit && !outs ? `${base}_plates.3mf` : null), () => plates(S, used, bed, log), log);
+  write(o.plates ?? (fit && !outs ? `${base}_plates.3mf` : null), () => plates(S, used, bed, log, fit), log);
   write(o.painted, () => core.painted3MF(S.name, S, (f) => S.parts[S.labels[f]].filament, S.tri === S.mesh0[1] ? S.source : null), log);
   write(o.merged, () => core.stlBinary(concat(soups(S, used).map((p) => p.soup))), log);
   write(o["save-session"], () => core.encodeSession(S, S.reps), log);
@@ -157,6 +157,7 @@ export function main(argv) {
 }
 
 // --cut "PART:AXIS=MM": the Cut tool. PART 1 is the piece below the plane, PART 2 the piece above.
+const CUT_BAD = "this cut can't leave both pieces solid here (it runs where a seam or an earlier cut meets it). Move it, or cut across another axis";
 function cut(S, spec, log) {
   const m = spec.match(/^(.+):\s*([xyzXYZ])\s*=\s*(-?[\d.]+)$/);
   if (!m) throw new Error(`--cut "${spec}": expected PART:AXIS=MM, such as "Body:z=120"`);
@@ -165,16 +166,17 @@ function cut(S, spec, log) {
   const ax = "xyz".indexOf(m[2].toLowerCase()), n = [0, 0, 0]; n[ax] = 1;
   const pl = { n, d: +m[3] }, name = S.parts[i].name;
   if (core.crossesSeam(S, i, pl)) throw new Error(`--cut "${spec}": the plane runs into a seam where ${name} meets another part, which would leave an uneven cut face. Move it clear of the seam`);
-  const k = core.planeCut(S, i, pl);
-  if (k < 0) throw new Error(`--cut "${spec}": the plane misses ${name}`);
+  const k = core.checkedCut(S, i, pl);
+  if (k === -1) throw new Error(`--cut "${spec}": the plane misses ${name}`);
+  if (k < 0) throw new Error(`--cut "${spec}": ${CUT_BAD}`);
   S.parts[i].name = `${name} 1`; S.parts[k].name = `${name} 2`;
   log(`Cut ${name} across ${m[2].toUpperCase()} at ${m[3]}`);
 }
 
 // The plates 3MF: each part on its own, laid flat and packed on plates (core.packPlates), with OrcaSlicer's X1C settings.
-function plates(S, used, bed, log) {
+function plates(S, used, bed, log, fit) {
   const pieces = soups(S, used), P = core.packPlates(pieces.map((p) => ({ v: p.soup, filament: p.filament })), bed);
-  if (P.left.length) throw new Error(`--plates: ${P.left.map((k) => pieces[k].name).join(", ")} fit${P.left.length > 1 ? "" : "s"} no plate: cut ${P.left.length > 1 ? "them" : "it"} with --cut, or use --fit-plate`);
+  if (P.left.length) throw new Error(`--plates: ${P.left.map((k) => pieces[k].name).join(", ")} fit${P.left.length > 1 ? "" : "s"} no plate: cut ${P.left.length > 1 ? "them" : "it"} with --cut${fit ? "" : ", or use --fit-plate"}`);
   const list = [];
   P.plates.forEach((pl, k) => pl.forEach((q) => list.push({ name: pieces[q.k].name, filament: pieces[q.k].filament, soup: core.placeSoup(pieces[q.k].soup, q.R, q.t), plate: k })));
   const top = Math.max(1, ...list.map((p) => p.filament));

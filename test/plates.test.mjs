@@ -144,3 +144,20 @@ test("project settings repeat the one filament for every slot the pieces use", (
   assert.deepEqual(s.filament_colour, ["#F2F2F2", "#00FF00", "#F2F2F2"]);
   assert.equal(s.layer_height, "0.2");
 });
+
+test("a cut never loses material: one whose cut faces can't be made right is undone", () => {
+  // a ring cut into a top and a bottom half, then across through that cut
+  const R = 120, r = 25, nu = 48, nv = 16, out = [];
+  const P = (i, j) => { const u = 2 * Math.PI * i / nu, v = 2 * Math.PI * j / nv; return [(R + r * Math.cos(v)) * Math.cos(u), (R + r * Math.cos(v)) * Math.sin(u), r * Math.sin(v)]; };
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) out.push(...P(i, j), ...P(i + 1, j), ...P(i + 1, j + 1), ...P(i, j), ...P(i + 1, j + 1), ...P(i, j + 1));
+  const soup = Float32Array.from(out), S = core.newSplit("ring", { pos: soup, tri: core.soupIndex(soup), source: { type: "stl" } });
+  S.labels.fill(1); S.parts.push(core.newPart(S, { name: "Ring" }));
+  const total = () => { let t = 0; for (let i = 1; i < S.parts.length; i++) if (core.partCounts(S)[i]) t += core.soupVolume(core.closedPart(S, i)); return t; };
+  const v0 = total();
+  assert.ok(core.checkedCut(S, 1, { n: [0, 0, 1], d: 0.5 }) > 0);
+  for (const [i, pl] of [[1, { n: [1, 0, 0], d: 7 }], [2, { n: [1, 0, 0], d: -5 }], [1, { n: [0, 1, 0], d: 4 }]]) {
+    const nF = S.nF, k = core.checkedCut(S, i, pl);
+    if (k < 0) assert.equal(S.nF, nF, "a refused cut leaves the mesh as it was");
+    assert.ok(Math.abs(total() - v0) < v0 * 1e-4, `volume ${total()} vs ${v0}`);
+  }
+});

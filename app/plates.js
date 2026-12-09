@@ -5,6 +5,8 @@
 // A bed is { w, d, h, exclude: [[x0, y0, x1, y1]] } in mm (an X1: 256 x 256 x 250, its purge corner left out).
 import { buildGraph } from "./graph.js";
 import { newPart } from "./parts.js";
+import { closedPart, soupVolume } from "./export.js";
+import { weld, soupIndex } from "./mesh.js";
 
 export const X1_BED = { w: 256, d: 256, h: 250, exclude: [[0, 0, 18, 28]] };
 export const EDGE = 5; // mm kept clear at the bed's edges (brim, skirt)
@@ -66,6 +68,30 @@ export function planeCut(S, i, pl, opts = {}) {
   S.pos = new Float32Array(pos); S.tri = Uint32Array.from(tri); S.nV = S.pos.length / 3; S.nF = S.tri.length / 3;
   S.G = buildGraph(S.pos, S.tri);
   return k;
+}
+
+// planeCut, kept only when it makes solid pieces: part i's two pieces close up and, with the parts that touch it, add
+// up to the same volume as before. A cut whose cut faces can't be made right (across a seam that isn't quite flat, a
+// ring or a frame cut both ways, a piece with cut faces all round) is undone, and -2 returned. Else as planeCut.
+export function checkedCut(S, i, pl, opts = {}) {
+  const near = new Set(), nV = S.nV, lab = new Map();
+  for (let f = 0; f < S.nF; f++) for (let c = 0; c < 3; c++) lab.set(S.tri[3*f+c] * nV + S.tri[3*f+(c+1)%3], S.labels[f]);
+  for (let f = 0; f < S.nF; f++) if (S.labels[f] === i) for (let c = 0; c < 3; c++) { const o = lab.get(S.tri[3*f+(c+1)%3] * nV + S.tri[3*f+c]); if (o > 0 && o !== i) near.add(o); }
+  const vol = (ids) => ids.reduce((t, j) => { const v = closedPart(S, j); return t + (v ? soupVolume(v) : 0); }, 0);
+  const save = { pos: S.pos, tri: S.tri, labels: S.labels, G: S.G, nV: S.nV, nF: S.nF, parts: JSON.parse(JSON.stringify(S.parts)) };
+  const v0 = vol([i, ...near]);
+  const k = planeCut(S, i, pl, opts); if (k < 0) return k;
+  const whole = (j) => {
+    const v = closedPart(S, j); if (!v || soupVolume(v) <= 0) return false;
+    const w = weld(v, soupIndex(v)), e = new Map();
+    for (let f = 0; f < w.tri.length; f += 3) for (let c = 0; c < 3; c++) { const a = w.tri[f+c], b = w.tri[f+(c+1)%3]; if (a !== b) { const key = a * 1e7 + b; e.set(key, (e.get(key) || 0) + 1); } }
+    for (const [key, n] of e) { const a = Math.floor(key / 1e7), b = key - a * 1e7; if ((e.get(b * 1e7 + a) || 0) !== n || n > 1) return false; }
+    return true;
+  };
+  const v1 = vol([i, k, ...near]);
+  if (Math.abs(v1 - v0) <= Math.max(1, 1e-4 * Math.abs(v0)) && whole(i) && whole(k)) return k;
+  Object.assign(S, save);
+  return -2;
 }
 
 // Whether plane pl runs into one of part i's seams (where it meets another part) that isn't flat. A flat seam (an
@@ -324,8 +350,8 @@ export function splitToFit(S, bed = X1_BED, opts = {}) {
     while (queue.length && guard++ < 48) {
       const cur = queue.shift();
       if (partFits(S, cur, bed, M(cur))) continue;
-      const c = bestCut(S, cur, bed, reach, M(cur));
-      const k = c ? planeCut(S, cur, c.plane) : -1;
+      let c = null, k = -1;
+      for (const cand of bestCuts(S, cur, bed, reach, M(cur))) { k = checkedCut(S, cur, cand.plane); if (k >= 0) { c = cand; break; } if (k === -1) break; }
       if (k < 0) { left.push(cur); continue; }
       cuts.push({ part: cur, piece: k, plane: c.plane });
       job.pieces.push(k); queue.push(cur, k);
@@ -339,10 +365,10 @@ export function splitToFit(S, bed = X1_BED, opts = {}) {
   }
   return { cuts, left: [...new Set(left)].filter((j) => !partFits(S, j, bed, M(j))) };
 }
-// The plane that cuts the first piece off part i: across its longest axis, where the piece below fits the bed and
-// enough length is left for the rest, at the shortest outline with room for a pin. null if none.
-function bestCut(S, i, bed, reach, M) {
-  const v = partPoints(S, i, null); if (!v.length) return null;
+// Planes that cut the first piece off part i: across its longest axis, where the piece below fits the bed and
+// enough length is left for the rest, at the shortest outline with room for a pin, best first.
+function bestCuts(S, i, bed, reach, M) {
+  const v = partPoints(S, i, null); if (!v.length) return [];
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let k = 0; k < v.length; k += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], v[k+c]); hi[c] = Math.max(hi[c], v[k+c]); }
   const axes = [0, 1, 2].sort((a, b) => (hi[b] - lo[b]) - (hi[a] - lo[a])), sv = seamVerts(S, i), [W, D] = room(bed);
@@ -353,7 +379,7 @@ function bestCut(S, i, bed, reach, M) {
     // the first cut leaves at most (pieces - 1) x reach for the rest, and no piece thinner than MIN_PIECE
     const t0 = Math.max(lo[ax] + MIN_PIECE, hi[ax] - (pieces - 1) * reach), t1 = Math.min(hi[ax] - MIN_PIECE, lo[ax] + reach);
     if (t1 < t0) return [];
-    const step = Math.max(1, (t1 - t0) / 200), cand = [];
+    const step = Math.max(1, (t1 - t0) / 80), cand = [];
     for (let t = t0; t <= t1 + 1e-9; t += step) {
       const loops = section(S, i, { n, d: t }); if (!loops.length) continue;
       const big = loops.reduce((m, l) => (Math.abs(l.area) > Math.abs(m.area) ? l : m)), outs = loops.filter((l) => Math.sign(l.area) === Math.sign(big.area));
@@ -364,14 +390,16 @@ function bestCut(S, i, bed, reach, M) {
     const even = lo[ax] + L / pieces, score = (c) => c.len * (1 + (0.3 * Math.abs(c.t - even)) / L);
     return cand.sort((a, b) => score(a) - score(b)).slice(0, 40).map((c) => ({ ...c, ax, n }));
   });
-  // best: the piece below fits the bed; else (too big in two directions) it fits across this direction, and is cut
-  // again across another
-  for (const cs of plans) for (const c of cs) if (TURNS.some((R) => fitsIn(footprint(under(c.ax, c.t), R), bed))) return { plane: { n: c.n, d: c.t }, axis: c.ax };
+  // best: the piece below fits the bed; else (too big in two directions) it fits across this direction, which is one
+  // that's too long, and is cut again across another. A few of each, in order, for checkedCut to try.
+  const out = [], plane = (c) => ({ plane: { n: c.n, d: c.t }, axis: c.ax });
+  for (const cs of plans) for (const c of cs) if (out.length < 6 && TURNS.some((R) => fitsIn(footprint(under(c.ax, c.t), R), bed))) out.push(plane(c));
   for (const cs of plans) for (const c of cs) {
+    if (out.length >= 12 || hi[c.ax] - lo[c.ax] <= Math.min(W, D)) continue;
     const p = under(c.ax, c.t); let a = Infinity, b = -Infinity; for (let k = c.ax; k < p.length; k += 3) { a = Math.min(a, p[k]); b = Math.max(b, p[k]); }
-    if (b - a <= Math.min(W, D)) return { plane: { n: c.n, d: c.t }, axis: c.ax };
+    if (b - a <= Math.min(W, D)) out.push(plane(c));
   }
-  return null;
+  return out;
 }
 
 // ---------------------------------------------------------------- plates
@@ -395,10 +423,11 @@ export function packPlates(pieces, bed = X1_BED) {
     for (const o of pl) if (x0 < o.x + o.w + GAP && x0 + w + GAP > o.x && y0 < o.y + o.d + GAP && y0 + d + GAP > o.y) return false;
     return true;
   };
-  const spots = (pl) => { // candidate corners: the bed's corner, and right of / behind each placed piece
-    const s = [[EDGE, EDGE]];
-    for (const [a, b, c, e] of bed.exclude || []) s.push([c + GAP, EDGE], [EDGE, e + GAP]);
-    for (const o of pl) s.push([o.x + o.w + GAP, o.y], [o.x, o.y + o.d + GAP], [EDGE, o.y + o.d + GAP], [o.x + o.w + GAP, EDGE]);
+  const spots = (pl) => { // candidate corners: every pairing of the edges' and placed pieces' x and y, lowest first
+    const xs = new Set([EDGE]), ys = new Set([EDGE]);
+    for (const [, , c, e] of [...(bed.exclude || []), TOWER]) { xs.add(c + GAP); ys.add(e + GAP); }
+    for (const o of pl) { xs.add(o.x); xs.add(o.x + o.w + GAP); ys.add(o.y); ys.add(o.y + o.d + GAP); }
+    const s = []; for (const y of ys) for (const x of xs) s.push([x, y]);
     return s.sort((p, q) => p[1] - q[1] || p[0] - q[0]);
   };
   for (const it of todo) {

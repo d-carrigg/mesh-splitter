@@ -210,7 +210,7 @@ const newPart = (o = {}) => core.newPart(S, o);
 const dropEmptyParts = () => core.dropEmptyParts(S);
 const partCounts = () => core.partCounts(S);
 
-function snapshot() { return { labels: S.labels.slice(), parts: JSON.parse(JSON.stringify(S.parts)), conns: JSON.parse(JSON.stringify(S.conns || [])), keys: S.parts.map(rowKey), active: S.active, mesh: [S.pos, S.tri, S.G] }; }
+function snapshot() { return { printAs: S.printAs, labels: S.labels.slice(), parts: JSON.parse(JSON.stringify(S.parts)), conns: JSON.parse(JSON.stringify(S.conns || [])), keys: S.parts.map(rowKey), active: S.active, mesh: [S.pos, S.tri, S.G] }; }
 function pushUndo(snap = snapshot()) {
   S.hist.past.push(snap); S.hist.future = [];
   if (S.hist.past.length > 40) S.hist.past.shift();
@@ -219,6 +219,7 @@ function travel(from, to, msg) {
   const u = from.pop(); if (!u) return;
   to.push(snapshot());
   S.labels = u.labels; S.parts = u.parts; S.conns = u.conns || []; S.active = u.active;
+  if (u.printAs && u.printAs !== S.printAs) setPrintAs(u.printAs); // Split to fit and Cut switch to Parts
   u.keys?.forEach((k, i) => rowKeys.set(u.parts[i], k)); // undo/redo keeps each part's row, so only real changes animate
   if (u.mesh && u.mesh[1] !== S.tri) setMesh(...u.mesh); // undo/redo across a boundary smoothing
   afterEdit(msg);
@@ -3762,6 +3763,12 @@ function fitState() {
   return fitCache;
 }
 // Pieces print on plates when the model prints as separate parts and, put together, doesn't fit the bed.
+// Pieces print apart (Parts). A model that printed as One part keeps its one filament on every piece.
+function printApart() {
+  if (S.printAs === "parts") return;
+  if (S.printAs === "one") { const f = S.source?.orca?.filaments?.[0] || 1; for (const p of S.parts.slice(1)) p.filament = f; }
+  setPrintAs("parts");
+}
 const platesOn = () => !!S.G && S.printAs === "parts" && !fitState().whole;
 let fitHidden = ""; // the model whose Split to fit bar was closed
 
@@ -3781,8 +3788,9 @@ function splitFit() {
   const fresh = [];
   for (const s of seams()) if (!has.has(s) && !connGate(s)) fresh.push(...connNew(s));
   const w = withoutClashes([...S.conns, ...fresh], fresh); S.conns = w.list; added = fresh.length - w.dropped;
+  if (!r.cuts.length && S.parts.length === before.parts.length && !added && S.printAs === "parts") { status("Split to fit: nothing left to cut"); setView("plates"); return; }
   pushUndo(before);
-  if (S.printAs !== "parts") setPrintAs("parts");
+  printApart();
   afterEdit();
   const P = packed();
   const msg = `Split to fit: ${plural(P.pieces.length, "piece")} on ${plural(P.plates.length, "plate")}` +
@@ -3852,8 +3860,9 @@ function cutPart(i, ax, t) {
   const pl = cutPlaneOf(i, ax, t);
   if (core.crossesSeam(S, i, pl, cutSeamVerts(i))) { status(CUT_CROSS); return; }
   const before = snapshot(), name = S.parts[i].name;
-  const k = core.planeCut(S, i, pl);
-  if (k < 0) { status(`The plane misses ${name}: move it across the part`); return; }
+  const k = core.checkedCut(S, i, pl);
+  if (k === -1) { status(`The plane misses ${name}. Move it across the part.`); return; }
+  if (k < 0) { status(`This cut can't leave both pieces of ${name} solid here. It runs where a seam or an earlier cut meets it. Move it, or cut across another axis.`); return; }
   setMesh(S.pos, S.tri, S.G);
   S.parts[i].name = `${name} 1`; S.parts[k].name = `${name} 2`;
   // connectors: the new seam gets its own, and a seam of the part whose connectors the cut broke gets new ones
@@ -3870,7 +3879,7 @@ function cutPart(i, ax, t) {
   }
   const w = withoutClashes([...S.conns, ...add], add); S.conns = w.list; const nAdd = add.length - w.dropped;
   pushUndo(before);
-  if (S.printAs !== "parts") setPrintAs("parts");
+  printApart();
   S.active = k;
   afterEdit(`Cut ${name} in two${nAdd ? `, with ${plural(nAdd, "connector")}` : ", with no room for a connector"}. Undo (Ctrl+Z) to move the cut`);
 }
@@ -3924,6 +3933,7 @@ function drawPlates(fresh = false) {
   camera.layers.set(platesView ? 1 : 0);
   if (!platesView) { render(); return; }
   const P = packed(), bed = theBed(), n = P.plates.length, g = new THREE.Group(), box = [Infinity, Infinity, 0, -Infinity, -Infinity, 40];
+  let top = 0;
   P.plates.forEach((pl, k) => {
     const [ox, oy] = core.plateOrigin(k, n, bed);
     const base = new THREE.Mesh(new THREE.PlaneGeometry(bed.w, bed.d), new THREE.MeshStandardMaterial({ color: 0x3E3E45, roughness: 0.95, metalness: 0 }));
@@ -3942,6 +3952,7 @@ function drawPlates(fresh = false) {
     lbl.position.set(ox + bed.w * 0.25, oy - bed.w * 0.045, 0); g.add(lbl);
     for (const o of pl) {
       const pc = P.pieces[o.k], v = core.placeSoup(pc.soup, o.R, [o.t[0] + ox, o.t[1] + oy, o.t[2]]);
+      for (let q = 2; q < v.length; q += 3) top = Math.max(top, v[q]);
       const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(v, 3)); geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: byFilament ? filColor(pc.filament) : pc.color, roughness: 0.7, metalness: 0, flatShading: true }));
       g.add(m);
@@ -3951,9 +3962,10 @@ function drawPlates(fresh = false) {
   g.traverse((o) => o.layers.set(1));
   platesGroup = g; scene.add(g);
   if (fresh || !platesKey) { // from the front, looking down on the plates
-    const c = new V3((box[0] + box[3]) / 2, (box[1] + box[4]) / 2, 0), d = Math.hypot(box[3] - box[0], box[4] - box[1]);
-    const vf = (camera.fov * Math.PI) / 360, hf = Math.atan(Math.tan(vf) * camera.aspect); // fit the width too, in a narrow view
-    const dist = 1.12 * Math.max((box[3] - box[0]) / 2 / Math.tan(hf), (box[4] - box[1]) / 2 / Math.tan(vf));
+    // the plates and the tallest piece standing on them, in a wide or a narrow view
+    const c = new V3((box[0] + box[3]) / 2, (box[1] + box[4]) / 2, top / 2), d = Math.hypot(box[3] - box[0], box[4] - box[1], top);
+    const vf = (camera.fov * Math.PI) / 360, hf = Math.atan(Math.tan(vf) * camera.aspect);
+    const dist = 0.8 * (d / 2) / Math.sin(Math.min(vf, hf));
     controls.target.copy(c); camera.position.copy(c).add(new V3(0, -0.5, 0.866).multiplyScalar(dist));
     camera.near = d / 1000; camera.far = d * 20; camera.updateProjectionMatrix(); controls.update(); render();
   }
