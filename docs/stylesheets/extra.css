@@ -91,3 +91,8 @@
 .md-source__facts {
   opacity: 0.7;
 }
+
+/* Three cards per row on wide screens, so the home page's three-card grids have no orphan. */
+@media screen and (min-width: 60em) {
+  .md-typeset .grid.cards { grid-template-columns: repeat(3, 1fr); }
+}
