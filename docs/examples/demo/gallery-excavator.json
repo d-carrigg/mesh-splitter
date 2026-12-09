@@ -1,0 +1,84 @@
+{
+ "assets": "examples/excavator",
+ "model": "excavator.stl",
+ "out": null,
+ "shots": "docs/examples/img",
+ "viewport": {
+  "width": 1300,
+  "height": 900
+ },
+ "camera": {
+  "az": -40,
+  "el": 18,
+  "dist": 0.85,
+  "lift": 0
+ },
+ "css": "#view > :not(canvas) { visibility: hidden !important }",
+ "steps": [
+  {
+   "do": "load"
+  },
+  {
+   "do": "session",
+   "file": "excavator.split.json"
+  },
+  {
+   "do": "script",
+   "file": "gallery.js"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Tracks\": \"#35383d\", \"House\": \"#f2a900\", \"Boom\": \"#f2a900\", \"Stick\": \"#f2a900\", \"Bucket\": \"#4a4e55\"}); G.follow([\"Boom\", \"Stick\", \"Bucket\"], \"House\"); G.follow([\"Stick\", \"Bucket\"], \"Boom\"); G.follow(\"Bucket\", \"Stick\");  G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "excavator-model",
+   "clip": "#view"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Tracks\": \"#35383d\", \"House\": \"#f2a900\", \"Boom\": \"#f2a900\", \"Stick\": \"#f2a900\", \"Bucket\": \"#4a4e55\"}); G.follow([\"Boom\", \"Stick\", \"Bucket\"], \"House\"); G.follow([\"Stick\", \"Bucket\"], \"Boom\"); G.follow(\"Bucket\", \"Stick\"); G.rotate('House',[0,0,1],30); G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "excavator-cab-turn",
+   "clip": "#view"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Tracks\": \"#35383d\", \"House\": \"#f2a900\", \"Boom\": \"#f2a900\", \"Stick\": \"#f2a900\", \"Bucket\": \"#4a4e55\"}); G.follow([\"Boom\", \"Stick\", \"Bucket\"], \"House\"); G.follow([\"Stick\", \"Bucket\"], \"Boom\"); G.follow(\"Bucket\", \"Stick\"); G.rotate('Boom',[1,0,0],-14); G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "excavator-boom-up",
+   "clip": "#view"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Tracks\": \"#35383d\", \"House\": \"#f2a900\", \"Boom\": \"#f2a900\", \"Stick\": \"#f2a900\", \"Bucket\": \"#4a4e55\"}); G.follow([\"Boom\", \"Stick\", \"Bucket\"], \"House\"); G.follow([\"Stick\", \"Bucket\"], \"Boom\"); G.follow(\"Bucket\", \"Stick\"); G.rotate('Bucket',[1,0,0],55); G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "excavator-bucket-curl",
+   "clip": "#view"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Tracks\": \"#35383d\", \"House\": \"#f2a900\", \"Boom\": \"#f2a900\", \"Stick\": \"#f2a900\", \"Bucket\": \"#4a4e55\"}); G.follow([\"Boom\", \"Stick\", \"Bucket\"], \"House\"); G.follow([\"Stick\", \"Bucket\"], \"Boom\"); G.follow(\"Bucket\", \"Stick\"); G.rotate('House',[0,0,1],30); G.rotate('Boom',[1,0,0],-14); G.rotate('Bucket',[1,0,0],55); G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "excavator-dig",
+   "clip": "#view"
+  },
+  {
+   "do": "eval",
+   "js": "G.reset(); G.colors({\"Tracks\": \"#35383d\", \"House\": \"#f2a900\", \"Boom\": \"#f2a900\", \"Stick\": \"#f2a900\", \"Bucket\": \"#4a4e55\"}); G.follow([\"Boom\", \"Stick\", \"Bucket\"], \"House\"); G.follow([\"Stick\", \"Bucket\"], \"Boom\"); G.follow(\"Bucket\", \"Stick\"); G.scale('Bucket',130); G.quiet()"
+  },
+  {
+   "do": "shot",
+   "name": "excavator-big-bucket",
+   "clip": "#view"
+  }
+ ]
+}

@@ -57,9 +57,9 @@ jobs:
         run: |
           uv run mesh-splitter split examples/robot/robot.stl --auto 16 -o build/robot16.3mf
           uv run mesh-splitter split examples/rocket/rocket.stl -o build/rocket.3mf
-          uv run python -c "import trimesh; m=trimesh.load('examples/bear/bear.stl'); m.invert(); m.export('build/bear_inside_out.stl')"
-          uv run mesh-splitter split build/bear_inside_out.stl --seeds examples/bear/bear.seeds.json -o build/bear.3mf
+          uv run python -c "import trimesh; m=trimesh.load('examples/snowman/snowman.stl'); m.invert(); m.export('build/snowman_inside_out.stl')"
+          uv run mesh-splitter split build/snowman_inside_out.stl --seeds examples/snowman/snowman.seeds.json -o build/snowman.3mf
           cd plugin
           uv run python verify_3mf.py ../build/robot16.3mf --parts 16
           uv run python verify_3mf.py ../build/rocket.3mf --parts 7
-          uv run python verify_3mf.py ../build/bear.3mf --parts 9
+          uv run python verify_3mf.py ../build/snowman.3mf --parts 8

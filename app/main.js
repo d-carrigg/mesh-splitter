@@ -608,6 +608,12 @@ function carryMat(l, j) {
   return M.multiply(new THREE.Matrix4().makeTranslation(d.x, d.y, d.z));
 }
 function leaderOf(i) { const f = S.parts[i]?.follow; return f ? S.parts.findIndex((q, j) => j > 0 && q.uid === f.to) : -1; }
+// i and every part that moves with it, directly or through another follower
+function groupOf(i) {
+  const g = new Set([i]);
+  for (let grew = true; grew;) { grew = false; for (const j of [...g]) for (const f of followersOf(j)) if (!g.has(f)) { g.add(f); grew = true; } }
+  return g;
+}
 function followersOf(i) { const u = S.parts[i]?.uid; return u ? S.parts.map((q, j) => (j > 0 && q.follow?.to === u ? j : -1)).filter((j) => j > 0) : []; }
 function setXfMatrix(j, M) {
   const x = ensureXf(j), pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
@@ -2609,31 +2615,32 @@ function soupPCA(v) {
   return { mean: m, axes: eig3(C) };
 }
 
-// body: pick the cut toward the rest of the model (rotate on joint), not just the longest: cuts to parts that hang
-// off this one (what it carries, holds or reaches for) are skipped, and of the rest the cut to the biggest neighbor that
-// is bigger than this part wins (an arm's shoulder, not its wrist); with none bigger, the longest. Without body
-// (Replace), the longest cut.
+// body: the cut the part turns about (core.partJoint: the cut toward the heavy side of the model, its pivot on a hinge
+// pin when there is one). Cuts to parts that hang off this one (what it carries, holds or reaches for) are skipped.
+// Without body (Replace), the longest cut.
 function partJoint(pi, body = false) {
   const pm = meshOf((l) => l === pi);
   if (!pm) return null;
   const P = (v) => new THREE.Vector3(S.pos[3*v], S.pos[3*v+1], S.pos[3*v+2]);
-  let best = null, bestLen = -1, loops = pm.loopList;
-  if (body && loops.length > 1) {
-    const tw = twinLabels(fullHash()), nV = S.nV, cnt = partCounts(), u = S.parts[pi].uid;
-    const skip = new Set([pi, 0, ...followersOf(pi)]);
-    if (u) S.parts.forEach((q, j) => { if (j > 0 && (q.hold?.a === u || q.hold?.b === u)) skip.add(j); });
-    if (reachOf(pi) > 0) skip.add(reachOf(pi));
-    const nbOf = (lp) => { const m = new Map(); for (const [a, b] of lp) { const n = tw.get(b * nV + a); if (n !== undefined) m.set(n, (m.get(n) || 0) + 1); } return [...m].sort((x, y) => y[1] - x[1])[0]?.[0] ?? -1; };
-    const ok = loops.map((lp) => [lp, nbOf(lp)]).filter(([, n]) => n >= 0 && !skip.has(n));
-    const big = ok.filter(([, n]) => (cnt[n] || 0) > (cnt[pi] || 0)); // toward the body: a neighbor bigger than this part
-    if (big.length) { const top = Math.max(...big.map(([, n]) => cnt[n])); loops = big.filter(([, n]) => cnt[n] === top).map(([lp]) => lp); }
-    else if (ok.length) loops = ok.map(([lp]) => lp);
+  const pca = soupPCA(pm.verts.slice(0, pm.nFaceVerts));
+  if (body && pm.loopList.length) {
+    const group = groupOf(pi), skip = new Set();
+    for (const g of group) {
+      const u = S.parts[g].uid;
+      if (u) S.parts.forEach((q, j) => { if (j > 0 && (q.hold?.a === u || q.hold?.b === u || q.reach?.to === u)) skip.add(j); });
+      if (reachOf(g) > 0) skip.add(reachOf(g));
+    }
+    const j = core.partJoint(S, pi, skip, group);
+    if (!j) return null; // it and what moves with it are the whole piece: no cut left to turn on
+    if (j.hub) return { J: new THREE.Vector3(...j.center), n: new THREE.Vector3(0, 0, 1), pca, verts: pm.verts, nv: pm.nFaceVerts, loopLen: j.len, loopKey: j.key, nb: 0, pin: false, hub: true, group,
+      axes: [[0, 0, 1], [1, 0, 0], [0, 1, 0]].map((a) => new THREE.Vector3(...a)) }; // the root: turns about its middle on the model axes
+    return { J: new THREE.Vector3(...j.J), n: new THREE.Vector3(...j.n), pca, verts: pm.verts, nv: pm.nFaceVerts, loopLen: j.len, loopKey: j.key, nb: j.neighbor, pin: j.pin, group, axes: j.axes.map((a) => new THREE.Vector3(...a)) };
   }
-  for (const loop of loops) {
+  let best = null, bestLen = -1;
+  for (const loop of pm.loopList) {
     let len = 0; for (const [a, b] of loop) len += P(a).distanceTo(P(b));
     if (len > bestLen) { bestLen = len; best = loop; }
   }
-  const pca = soupPCA(pm.verts.slice(0, pm.nFaceVerts));
   if (!best) { // no cut (whole shell): attach at the bottom
     const b = partBox(pi);
     return { J: new THREE.Vector3((b[0]+b[3])/2, (b[1]+b[4])/2, b[2]), n: new THREE.Vector3(0, 0, -1), pca, verts: pm.verts, nv: pm.nFaceVerts };
@@ -2903,7 +2910,7 @@ function syncGizmo() {
   if (sf) { gzSync = true; gzProxy.quaternion.copy(sf.q); gzProxy.scale.set(1, 1, 1); gzProxy.updateMatrixWorld(); gzSync = false; }
   gizmo.setMode(gzMode);
   gizmo.setSpace(gzMode === "scale" || jf || sf ? "local" : "world");
-  gizmo.showX = gizmo.showZ = !jf; // on a joint only the ring about the joint axis (local Y) is offered
+  gizmo.showX = gizmo.showZ = !jf?.pin; // on a hinge pin only the ring about the pin (local Y); a free joint also swings
   gizmo.showY = !sf; // sliding on the joint: no handle off the cut's plane
   if (gzMode === "translate" && gzSlide === "plate") gizmo.showZ = false; // on the plate: no up/down handle
   showJointAxis(jf || sf);
@@ -2937,8 +2944,14 @@ function jointFrame(i) {
   const pj = bodyJoint(i);
   if (!pj?.loopLen) return null; // no cut: plain world-axis rotation
   const M = xfMatrix(S.parts[i]) || new THREE.Matrix4();
-  const J = pj.J.clone().applyMatrix4(M), n = pj.n.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(M)).normalize();
-  return { J, n, q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n), len: pj.loopLen / Math.PI * 0.75 };
+  const N = new THREE.Matrix3().getNormalMatrix(M), J = pj.J.clone().applyMatrix4(M), n = pj.n.clone().applyMatrix3(N).normalize();
+  // The gizmo frame: local Y on n (the twist ring); on a free joint local X and Z on the two swing axes (core.partJoint).
+  let q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+  if (pj.axes?.length === 3) {
+    const h = pj.axes[1].clone().applyMatrix3(N); h.addScaledVector(n, -h.dot(n)).normalize();
+    q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(h, n, h.clone().cross(n)));
+  }
+  return { J, n, q, len: pj.loopLen / Math.PI * 0.75, nb: pj.nb, pin: pj.pin, group: pj.group };
 }
 const jointAxis = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 1, 0)]),
   new THREE.LineDashedMaterial({ color: 0xffa000, dashSize: 0.06, gapSize: 0.04, depthTest: false, transparent: true }));
@@ -2967,13 +2980,27 @@ function setGizmo(mode) {
   syncGizmo();
 }
 document.querySelectorAll("#gzModes [data-gz]").forEach((b) => (b.onclick = () => setGizmo(b.dataset.gz)));
+// Turning part i on its joint carries what hangs off it, as with real parts: every part past the joint (away from the
+// body side, neighbor nb) that doesn't move with something yet now moves with the part it hangs from. Part of the
+// drag's undo step. Never makes a loop (a part that i already moves with stays put).
+function carryLimb(i, nb, group) {
+  const added = [], reached = new Set([...group].map(reachOf));
+  for (const [j, l] of core.limbOf(S, i, nb, group)) {
+    if (S.parts[j].follow || S.parts[j].hold || reachOf(j) > 0 || reached.has(j)) continue;
+    let k = l, loop = false; for (let n = 0; k > 0 && n < S.parts.length; n++) { if (k === j) { loop = true; break; } k = leaderOf(k); }
+    if (loop) continue;
+    S.parts[j].follow = { to: uidOf(l), rel: carryMat(l, j).invert().multiply(baseMat(j)).toArray() };
+    added.push(S.parts[j].name);
+  }
+  if (added.length) status(`${added.join(", ")} ${added.length > 1 ? "move" : "moves"} with ${S.parts[i].name} (Move with on each part's card)`);
+}
 gizmo.addEventListener("dragging-changed", (e) => {
   controls.enabled = !e.value;
   const i = S.active;
   if (e.value) {
     gzSnap = snapshot(); const x = ensureXf(i);
     const jf = gizmo.mode === "rotate" && gzJointOn && i > 0 ? jointFrame(i) : null;
-    gzJoint = jf && { ...jf, q0: gzProxy.quaternion.clone(), r0: new THREE.Quaternion().setFromEuler(new THREE.Euler(...x.r.map((d) => d * Math.PI / 180), "XYZ")),
+    gzJoint = jf && { ...jf, carry: true, q0: gzProxy.quaternion.clone(), r0: new THREE.Quaternion().setFromEuler(new THREE.Euler(...x.r.map((d) => d * Math.PI / 180), "XYZ")),
       p0: new THREE.Vector3(...x.c).add(new THREE.Vector3(...x.t)) };
     return;
   }
@@ -2984,10 +3011,13 @@ gizmo.addEventListener("dragging-changed", (e) => {
 gizmo.addEventListener("objectChange", () => {
   const i = S.active; if (gzSync || i <= 0 || !S.parts[i]) return;
   const x = ensureXf(i), r2d = 180 / Math.PI;
-  if (gzJoint) { // keep only the twist about the joint axis, then rotate the part about the joint's center
+  if (gzJoint) { // rotate the part about the joint's center: any way on a free joint, only about the pin on a hinge
     const d = gzProxy.quaternion.clone().multiply(gzJoint.q0.clone().invert()), n = gzJoint.n;
-    const tw = new THREE.Quaternion(n.x * (d.x*n.x + d.y*n.y + d.z*n.z), n.y * (d.x*n.x + d.y*n.y + d.z*n.z), n.z * (d.x*n.x + d.y*n.y + d.z*n.z), d.w);
+    const tw = gzJoint.pin ? new THREE.Quaternion(n.x * (d.x*n.x + d.y*n.y + d.z*n.z), n.y * (d.x*n.x + d.y*n.y + d.z*n.z), n.z * (d.x*n.x + d.y*n.y + d.z*n.z), d.w) : d;
     if (tw.lengthSq() < 1e-12) tw.identity(); else tw.normalize();
+    if (gzJoint.carry) { // the parts past the joint join on the first real turn (over 1°): a click alone links nothing
+      if (Math.abs(tw.w) > Math.cos(1 * Math.PI / 360)) tw.identity(); else { gzJoint.carry = false; carryLimb(i, gzJoint.nb, gzJoint.group); }
+    }
     const e = new THREE.Euler().setFromQuaternion(tw.clone().multiply(gzJoint.r0), "XYZ");
     const p = gzJoint.p0.clone().sub(gzJoint.J).applyQuaternion(tw).add(gzJoint.J);
     x.r = [e.x, e.y, e.z].map((v) => +(v * r2d).toFixed(2));

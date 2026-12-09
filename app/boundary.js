@@ -103,18 +103,20 @@ export function snapCreases(S, mask = null, smooth = DEFAULTS.smooth) {
 // inside a CUT_RINGS-vertex band, and the boundary is re-drawn as the iso-line where the two strongest labels tie
 // (marching triangles). Faces it crosses are split along it, so the mesh gains vertices and faces; the surface itself
 // is unchanged. A crossing is clamped to [CUT_T, 1-CUT_T] along its edge to avoid slivers. Faces at a junction of
-// three parts get a centroid vertex. A face sharing an edge it would cut with a face that may not change (outside
+// three parts get a centroid vertex. Seed faces stay whole and keep their part. A face sharing an edge it would cut with a face that may not change (outside
 // the mask) stays whole, so no T-junctions are made. mask: only these faces may change. Returns faces split; when
 // it is not 0, S.pos/S.tri/S.G are new arrays (callers that display the mesh rebuild it).
 const CUT_RINGS = 8, CUT_ITERS = 30, CUT_T = 0.15, CUT_SIGMA = 25;
 export function smoothCut(S, mask = null) {
   const { pos, tri, nV, nF } = S, L = S.labels;
+  const seed = new Uint8Array(nF); // a face the user put a seed on keeps its part
+  for (const p of S.parts) for (const f of p.seeds) if (f >= 0 && f < nF) seed[f] = 1;
   const vfS = new Int32Array(nV + 1);
   for (let i = 0; i < tri.length; i++) vfS[tri[i] + 1]++;
   for (let v = 0; v < nV; v++) vfS[v + 1] += vfS[v];
   const vf = new Int32Array(tri.length), fill = vfS.slice(0, nV);
   for (let i = 0; i < tri.length; i++) vf[fill[tri[i]]++] = (i / 3) | 0;
-  const ok = (f) => !mask || mask[f];
+  const ok = (f) => (!mask || mask[f]) && !seed[f];
   // band: free vertices (every face around them may change) within CUT_RINGS rings of a mixed-label vertex
   const free = new Uint8Array(nV), ring = new Int8Array(nV).fill(-1);
   let front = [];

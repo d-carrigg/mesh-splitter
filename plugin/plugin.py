@@ -19,8 +19,9 @@ this file. Install the wheel from Plugins > Install local plugin, then tick Acti
   page --orca.postMessage({cmd: 'examples'})-------------> plugin: the names of the examples shipped with the plugin
   page --orca.postMessage({cmd: 'example', name})--------> plugin: one of them (examples/<name>.msx), base64 chunks
   page --orca.postMessage({cmd: 'save', id, name, ...})--> plugin: ask where to save it (Windows' Save As dialog;
-                                                           Downloads elsewhere) and write it, or with a `mode`
-                                                           hand the split to OrcaSlicer (send_to_orca below)
+                                                           the system's own on macOS and Linux) and write it,
+                                                           or with a `mode` hand the split to OrcaSlicer
+                                                           (send_to_orca below)
   page --orca.postMessage({cmd: 'llm_*', ...})-----------> plugin: AI part naming settings / one request, only when
                                                            the user clicks (llm_providers below)
 
@@ -33,15 +34,17 @@ orca.request_permissions at load (register_capabilities below). Nothing else in 
 OrcaSlicer 2.5's plugin API reads the model but cannot add or replace objects. So Send to Orca edits a copy of the
 open project (project3mf.py): it adds the split next to the original, or in its place, or fills its plate with
 copies. It then hands that copy to the running OrcaSlicer the way a second launch of OrcaSlicer would (handoff.py),
-and OrcaSlicer opens it as the project. Where the handoff isn't available (macOS) the project is saved to Downloads
-to open with File > Open Project.
+and OrcaSlicer opens it as the project. That copy is kept in the plugin's own folder, which OrcaSlicer lets the
+plugin write without asking. Where neither is available Send to Orca says so and saves nothing.
+
+Files: the plugin asks for no folder at load. It writes its own folder, and a file the user picked in the system's
+Save dialog (savedialog.py), which OrcaSlicer asks to allow the first time.
 """
 import base64
 import json
 import os
 import re
 import sys
-import tempfile
 import threading
 import time
 
@@ -155,19 +158,16 @@ def remember_save_dir(folder):
         pass
 
 
-def downloads_dir():
-    """The user's Downloads folder (where Windows says it is, since it can be moved), else ~/Downloads."""
-    return savedialog.downloads_folder() or os.path.join(os.path.expanduser("~"), "Downloads")
-
-
-def output_dir():
-    d = downloads_dir()
-    if os.path.isdir(d):
-        return d
-    try:  # only callable inside an audited plugin callback (not from a create_window handler)
-        return orca.host.plugin.storage()
-    except Exception:
-        return tempfile.gettempdir()
+def write_picked(path, data):
+    """Write a file the user picked in the Save dialog. OrcaSlicer asks the user to allow it the first time."""
+    try:
+        with open(path, "wb") as f:
+            f.write(data)
+    except PermissionError as e:
+        if e.errno is not None:  # the system's own refusal; OrcaSlicer's audit raises one without an errno
+            raise RuntimeError(f"Can't write {path}: {e.strerror}. Pick another folder.") from e
+        raise RuntimeError(f"OrcaSlicer did not allow Mesh Splitter to write {path}. Save again and click Yes when "
+                           "OrcaSlicer asks.") from e
 
 
 # Plate edits that make the page's object list stale (orca.LifecycleEvent names).
@@ -333,13 +333,6 @@ def unique_path(folder, name):
     return path
 
 
-def write_new(folder, name, data):
-    path = unique_path(folder, name)
-    with open(path, "wb") as f:
-        f.write(data)
-    return path
-
-
 def object_index(model, src):
     """Where the object the split came from is in the plate's object list now (it may have moved since). OrcaSlicer
     gives every object a new id when it opens a project, as it does after each Send to Orca, so when the id is gone
@@ -373,8 +366,10 @@ def send_to_orca(data, msg):
     to OrcaSlicer, which asks how to open it:
     'Open as project' loads it. Unsaved changes are already in that copy, so 'No' is fine when it offers to save.
     """
+    if not handoff.supported():
+        raise RuntimeError("Send to Orca isn't available here. Mesh Splitter can't call OrcaSlicer's window toolkit on "
+                           "this system.")
     mode, src = msg["mode"], msg.get("source") or {}
-    folder = output_dir()
     name = re.sub(r"_parts$", "", os.path.splitext(safe_name(msg.get("name")))[0]) or "Split"
     index, src_name = object_index(orca.host.model(), src) if src else (None, None)
     plater = orca.host.plater()
@@ -392,21 +387,20 @@ def send_to_orca(data, msg):
     colors = {int(k): v for k, v in (msg.get("colors") or {}).items() if str(k).isdigit()}
     edited, info = project3mf.apply(project, data, mode, index, name=name, object_name=src_name, colors=colors,
                                     single=bool(msg.get("single")), in_place=bool(src) and index is None)
-    path = write_new(folder, f"{safe_name(stem)} - Mesh Splitter.3mf", edited)
+    # Kept in the plugin's own folder (no permission needed). Always a new file: after Open as project, an earlier
+    # send is OrcaSlicer's project file, and Ctrl+S saves the user's work into it
+    path = unique_path(storage_dir(), f"{safe_name(stem)} - Mesh Splitter.3mf")
+    with open(path, "xb") as f:
+        f.write(edited)
     # Where the model will be once OrcaSlicer opens the project (new ids then): the page's next send finds it there
     info["source"] = info.pop("source_at", None)
-    if not handoff.supported():
-        note = (f"Saved {os.path.basename(path)} to {folder}. Sending to OrcaSlicer isn't available on this system: "
-                "open it with File > Open Project.")
-        return {"path": path, "files": [path], "note": note}
     try:
-        handoff.send([path])
-    except Exception as e:  # the project is saved either way: say where, and how to open it
-        note = (f"Couldn't reach OrcaSlicer ({e}). The project is saved as {os.path.basename(path)} in {folder}: "
-                "open it with File > Open Project.")
-        return {"path": path, "files": [path], "note": note, "warn": True, **info}
+        handoff.send([path], storage_dir())
+    except Exception as e:  # nothing was sent: remove only the file this send just made
+        os.remove(path)
+        raise RuntimeError(f"Couldn't reach OrcaSlicer, so nothing was sent. Reason: {e}.") from e
     note = ("Sent to OrcaSlicer. When it asks, pick Open as project. It already has your unsaved changes, so No is "
-            f"fine when it offers to save. The project is now {os.path.basename(path)} in {folder}.")
+            "fine when it offers to save. To keep the project in a folder of yours, use File > Save Project As.")
     notify("Mesh Splitter: " + note)
     return {"path": path, "files": [path], "note": note, "ask": "Open as project", **info}
 
@@ -540,22 +534,19 @@ class Bridge:
             self.send({"cmd": "saved", "id": sid, **send_to_orca(data, msg)})
             return
         name = safe_name(msg.get("name"))
-        path, warn = None, ""
-        if savedialog.supported():
-            try:
-                path = savedialog.ask(name, last_save_dir() or output_dir(), handoff.main_window())
-            except Exception as e:  # the dialog itself failed: still save the file, and say where
-                warn = f" (the Save dialog didn't open: {e})"
-            else:
-                if not path:
-                    self.send({"cmd": "saved", "id": sid, "cancelled": True})
-                    return
-        if not path:  # no system dialog here: Downloads, never overwriting an earlier export
-            path = unique_path(output_dir(), name)
-        with open(path, "wb") as f:
-            f.write(data)
+        if not savedialog.supported():  # never a file the user didn't pick
+            raise RuntimeError("Saving a file needs the system's Save dialog, and Mesh Splitter can't show it in this "
+                               "OrcaSlicer." + (" Use Send to Orca instead." if handoff.supported() else ""))
+        try:
+            path = savedialog.ask(name, last_save_dir() or savedialog.downloads_folder(), handoff.main_window())
+        except Exception as e:
+            raise RuntimeError(f"The Save dialog didn't open ({e}). Nothing was saved.") from e
+        if not path:
+            self.send({"cmd": "saved", "id": sid, "cancelled": True})
+            return
+        write_picked(path, data)
         remember_save_dir(os.path.dirname(path))
-        self.send({"cmd": "saved", "id": sid, "path": path, "folder": os.path.dirname(path), **({"warn": warn} if warn else {})})
+        self.send({"cmd": "saved", "id": sid, "path": path, "folder": os.path.dirname(path)})
         if path.lower().endswith(".3mf"):
             notify(f"Mesh Splitter saved {os.path.basename(path)} to {os.path.dirname(path)}. Press Ctrl+I to import it.")
 
@@ -608,19 +599,15 @@ class OpenMeshSplitter(orca.script.ScriptPluginCapabilityBase):
 @orca.plugin
 class MeshSplitterPlugin(orca.base):
     def register_capabilities(self):
-        # Declared at load, so OrcaSlicer asks the user before the plugin uses them:
-        #  - write files in ~/Downloads: Send to Orca saves the split 3MF there
-        #  - Linux only: run dbus-send to hand that 3MF to this OrcaSlicer (handoff.py; Windows needs no program)
-        #  - only once the user has set up AI part naming: connect to that one provider's host, and start
-        #    background threads (the request runs off the UI thread). Nothing is declared or sent before that;
-        #    the first Connect or Name parts click asks OrcaSlicer's permission for the host (ask_network_permission).
+        # Nothing is declared until the user sets up AI part naming. The plugin writes only its own folder, and the
+        # files the user picks in the Save dialog (OrcaSlicer asks to allow each one). Send to Orca and the Save
+        # dialog call OrcaSlicer's own toolkit in this process (native.py), so no program is run.
+        # Once AI part naming is set up: connect to that one provider's host, and start background threads (the
+        # request runs off the UI thread). The first Connect or Name parts click asks OrcaSlicer's permission for
+        # the host (ask_network_permission).
         storage_dir()
         ai_host = ai_naming_host()
-        orca.request_permissions(
-            fs_readwrite=[os.path.join(downloads_dir(), "*")],
-            process=handoff.PROCESSES,
-            network=[ai_host] if ai_host else [],
-            threading=bool(ai_host),
-        )
+        if ai_host:
+            orca.request_permissions(network=[ai_host], threading=True)
         orca.register_capability(MeshSplitterPage)
         orca.register_capability(OpenMeshSplitter)

@@ -42,8 +42,10 @@ def main():
     fake_orca.install([fake_orca.FakeObject(Path(a.mesh).stem, [fake_orca.FakeVolume(m.vertices, m.faces)],
                                             fake_orca.FakeInstance(inst))])
     plugin = load_plugin()
-    plugin.output_dir = lambda: a.out
-    plugin._storage[:] = [a.out]  # AI naming settings land next to the outputs, not in the real temp folder
+    plugin._storage[:] = [a.out]  # AI naming settings and sent projects land next to the outputs
+    # File exports: the Save dialog "picks" the outputs folder
+    plugin.savedialog.supported = lambda: True
+    plugin.savedialog.ask = lambda name, folder, owner=None: os.path.join(a.out, name)
     out, lock = sys.stdout, threading.Lock()
 
     def send(msg):  # AI naming replies come from a worker thread
@@ -57,7 +59,7 @@ def main():
     sys.modules["orca"]._state["project"] = orca_project([(Path(a.mesh).stem, 0, (128, 128))])
     sys.modules["orca"]._state["project_path"] = os.path.join(a.out, "e2e project.3mf")
     plugin.handoff.supported = lambda: True
-    plugin.handoff.send = lambda files: send({"cmd": "__handoff", "files": files})
+    plugin.handoff.send = lambda files, storage=None: send({"cmd": "__handoff", "files": files})
     bridge = plugin.Bridge(send)
     for line in sys.stdin:
         if line.strip():

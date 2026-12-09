@@ -80,15 +80,28 @@ const jt = await page.evaluate(() => {
   const jf0 = app.jointFrame(cap); if (!jf0) return { err: "no joint frame" };
   const { gizmo, gzProxy } = app, THREE = gzProxy.quaternion.constructor;
   const before = S.hist.past.length;
+  // The twist ring (local Y) on the cut's normal, the swing ring (local X) on the world axis most square to it (world Y).
+  const ax = (x, y, z) => gzProxy.up.clone().set(x, y, z).applyQuaternion(gzProxy.quaternion);
+  const frame = { twist: Math.abs(ax(0, 1, 0).dot(jf0.n)), normal: Math.abs(jf0.n.x * n[0] + jf0.n.z * n[2]), swing: Math.abs(ax(1, 0, 0).y) };
   gizmo.dispatchEvent({ type: "dragging-changed", value: true });
   gzProxy.quaternion.multiply(new THREE().setFromAxisAngle(gzProxy.up.clone().set(0, 1, 0), Math.PI / 3)); // 60° on the ring's axis
   gizmo.dispatchEvent({ type: "objectChange" });
   gizmo.dispatchEvent({ type: "dragging-changed", value: false });
   const jf1 = app.jointFrame(cap), x = S.parts[cap].xf;
-  return { r: x.r, t: x.t, dJ: jf1.J.distanceTo(jf0.J), dot: jf1.n.dot(jf0.n), undo: S.hist.past.length - before, ring: { x: gizmo.showX, y: gizmo.showY, z: gizmo.showZ } };
+  const out = { r: x.r, t: x.t, dJ: jf1.J.distanceTo(jf0.J), dot: jf1.n.dot(jf0.n), undo: S.hist.past.length - before, ring: { x: gizmo.showX, y: gizmo.showY, z: gizmo.showZ }, frame };
+  // A free joint also swings (local X ring): the part tilts about the joint's center, which stays put. Then undo.
+  gizmo.dispatchEvent({ type: "dragging-changed", value: true });
+  gzProxy.quaternion.multiply(new THREE().setFromAxisAngle(gzProxy.up.clone().set(1, 0, 0), Math.PI / 9));
+  gizmo.dispatchEvent({ type: "objectChange" });
+  gizmo.dispatchEvent({ type: "dragging-changed", value: false });
+  const jf2 = app.jointFrame(cap);
+  out.swing = { dJ: jf2.J.distanceTo(jf1.J), dot: jf2.n.dot(jf1.n) };
+  app.undo();
+  return out;
 });
 console.log("joint:", JSON.stringify(jt));
-if (jt.err || jt.dJ > 1e-3 || jt.dot < 0.9999 || jt.r.every((v) => v === 0) || jt.undo !== 1 || jt.ring.x || !jt.ring.y) errors.push("rotate on joint moved the joint: " + JSON.stringify(jt));
+if (jt.err || jt.dJ > 1e-3 || jt.dot < 0.9999 || jt.r.every((v) => v === 0) || jt.undo !== 1 || !jt.ring.x || !jt.ring.y || !jt.ring.z
+  || jt.swing.dJ > 1e-3 || !(jt.swing.dot < 0.99) || !(jt.frame.twist > 0.999 && jt.frame.normal > 0.98 && jt.frame.swing > 0.999)) errors.push("rotate on joint moved the joint: " + JSON.stringify(jt));
 if (shot) await page.screenshot({ path: shot.replace(/\.png$/, "_joint.png") });
 // Move with: the head follows the cap; spinning the cap on its joint carries the head rigidly, and undo puts it back.
 const mw = await page.evaluate(() => {
@@ -251,6 +264,25 @@ const near = (a, b) => Math.abs(a - b) < 0.02 * b;
 if (cn.err || cn.dowel !== "ok" || cn.open || !near(cn.pegVol, cn.pegWant) || !near(cn.holeVol, cn.holeWant) || !near(cn.dowelVol, cn.dowelWant)
   || !near(cn.holeA, cn.dowelHoleWant) || !near(cn.holeB, cn.dowelHoleWant) || !cn.mergedSame || cn.after
   || !cn.all || cn.allOpen || cn.afterAll) errors.push("connectors failed: " + JSON.stringify(cn));
+// Turning a part on its joint carries the parts past it (Move with, in the same undo step); a click alone links nothing.
+// An arm and a hand are cut off the side of the body: turning the arm on its shoulder carries the hand.
+const cl = await page.evaluate(() => {
+  const { S, gizmo, gzProxy } = app, Q = gzProxy.quaternion.constructor, body = S.labels[0];
+  const fx = (f) => (S.pos[3*S.tri[3*f]] + S.pos[3*S.tri[3*f+1]] + S.pos[3*S.tri[3*f+2]]) / 3;
+  let cx = 0, m = 0; for (let f = 0; f < S.nF; f++) if (S.labels[f] === body) { cx += fx(f); m++; } cx /= m;
+  const arm = S.parts.push(app.newPart()) - 1, hand = S.parts.push(app.newPart()) - 1;
+  for (let f = 0; f < S.nF; f++) if (S.labels[f] === body && fx(f) < cx - 10) S.labels[f] = fx(f) < cx - 16 ? hand : arm;
+  S.active = arm; app.afterEdit(); app.setGizmo("rotate"); app.setGizmoJoint(true);
+  const drag = (deg) => { gizmo.dispatchEvent({ type: "dragging-changed", value: true }); gzProxy.quaternion.multiply(new Q().setFromAxisAngle(gzProxy.up.clone().set(1, 0, 0), deg * Math.PI / 180)); gizmo.dispatchEvent({ type: "objectChange" }); gizmo.dispatchEvent({ type: "dragging-changed", value: false }); };
+  drag(0); const click = !!S.parts[hand].follow;
+  const before = S.hist.past.length; drag(30);
+  const out = { click, carried: app.leaderOf(hand) === arm, moved: !!app.xfMatrix(S.parts[hand]), undo: S.hist.past.length - before };
+  app.undo(); out.after = !!S.parts[hand].follow || !!app.xfMatrix(S.parts[hand]);
+  for (let f = 0; f < S.nF; f++) if (S.labels[f] === arm || S.labels[f] === hand) S.labels[f] = body;
+  S.parts.splice(arm, 2); S.active = 0; app.afterEdit(); return out;
+});
+console.log("carry:", JSON.stringify(cl));
+if (cl.click || !cl.carried || !cl.moved || cl.undo !== 1 || cl.after) errors.push("carry past the joint failed: " + JSON.stringify(cl));
 await page.evaluate(() => app.setGizmoJoint(false));
 if (shot) await page.screenshot({ path: shot });
 // AI part naming from inside OrcaSlicer: set up a local OpenAI-compatible server (no key), as with LM Studio,
@@ -316,7 +348,7 @@ await wait(() => saved && handoff);
 const painted = saved; saved = null;
 console.log("painted:", JSON.stringify({ parts: painted?.parts, added: painted?.filaments_added }));
 if (!errors.length && !(painted?.parts === 1 && painted.filaments_added > 0)) errors.push("Painted send: " + JSON.stringify(painted));
-// The page's own multi-part 3MF still saves to Downloads (CI checks it with verify_3mf.py)
+// The page's own multi-part 3MF saves where the Save dialog says (CI checks it with verify_3mf.py)
 await page.click("#expBtn"); await page.click("#expParts");
 await wait(() => saved);
 await browser.close();

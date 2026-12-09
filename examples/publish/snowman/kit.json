@@ -1,0 +1,39 @@
+{
+  "filaments": [
+    {
+      "slot": 1,
+      "name": "Black",
+      "color": "#000000"
+    },
+    {
+      "slot": 2,
+      "name": "Orange",
+      "color": "#FF6A13"
+    },
+    {
+      "slot": 3,
+      "name": "Red",
+      "color": "#C12E1F"
+    },
+    {
+      "slot": 4,
+      "name": "White",
+      "color": "#FFFFFF"
+    }
+  ],
+  "size_mm": [
+    94.2,
+    52.0,
+    109.5
+  ],
+  "parts": [
+    "Base",
+    "Body",
+    "Head",
+    "Hat",
+    "Scarf",
+    "Left arm",
+    "Right arm",
+    "Broom"
+  ]
+}

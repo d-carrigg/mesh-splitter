@@ -11,7 +11,7 @@ import { exampleNames } from "../examples/app_examples.mjs";
 
 const xml = (t) => new DOMParser().parseFromString(t, "application/xml");
 
-for (const name of ["bear", "robot"]) test(`${name}: its parts 3MF opens with the same parts, joined at the cuts`, () => {
+for (const name of ["snowman", "excavator", "lamp", "robot"]) test(`${name}: its parts 3MF opens with the same parts, joined at the cuts`, () => {
   const file = new URL(`../examples/${name}/${name}_parts.3mf`, import.meta.url);
   const raw = core.parse3MF(readFileSync(file), xml);
   assert.ok(raw.groups.length > 1);
@@ -29,7 +29,7 @@ for (const name of ["bear", "robot"]) test(`${name}: its parts 3MF opens with th
 
 // The split as Mesh Splitter sends it to OrcaSlicer (each part closed over its cuts, in its original place), read back
 // the way the plugin reads an object with several parts: the same faces in the same parts, as one surface again.
-for (const name of ["bear", "robot"]) test(`${name}: a split sent to OrcaSlicer loads back with the same parts and faces`, () => {
+for (const name of ["snowman", "excavator", "lamp", "robot"]) test(`${name}: a split sent to OrcaSlicer loads back with the same parts and faces`, () => {
   const ex = (f) => new URL(`../examples/${name}/${f}`, import.meta.url);
   const pos0 = core.parseSTL(readFileSync(ex(`${name}.stl`)));
   const S0 = core.newSplit(name, { pos: pos0, tri: core.soupIndex(pos0), source: { type: "stl" } });
@@ -47,8 +47,8 @@ for (const name of ["bear", "robot"]) test(`${name}: a split sent to OrcaSlicer 
 });
 
 test("one part or no groups: unchanged", () => {
-  const pos = core.parseSTL(readFileSync(new URL("../examples/bear/bear.stl", import.meta.url)));
-  const S = core.newSplit("bear.stl", { pos, tri: core.soupIndex(pos), groups: [{ name: "a", count: pos.length / 9 }], source: { type: "stl" } });
+  const pos = core.parseSTL(readFileSync(new URL("../examples/snowman/snowman.stl", import.meta.url)));
+  const S = core.newSplit("snowman.stl", { pos, tri: core.soupIndex(pos), groups: [{ name: "a", count: pos.length / 9 }], source: { type: "stl" } });
   assert.equal(S.parts.length, 1);
   assert.equal(S.capsRemoved, undefined);
 });
