@@ -342,7 +342,7 @@ def lamp():
         return U(*bars, *braces)
     def lerp(a, b, t): return tuple(np.array(a) + (np.array(b) - np.array(a))*t)
     dl = np.array(P1) - np.array(P0); nl = np.array([dl[2], 0, -dl[0]]) / np.linalg.norm(dl)
-    lower = U(arm(P0, P1, 4.2, 1.8), cyl_axis(4.2, 10, P0, "y"), cyl_axis(1.6, 17, P0, "y"), cyl_axis(3.6, 2.6, (0, 9.6, 20), "y"),
+    lower = U(arm(P0, P1, 4.2, 1.8), cyl_axis(4.2, 9.2, P0, "y"), cyl_axis(1.6, 17, P0, "y"), cyl_axis(3.6, 2.6, (0, 9.6, 20), "y"),
               cyl_axis(4, 10, P1, "y"), spring(lerp(P0, P1, 0.12), lerp(P0, P1, 0.58), tuple(nl*4.6), bar=(0, 4.2, 0)))
     du = np.array(P2) - np.array(P1); nu = np.array([-du[2], 0, du[0]]) / np.linalg.norm(du)
     upper = U(arm(P1, P2, 6.2, 1.7), *[cyl_axis(4.6, 2, (P1[0], s*6.2, P1[2]), "y") for s in (-1, 1)], cyl_axis(1.6, 16, P1, "y"),
@@ -356,7 +356,7 @@ def lamp():
     socket = U(cylz(4.6, 8.8, (0, 0, -12.5)), *[torus(4.6, 0.5, (0, 0, z)) for z in (-11, -9, -7)])
     glass = U(revolve([(0, -12), (4.4, -12), (6.5, -15), (0, -15)]), S(8.2, (0, 0, -21.5)))
     aim = lambda m: m.rotate([0, -48, 0]).translate([P2[0] + 7, 0, P2[2] - 2])
-    hub = U(cyl_axis(3.8, 10.4, P2, "y"), cyl_axis(1.4, 15, P2, "y"), cyl_axis(3.2, 2.4, (P2[0], 8.4, P2[2]), "y"),
+    hub = U(cyl_axis(3.8, 10.0, P2, "y"), cyl_axis(1.4, 15, P2, "y"), cyl_axis(3.2, 2.4, (P2[0], 8.4, P2[2]), "y"),
             L(P2, 2.6, (P2[0] + 7, 0, P2[2] - 2), 2.6))
     shade = U(aim(shade), hub); bulb = [(aim(socket), "#b08d57"), (aim(glass), "#fff3c8")]
     B.update({"Lower arm": lower, "Upper arm": upper, "Shade": shade, "Bulb": bulb})
