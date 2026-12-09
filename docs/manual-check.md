@@ -19,7 +19,7 @@ A hands-on pass over every feature, run on request ("check the whole app") rathe
 
 | # | Do | Expect |
 |---|---|---|
-| 1.1 | Open the app with no model. | Home screen: the robot example on a plate, its parts easing apart and back together, with **Open…**, the Bear / Robot / Rocket examples and up to 5 recent files. **Open this example** opens it split. No export or editing until a model is open. 📷 |
+| 1.1 | Open the app with no model. | Home screen: the robot example on a plate, its parts easing apart and back together, with **Open…**, a chip for each example in `examples/` and up to 5 recent files. **Open this example** opens it split. No export or editing until a model is open. 📷 |
 | 1.2 | **Open…** in the drop area (or Ctrl+O), pick `robot.stl`. | Model loads standing on the grid, framed. Header shows the name, faces and `1 shell`. It is auto split at once: several colored parts in the list (`Part 1`, `Part 2`, …), each with a filament slot. The status bar reports the split. 📷 |
 | 1.3 | Check the model's position. | Whole model sits on the plate as one piece. No part is stretched or moved on its own. |
 | 1.4 | Drag the model onto the view instead (drop a file). | Same result as 1.2. |

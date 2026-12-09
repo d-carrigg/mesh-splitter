@@ -120,11 +120,12 @@ class BridgeTests(unittest.TestCase):
         self.assertIn("no model parts", self.sent[-1]["message"])
 
     def test_example_files(self):
-        self.b.handle({"cmd": "example", "name": "rocket", "req": "x1"})
+        name = self.p.EXAMPLE_DEFAULT
+        self.b.handle({"cmd": "example", "name": name, "req": "x1"})
         parts = [m for m in self.sent if m["cmd"] == "file"]
         self.assertTrue(parts and all(m["req"] == "x1" and m["of"] == len(parts) for m in parts))
         data = base64.b64decode("".join(m["data"] for m in sorted(parts, key=lambda m: m["part"])))
-        self.assertEqual(data, (HERE.parent / "examples" / "rocket" / "rocket_parts.3mf").read_bytes())
+        self.assertEqual(data, (HERE.parent / "examples" / name / f"{name}_parts.3mf").read_bytes())
         self.b.handle({"cmd": "example", "name": "../secret", "req": "x2"})
         self.assertEqual(self.sent[-1]["req"], "x2")
         self.assertIn("No example named", self.sent[-1]["error"])
