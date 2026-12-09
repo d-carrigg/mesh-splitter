@@ -21,7 +21,7 @@ When a part fits the bed no way (standing, lying down or turned), a bar at the t
 In one click it:
 
 - puts **Print as** on **Parts**, so each part prints on its own;
-- cuts each part that's too big across its longest side, where it's narrowest (a neck or a waist) but still wide enough for a pin. A part that fits stays whole, so the model's own seams come first;
+- cuts each part that's too big across its longest side, where it's narrowest (a neck or a waist) but still wide enough for a pin, and never closer than 15 mm to an end. A part that fits stays whole, so the model's own seams come first. A part too big both ways (a wide slab) is cut both ways, into even pieces;
 - adds connectors to every seam that has none ([how they're sized](editing-parts.md#connectors)). A flat cut gets dowels, since both pieces print lying on it;
 - shows the pieces on plates.
 
@@ -39,6 +39,8 @@ When the model, put together, is too big for the bed, a switch at the bottom of 
 - packed from the biggest piece down, 6 mm apart and 5 mm from the bed's edges, clear of the X1's purge corner, and of the prime tower when a plate has more than one filament;
 - dowels as their own pieces.
 
+No piece is ever left out. If one fits the bed no way, the switch says how many are too big, and exporting or **Send to Orca** names it and waits until you cut it.
+
 The view is for looking. Editing switches back to **Model**.
 
 ## Cut
@@ -52,7 +54,7 @@ Cut a part in two yourself, for example to make a piece smaller or to cut where 
 3. Pick **X**, **Y** or **Z**: the plane goes across that direction. Drag the slider, or type a position in mm.
 4. Click **Cut**.
 
-The pieces are called "*name* 1" and "*name* 2", and the cut gets connectors sized to it. A plane that runs into a seam where the part meets another part turns red, and **Cut** is off: that cut would leave an uneven cut face. Move it clear of the seam. To move a cut, **Undo** and cut again.
+The pieces are called "*name* 1" and "*name* 2", and the cut gets connectors sized to it. A plane can run between two seams (an arm, from the shoulder to the hand) and across an earlier flat cut. A plane that runs into a curved seam, where the part meets another part, turns red, and **Cut** is off: that cut would leave an uneven cut face. Move it clear of the seam. To move a cut, **Undo** and cut again.
 
 ## Printing the plates
 

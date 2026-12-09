@@ -174,7 +174,7 @@ function cut(S, spec, log) {
 // The plates 3MF: each part on its own, laid flat and packed on plates (core.packPlates), with OrcaSlicer's X1C settings.
 function plates(S, used, bed, log) {
   const pieces = soups(S, used), P = core.packPlates(pieces.map((p) => ({ v: p.soup, filament: p.filament })), bed);
-  for (const k of P.left) console.error(`Warning: ${pieces[k].name} fits no plate, so it's left out: cut it with --cut`);
+  if (P.left.length) throw new Error(`--plates: ${P.left.map((k) => pieces[k].name).join(", ")} fit${P.left.length > 1 ? "" : "s"} no plate: cut ${P.left.length > 1 ? "them" : "it"} with --cut, or use --fit-plate`);
   const list = [];
   P.plates.forEach((pl, k) => pl.forEach((q) => list.push({ name: pieces[q.k].name, filament: pieces[q.k].filament, soup: core.placeSoup(pieces[q.k].soup, q.R, q.t), plate: k })));
   const top = Math.max(1, ...list.map((p) => p.filament));

@@ -93,8 +93,8 @@ For a model [too big for the bed](split-to-fit.md). These run after the method a
 
 | Option | What it does |
 | --- | --- |
-| `--fit-plate [MM]` | **Split to fit**: cuts each part too big for an MM bed (default 256, a Bambu Lab X1 or P1) where it's narrowest, then writes the pieces on plates (`<name>_plates.3mf` unless `--plates` names the file). Faces in no part become one more part first. |
-| `--cut "PART:AXIS=MM"` | The **Cut** tool: cuts PART across X, Y or Z at MM, in the mesh's coordinates. The piece below the plane is "PART 1", the one above "PART 2". It refuses a plane that runs into a seam where PART meets another part. Repeat it for more cuts. |
+| `--fit-plate [MM]` | **Split to fit**: cuts each part too big for an MM bed (default 256, a Bambu Lab X1 or P1) where it's narrowest, then writes the pieces on plates (`<name>_plates.3mf` unless `--plates` names the file). A part too big both ways is cut both ways. `--plates` stops with an error, rather than leave a piece out, if a piece fits no plate. Faces in no part become one more part first. |
+| `--cut "PART:AXIS=MM"` | The **Cut** tool: cuts PART across X, Y or Z at MM, in the mesh's coordinates. The piece below the plane is "PART 1", the one above "PART 2". It refuses a plane that runs into a curved seam where PART meets another part (a plane between two seams, or across an earlier cut, is fine). Repeat it for more cuts. |
 | `--plates FILE` | Plates 3MF: each part on its own, laid flat and packed on plates, with OrcaSlicer's X1 Carbon / Generic PLA settings, so OrcaSlicer and Bambu Studio open it as a project with the plates as laid out. |
 
 ```

@@ -78,15 +78,76 @@ ${tr.join("\n")}
 
 // The cap over loop lp ([[a, b], ...] vertex index pairs into P): flat (flatCap) when it lies in a plane, else a fan
 // from its middle. Pushes triangles (flat xyz) into out.
-export function capLoop(P, lp, out) {
+// labOf (optional): (a, b) -> the part across edge a -> b, for a loop over several flat cuts (flatCaps).
+export function capLoop(P, lp, out, labOf = null) {
   const R = new Float64Array(3 * lp.length);
   lp.forEach(([a], k) => { R[3*k] = P[3*a]; R[3*k+1] = P[3*a+1]; R[3*k+2] = P[3*a+2]; });
   const F = flatCap(R), at = (k) => [R[3*k], R[3*k+1], R[3*k+2]];
   if (F) { for (const [a, b, c] of F) out.push(...at(a), ...at(b), ...at(c)); return; }
+  const C = labOf && flatCaps(R, lp.map(([a, b]) => labOf(a, b)));
+  if (C) { for (const x of C) out.push(x); return; }
   let cx = 0, cy = 0, cz = 0;
   for (const [v] of lp) { cx += P[3*v]; cy += P[3*v+1]; cz += P[3*v+2]; }
   cx /= lp.length; cy /= lp.length; cz /= lp.length;
   for (const [a, b] of lp) out.push(P[3*b], P[3*b+1], P[3*b+2], P[3*a], P[3*a+1], P[3*a+2], cx, cy, cz);
+}
+// The cap over a loop that runs across several flat cuts meeting at a corner (a piece cut in two directions): one flat
+// face per cut plane, the faces meeting along the line where their planes cross. R: the loop's points (flat xyz),
+// labs[k]: the part across edge k -> k + 1. Each run of edges along one part must lie in a plane. Triangles as flat
+// xyz, wound like flatCap; null when the loop isn't made that way.
+export function flatCaps(R, labs) {
+  const n = R.length / 3; if (n < 4) return null;
+  const P = (k) => [R[3*k], R[3*k+1], R[3*k+2]], d3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const sb = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  let s0 = -1; for (let k = 0; k < n; k++) if (labs[k] !== labs[(k + n - 1) % n]) { s0 = k; break; }
+  if (s0 < 0) return null;
+  let size = 0; for (let k = 1; k < n; k++) size = Math.max(size, Math.hypot(...sb(P(k), P(0))));
+  const tol = Math.max(0.01, size * 2e-5), planes = [];
+  const runPlane = (pts) => { // the plane through pts; null for a straight run, false when they aren't on a plane
+    const A = pts[0]; let B = A, bd = 0; for (const q of pts) { const d = Math.hypot(...sb(q, A)); if (d > bd) { bd = d; B = q; } }
+    let C = null, cd = 0; const u = sb(B, A), ul = Math.hypot(...u) || 1;
+    for (const q of pts) { const d = Math.hypot(...cr(sb(q, A), u)) / ul; if (d > cd) { cd = d; C = q; } }
+    if (cd < tol * 5) return null;
+    let nn = cr(sb(B, A), sb(C, A)); const l = Math.hypot(...nn); nn = nn.map((x) => x / l);
+    return pts.every((q) => Math.abs(d3(nn, sb(q, A))) < tol) ? { n: nn, d: d3(nn, A) } : false;
+  };
+  let k = s0;
+  do {
+    const run = [P(k)]; let j = k;
+    while (labs[(j + 1) % n] === labs[k] && (j + 1) % n !== s0) { j = (j + 1) % n; run.push(P(j)); }
+    run.push(P((j + 1) % n));
+    const pl = runPlane(run); if (pl === false) return null;
+    if (pl && !planes.some((q) => { const c = d3(q.n, pl.n); return Math.abs(c) > 0.9999 && Math.abs(q.d - Math.sign(c) * pl.d) < tol; })) planes.push(pl);
+    k = (j + 1) % n;
+  } while (k !== s0);
+  if (planes.length < 2) return null;
+  const on = Array.from({ length: n }, (_, k) => planes.map((q, i) => (Math.abs(d3(q.n, P(k)) - q.d) < tol ? i : -1)).filter((i) => i >= 0));
+  if (on.some((o) => !o.length)) return null;
+  const corner = (a, b, c) => { // where three planes meet
+    const [A, B, C] = [planes[a], planes[b], planes[c]], bc = cr(B.n, C.n), det = d3(A.n, bc); if (Math.abs(det) < 1e-9) return null;
+    const ca = cr(C.n, A.n), ab = cr(A.n, B.n);
+    return [0, 1, 2].map((x) => (A.d * bc[x] + B.d * ca[x] + C.d * ab[x]) / det);
+  };
+  const out = [];
+  for (let p = 0; p < planes.length; p++) {
+    let st = -1; for (let m = 0; m < n; m++) if (on[m].includes(p) && !on[(m + n - 1) % n].includes(p)) { st = m; break; }
+    if (st < 0) return null;
+    const poly = [];
+    for (let s = 0; s < n;) {
+      const m = (st + s) % n;
+      if (on[m].includes(p)) { poly.push(...P(m)); s++; continue; }
+      // off this plane: from the last point on it to the next, along the line it shares with the planes left by and
+      // come back on, through their corner when those differ
+      const prev = (m + n - 1) % n, a = on[m].find((x) => x !== p && on[prev].includes(x)) ?? on[m][0];
+      let e = s; while (e < n && !on[(st + e) % n].includes(p)) e++;
+      const last = (st + e - 1) % n, back = (st + e) % n, b = on[last].find((x) => x !== p && on[back].includes(x)) ?? on[last][0];
+      if (a !== b) { const c = corner(p, a, b); if (c) poly.push(...c); }
+      s = e;
+    }
+    const F = flatCap(poly); if (!F) return null;
+    for (const t of F) for (const i of t) out.push(poly[3*i], poly[3*i+1], poly[3*i+2]);
+  }
+  return out;
 }
 // A flat cap over a boundary loop that lies in a plane (a plane cut, a flat-bottomed part): ear clipping, so it is
 // right for any outline shape, where the fan from the middle folds over a concave one (an L, a crescent). R: the
@@ -145,7 +206,11 @@ export function meshOf(S, inSet) {
   }
   const verts = []; for (const v of tri) verts.push(S.pos[3*v], S.pos[3*v+1], S.pos[3*v+2]);
   const caps = [], loopList = [];
-  let loops = 0;
+  let loops = 0, tw = null;
+  const labOf = (a, b) => { // the part across edge a -> b (a loop over several flat cuts needs it)
+    if (!tw) { tw = new Map(); for (let f = 0; f < S.nF; f++) for (let e = 0; e < 3; e++) tw.set(S.tri[3*f+e] * S.nV + S.tri[3*f+(e+1)%3], S.labels[f]); }
+    return tw.get(b * S.nV + a) ?? -1;
+  };
   for (const [start] of nextOf) {
     while (nextOf.get(start)?.length) {
       const loop = []; let a = start, guard = 0;
@@ -155,7 +220,7 @@ export function meshOf(S, inSet) {
       } while (a !== start && guard++ < 1e7);
       if (loop.length < 3) continue;
       loops++; loopList.push(loop);
-      capLoop(S.pos, loop, caps);
+      capLoop(S.pos, loop, caps, labOf);
     }
   }
   return { verts: verts.concat(caps), loops, loopList, triLab, nFaceVerts: verts.length };
@@ -235,7 +300,7 @@ export function closedPart(S, i, pockets = new Map()) {
     const nbs = new Map(); for (const [a, b] of lp) { const n = tw.get(b * nV + a); if (n !== undefined) nbs.set(n, (nbs.get(n) || 0) + 1); }
     const nb = [...nbs].sort((x, y) => y[1] - x[1])[0]?.[0], np = nb !== undefined ? pk(nb) : null;
     if (np && np.key === key) { parts.push(reverseSoup(np.tris)); continue; }
-    const fan = []; capLoop(S.pos, lp, fan);
+    const fan = []; capLoop(S.pos, lp, fan, (a, b) => tw.get(b * nV + a) ?? -1);
     parts.push(Float32Array.from(fan));
   }
   const out = new Float32Array(parts.reduce((n, a) => n + a.length, 0)); let o = 0;

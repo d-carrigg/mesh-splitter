@@ -68,26 +68,54 @@ export function planeCut(S, i, pl, opts = {}) {
   return k;
 }
 
-// Whether plane pl runs into one of part i's seams (a vertex where it meets another part on each side of the plane).
-// Such a cut would leave a cap that isn't flat, so it isn't made.
-export function crossesSeam(S, i, pl, verts = seamVerts(S, i)) {
+// Whether plane pl runs into one of part i's seams (where it meets another part) that isn't flat. A flat seam (an
+// earlier plane cut) can be crossed: each piece's cut faces then meet at a corner (capped by flatCaps). A curved seam
+// can't: that cut would leave a cap that isn't flat, so it isn't made. A seam wholly on one side is no matter, so a
+// part with seams at both ends (an arm between a shoulder and a hand) can be cut anywhere between them.
+export function crossesSeam(S, i, pl, seams = seamVerts(S, i)) {
   const { n, d } = pl;
-  let plus = false, minus = false;
-  for (const v of verts) { const s = dot(n, S.pos, v) - d; if (s > 0.05) plus = true; else if (s < -0.05) minus = true; if (plus && minus) return true; }
+  for (const sm of seams) {
+    let plus = false, minus = false;
+    for (const v of sm.verts) { const s = dot(n, S.pos, v) - d; if (s > 0.05) plus = true; else if (s < -0.05) minus = true; if (plus && minus) break; }
+    if (plus && minus && !sm.flat) return true;
+  }
   return false;
 }
-// The vertices where part i meets another part.
+// Part i's seams: each connected run of edges where it meets one other part, as { nb, verts, flat (all its vertices
+// on one plane) }.
 export function seamVerts(S, i) {
-  const nV = S.nV, lab = new Map(), T = S.tri, out = new Set();
+  const nV = S.nV, lab = new Map(), T = S.tri, up = new Map(), byNb = new Map();
   for (let f = 0; f < S.nF; f++) for (let c = 0; c < 3; c++) lab.set(T[3*f+c] * nV + T[3*f+(c+1)%3], S.labels[f]);
+  const find = (x) => { while (up.get(x) !== x) { up.set(x, up.get(up.get(x))); x = up.get(x); } return x; };
+  const add = (x) => { if (!up.has(x)) up.set(x, x); };
   for (let f = 0; f < S.nF; f++) {
     if (S.labels[f] !== i) continue;
     for (let c = 0; c < 3; c++) {
       const a = T[3*f+c], b = T[3*f+(c+1)%3], o = lab.get(b * nV + a);
-      if (o !== undefined && o !== i) { out.add(a); out.add(b); }
+      if (o === undefined || o === i) continue;
+      // one union-find per neighbor: key the vertices by it, so runs with different parts stay apart
+      const ka = o * nV + a, kb = o * nV + b; add(ka); add(kb); up.set(find(ka), find(kb));
+      if (!byNb.has(o)) byNb.set(o, new Set()); byNb.get(o).add(ka).add(kb);
     }
   }
-  return [...out];
+  const out = [];
+  for (const [nb, keys] of byNb) {
+    const runs = new Map();
+    for (const k of keys) { const r = find(k); if (!runs.has(r)) runs.set(r, []); runs.get(r).push(k - nb * nV); }
+    for (const verts of runs.values()) out.push({ nb, verts, flat: flatRun(S.pos, verts) });
+  }
+  return out;
+}
+// Whether points (vertex indices into P) lie on one plane, within 0.02 mm.
+function flatRun(P, vs) {
+  if (vs.length < 3) return true;
+  const p = (v) => [P[3*v], P[3*v+1], P[3*v+2]], A = p(vs[0]);
+  let B = A, bd = 0; for (const v of vs) { const q = p(v), d = Math.hypot(...sub(q, A)); if (d > bd) { bd = d; B = q; } }
+  const u = norm(sub(B, A)); let C = null, cd = 0;
+  for (const v of vs) { const q = p(v), w = sub(q, A), t = dot3(w, u), d = Math.hypot(...w.map((x, k) => x - t * u[k])); if (d > cd) { cd = d; C = q; } }
+  if (cd < 0.05) return true; // all on one line
+  const n = norm(cross(sub(B, A), sub(C, A)));
+  return vs.every((v) => Math.abs(dot3(n, sub(p(v), A))) < 0.02);
 }
 
 // Where plane pl crosses the faces of part i (labels): its outlines as closed loops of points, the way the + side's
@@ -119,12 +147,35 @@ export function section(S, i, pl) {
     if (s.includes(0) && !s.some((x) => x < 0)) continue;
     segs.set(from, to);
   }
-  const loops = [], used = new Set();
+  // whole loops, and runs that end at a seam (the part's open side, where an earlier cut's face is): each run is closed
+  // straight across to the nearest run's start, along the line where this plane meets that flat cut face
+  const rings = [], used = new Set(), ends = new Set(segs.values()), runs = [];
+  for (const s of segs.keys()) {
+    if (ends.has(s)) continue;
+    const L = []; let k = s, g = 0;
+    while (k !== undefined && !used.has(k) && g++ < 1e7) { used.add(k); L.push(pts.get(k)); k = segs.get(k); }
+    runs.push(L);
+  }
   for (const s of segs.keys()) {
     if (used.has(s)) continue;
     const L = []; let k = s, g = 0;
     while (k !== undefined && !used.has(k) && g++ < 1e7) { used.add(k); L.push(pts.get(k)); k = segs.get(k); }
-    if (k !== s || L.length < 3) continue;
+    if (k === s) rings.push(L);
+  }
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  while (runs.length) {
+    const L = runs.shift();
+    for (let g = 0; runs.length && g < 1000; g++) {
+      const e = L[L.length - 1]; let bi = -1, bd = d2(e, L[0]);
+      runs.forEach((r, j) => { const d = d2(e, r[0]); if (d < bd) { bd = d; bi = j; } });
+      if (bi < 0) break;
+      L.push(...runs.splice(bi, 1)[0]);
+    }
+    rings.push(L);
+  }
+  const loops = [];
+  for (const L of rings) {
+    if (L.length < 3) continue;
     const [x, y] = basis(n);
     let A = 0, len = 0;
     for (let j = 0; j < L.length; j++) {
@@ -189,7 +240,14 @@ export function footprint(v, R = R0) {
   return { R: Rz, w: best.w, d: best.d, h: zhi - zlo, lo };
 }
 const room = (bed) => [bed.w - 2 * EDGE, bed.d - 2 * EDGE, bed.h];
-const fitsIn = (f, bed) => { const [W, D, H] = room(bed); return f.w <= W && f.d <= D && f.h <= H; };
+// Whether footprint f fits an empty plate the way packPlates places it: inside the edges and clear of the excluded
+// areas (the X1's purge corner), so a piece that "fits" always gets a plate.
+const fitsIn = (f, bed) => {
+  if (f.h > bed.h) return false;
+  const ex = bed.exclude || [], spots = [[EDGE, EDGE], ...ex.flatMap(([, , c, e]) => [[c + GAP, EDGE], [EDGE, e + GAP]])];
+  return [[f.w, f.d], [f.d, f.w]].some(([w, d]) => spots.some(([x, y]) => x + w <= bed.w - EDGE && y + d <= bed.d - EDGE &&
+    ex.every(([a, b, c, e]) => !(x < c + GAP && x + w > a - GAP && y < e + GAP && y + d > b - GAP))));
+};
 
 // Flat faces of a closed triangle soup v that it can lie on: groups of coplanar triangles whose plane has the whole
 // piece on one side. [{ n (outward), area }], largest first.
@@ -247,6 +305,7 @@ export function partFits(S, i, bed = X1_BED, M = null) {
 }
 // The smallest distance from the inside of an outline to its edge, roughly: 2 x area / length (exact for a circle).
 const inRadius = (l) => (2 * Math.abs(l.area)) / l.len;
+export const MIN_PIECE = 15; // mm: no piece thinner than this along a cut (no wafers)
 export const PIN_ROOM = 3.65; // mm: a section narrower than this (radius) can't take a 3 mm pin with 2 mm of wall
 
 // Cuts every part that fits the bed no way into pieces that do, along its longest axis, at the narrowest section in
@@ -260,17 +319,16 @@ export function splitToFit(S, bed = X1_BED, opts = {}) {
   const todo = [];
   for (let i = 1; i < S.parts.length; i++) if (!partFits(S, i, bed, M(i))) todo.push({ i, base: S.parts[i].name, pieces: [i] });
   for (const job of todo) {
-    let cur = job.i, guard = 0;
-    while (!partFits(S, cur, bed, M(cur)) && guard++ < 32) {
+    // cut until every piece fits: a piece still too big (in another direction too) is cut again
+    const queue = [job.i]; let guard = 0;
+    while (queue.length && guard++ < 48) {
+      const cur = queue.shift();
+      if (partFits(S, cur, bed, M(cur))) continue;
       const c = bestCut(S, cur, bed, reach, M(cur));
-      if (!c) { left.push(cur); break; }
-      const k = planeCut(S, cur, c.plane);
-      if (k < 0) { left.push(cur); break; }
+      const k = c ? planeCut(S, cur, c.plane) : -1;
+      if (k < 0) { left.push(cur); continue; }
       cuts.push({ part: cur, piece: k, plane: c.plane });
-      // the piece below the cut fits; the rest is cut again if it's still too big
-      const [keep, rest] = partFits(S, cur, bed, M(cur)) ? [cur, k] : [k, cur];
-      job.pieces.push(k); cur = rest;
-      if (!partFits(S, keep, bed, M(keep))) left.push(keep);
+      job.pieces.push(k); queue.push(cur, k);
     }
     // name the pieces along the cut axis
     if (job.pieces.length > 1) {
@@ -287,13 +345,14 @@ function bestCut(S, i, bed, reach, M) {
   const v = partPoints(S, i, null); if (!v.length) return null;
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let k = 0; k < v.length; k += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], v[k+c]); hi[c] = Math.max(hi[c], v[k+c]); }
-  const axes = [0, 1, 2].sort((a, b) => (hi[b] - lo[b]) - (hi[a] - lo[a])), sv = seamVerts(S, i);
-  for (const ax of axes) {
-    const L = hi[ax] - lo[ax]; if (L < 2) continue;
+  const axes = [0, 1, 2].sort((a, b) => (hi[b] - lo[b]) - (hi[a] - lo[a])), sv = seamVerts(S, i), [W, D] = room(bed);
+  const under = (ax, t) => { const p = []; for (let k = 0; k < v.length; k += 3) if (v[k+ax] <= t) p.push(...(M ? M(v[k], v[k+1], v[k+2]) : [v[k], v[k+1], v[k+2]])); return p; };
+  const plans = axes.map((ax) => {
+    const L = hi[ax] - lo[ax]; if (L < 2 * MIN_PIECE) return [];
     const pieces = Math.max(2, Math.ceil(L / reach)), n = [0, 0, 0]; n[ax] = 1;
-    // the first cut leaves at most (pieces - 1) x reach for the rest
-    const t0 = Math.max(lo[ax] + 1, hi[ax] - (pieces - 1) * reach), t1 = Math.min(hi[ax] - 1, lo[ax] + reach);
-    if (t1 < t0) continue;
+    // the first cut leaves at most (pieces - 1) x reach for the rest, and no piece thinner than MIN_PIECE
+    const t0 = Math.max(lo[ax] + MIN_PIECE, hi[ax] - (pieces - 1) * reach), t1 = Math.min(hi[ax] - MIN_PIECE, lo[ax] + reach);
+    if (t1 < t0) return [];
     const step = Math.max(1, (t1 - t0) / 200), cand = [];
     for (let t = t0; t <= t1 + 1e-9; t += step) {
       const loops = section(S, i, { n, d: t }); if (!loops.length) continue;
@@ -301,12 +360,16 @@ function bestCut(S, i, bed, reach, M) {
       if (outs.some((l) => inRadius(l) < PIN_ROOM) || crossesSeam(S, i, { n, d: t }, sv)) continue;
       cand.push({ t, len: loops.reduce((s, l) => s + l.len, 0) });
     }
-    cand.sort((a, b) => a.len - b.len);
-    const under = (t) => { const p = []; for (let k = 0; k < v.length; k += 3) if (v[k+ax] <= t) p.push(...(M ? M(v[k], v[k+1], v[k+2]) : [v[k], v[k+1], v[k+2]])); return p; };
-    for (const c of cand.slice(0, 40)) {
-      const p = under(c.t);
-      if (TURNS.some((R) => fitsIn(footprint(p, R), bed))) return { plane: { n, d: c.t }, axis: ax };
-    }
+    // shortest outline first (a neck, a waist); among about equal ones (a box, a slab), the one nearest equal pieces
+    const even = lo[ax] + L / pieces, score = (c) => c.len * (1 + (0.3 * Math.abs(c.t - even)) / L);
+    return cand.sort((a, b) => score(a) - score(b)).slice(0, 40).map((c) => ({ ...c, ax, n }));
+  });
+  // best: the piece below fits the bed; else (too big in two directions) it fits across this direction, and is cut
+  // again across another
+  for (const cs of plans) for (const c of cs) if (TURNS.some((R) => fitsIn(footprint(under(c.ax, c.t), R), bed))) return { plane: { n: c.n, d: c.t }, axis: c.ax };
+  for (const cs of plans) for (const c of cs) {
+    const p = under(c.ax, c.t); let a = Infinity, b = -Infinity; for (let k = c.ax; k < p.length; k += 3) { a = Math.min(a, p[k]); b = Math.max(b, p[k]); }
+    if (b - a <= Math.min(W, D)) return { plane: { n: c.n, d: c.t }, axis: c.ax };
   }
   return null;
 }
@@ -322,10 +385,13 @@ export function packPlates(pieces, bed = X1_BED) {
   const left = lay.filter((x) => !x.f).map((x) => x.k);
   const todo = lay.filter((x) => x.f).sort((a, b) => b.f.w * b.f.d - a.f.w * a.f.d);
   const plates = [];
+  const hits = (x0, y0, w, d, [a, b, c, e]) => x0 < c + GAP && x0 + w > a - GAP && y0 < e + GAP && y0 + d > b - GAP;
   const free = (pl, x0, y0, w, d, fils) => {
     if (x0 < EDGE || y0 < EDGE || x0 + w > bed.w - EDGE || y0 + d > bed.d - EDGE) return false;
     const boxes = [...(bed.exclude || []), ...(fils.size > 1 ? [TOWER] : [])];
-    for (const [a, b, c, e] of boxes) if (x0 < c + GAP && x0 + w > a - GAP && y0 < e + GAP && y0 + d > b - GAP) return false;
+    for (const B of boxes) if (hits(x0, y0, w, d, B)) return false;
+    // a second filament brings the prime tower: the pieces already there must be clear of it too
+    if (fils.size > 1 && pl.some((o) => hits(o.x, o.y, o.w, o.d, TOWER))) return false;
     for (const o of pl) if (x0 < o.x + o.w + GAP && x0 + w + GAP > o.x && y0 < o.y + o.d + GAP && y0 + d + GAP > o.y) return false;
     return true;
   };
@@ -357,7 +423,6 @@ export function packPlates(pieces, bed = X1_BED) {
       plates.push(pl);
     }
   }
-  // a plate that mixes filaments gets checked against the tower again (a later piece may have added a filament)
   return {
     plates: plates.map((pl) => pl.map((o) => {
       const R = o.turn ? mulR([0, -1, 0, 1, 0, 0, 0, 0, 1], o.f.R) : o.f.R;

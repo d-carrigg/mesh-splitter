@@ -1064,6 +1064,8 @@ function planTris(pl, ctx, out = []) {
   if (kind === "fan" || kind === "under") { // a flat cut (a plane cut) gets a flat cap that's right on any outline
     const F = core.flatCap(ring0);
     if (F) { for (const t of F) { const [a, b, c] = flip ? [t[0], t[2], t[1]] : t; for (const k of [a, b, c]) out.push(ring0[3*k], ring0[3*k+1], ring0[3*k+2]); } return out; }
+    const tw = twinLabels(ctx.hash), C = core.flatCaps(ring0, lp.map(([a, b]) => tw.get(b * S.nV + a) ?? -1)); // cut in two directions
+    if (C) { for (let o = 0; o < C.length; o += 9) { const t = flip ? [0, 2, 1] : [0, 1, 2]; for (const k of t) out.push(C[o+3*k], C[o+3*k+1], C[o+3*k+2]); } return out; }
     ringTris([ring0], cen(ring0), flip, out); return out;
   }
   if (kind === "patch") {
@@ -3968,7 +3970,7 @@ function syncPlatesUI() {
   }
   const on = platesOn();
   $("viewSw").hidden = !on;
-  if (on) { const P = packed(); $("platesInfo").textContent = `${plural(P.pieces.length, "piece")} · ${plural(P.plates.length, "plate")}`; }
+  if (on) { const P = packed(); $("platesInfo").textContent = `${plural(P.pieces.length, "piece")} · ${plural(P.plates.length, "plate")}${P.left.length ? ` · ${P.left.length} too big` : ""}`; }
   if (platesView && !on) setView("model"); else if (platesView) drawPlates();
   if (!ORCA.on && S.G) $("expMain").lastChild.textContent = on ? "Export plates 3MF" : { one: "Export 3MF", paint: "Export painted 3MF", parts: "Export parts 3MF" }[S.printAs || "one"];
   syncCut();
@@ -3989,6 +3991,8 @@ function platePieces() {
 // send: for Send to Orca, which puts the pieces into the open project (its own settings, its plates)
 async function buildPlates3MF(send = false) {
   const { list, left } = platePieces();
+  // never leave a piece out: the file (or the project, which loses the original) would be missing it
+  if (left.length) throw new Error(`${left.join(", ")} ${left.length > 1 ? "don't" : "doesn't"} fit the bed any way. Cut ${left.length > 1 ? "them" : "it"} with the Cut tool (scissors), then try again.`);
   const colors = {}; for (const p of S.parts.slice(1)) colors[p.filament] ??= p.color;
   const settings = send ? null : await platesSettings(Math.max(1, ...list.map((p) => p.filament)), colors);
   return { ...core.plates3MF(S.name, list, { bed: theBed(), settings, local: send }), pieces: list.length, left, colors };
@@ -3998,9 +4002,8 @@ async function exportPlates3MF() {
   try {
     const r = await buildPlates3MF();
     download(`${S.name}_plates.3mf`, r.out, "model/3mf");
-    if (!ORCA.on) status(`Plates 3MF written: ${plural(r.pieces, "piece")} on ${plural(r.plates, "plate")}. Open it in OrcaSlicer with File > Open.` +
-      (r.left.length ? ` Left out (fit no plate): ${r.left.join(", ")}.` : ""));
-  } catch (e) { console.error(e); alert(e.message); }
+    if (!ORCA.on) status(`Plates 3MF written: ${plural(r.pieces, "piece")} on ${plural(r.plates, "plate")}. Open it in OrcaSlicer with File > Open.`);
+  } catch (e) { console.error(e); status(e.message); toast(e.message); }
 }
 
 
@@ -4201,7 +4204,7 @@ ORCA.send = (mode = "add") => {
     ORCA.sentAt = Date.now();
     return buildPlates3MF(true).then((r) => ORCA.save(`${S.name}_plates.3mf`, r.out, { mode: "plates", colors: r.colors, single: false, source }))
       .then((path) => { if (path && S.source?.orca) S.source.orca = null; return path; }) // the plate now has its pieces, not the model
-      .catch((e) => { console.error(e); alert(e.message); });
+      .catch((e) => { console.error(e); status(e.message); toast(e.message); });
   }
   ORCA.sentAt = Date.now(); // the project this opens in OrcaSlicer is ours: don't offer to load it (orcaNewProject)
   const out = as === "parts" ? buildParts3MF().out : as === "paint" ? buildPainted3MF(false) : buildOne3MF();

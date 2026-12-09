@@ -172,16 +172,16 @@
   }
  },
  "rocket split to fit a 64 mm bed, on plates": {
-  "log": "546f8d188cb5942b",
+  "log": "bfbfc51e68674591",
   "files": {
    "rocket_plates.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "0a6c91f83d7d6d94",
-    "Metadata/model_settings.config": "81721067edfa8317",
+    "3D/3dmodel.model": "570a7ba68b0eecef",
+    "Metadata/model_settings.config": "cc87ef88db71e432",
     "Metadata/project_settings.config": "6336f2f17e1fcb8b"
    },
-   "rocket_plates.json": "e07d17365b740bb0"
+   "rocket_plates.json": "a8b396ee52764524"
   }
  },
  "rocket cut across Z": {
@@ -192,6 +192,17 @@
     "[Content_Types].xml": "e1c3af6da2b2500c",
     "3D/3dmodel.model": "535c0ace27b0252c",
     "Metadata/model_settings.config": "f931b9fdfd0950dd"
+   }
+  }
+ },
+ "robot leg and arm cut between their seams": {
+  "log": "1a7fbfd391d2cd49",
+  "files": {
+   "robot_cut.3mf": {
+    "_rels/.rels": "465f67e7a55f044d",
+    "[Content_Types].xml": "e1c3af6da2b2500c",
+    "3D/3dmodel.model": "89c03ea55276d113",
+    "Metadata/model_settings.config": "d2f257ab31942b5b"
    }
   }
  },

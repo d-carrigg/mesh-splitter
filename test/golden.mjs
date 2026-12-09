@@ -41,6 +41,7 @@ const CASES = {
   "inside-out input (bear, flipped)": [[out("bear_inside_out.stl"), "--seeds", ex("bear/bear.seeds.json"), "-o", out("bear_inside_out.3mf")]],
   "rocket split to fit a 64 mm bed, on plates": [[ex("rocket/rocket.stl"), "--shells", "--fit-plate", "64", "--plates", out("rocket_plates.3mf"), "--report", out("rocket_plates.json")]],
   "rocket cut across Z": [[ex("rocket/rocket.stl"), "--shells", "--cut", "Shell 1:z=60", "-o", out("rocket_cut.3mf")]],
+  "robot leg and arm cut between their seams": [[ex("robot/robot.stl"), "--session", ex("robot/robot.split.json"), "--cut", "Left leg:z=20", "--cut", "Left arm:z=55", "-o", out("robot_cut.3mf")]],
   "3MF input (robot parts)": [[ex("robot/robot_parts.3mf"), "--shells", "-o", out("robot_from3mf.3mf"), "--painted", out("robot_from3mf_painted.3mf")]],
 };
 

@@ -83,11 +83,59 @@ test("a flat cap is right on a concave outline", () => {
   assert.ok(Math.abs(area - 500) < 1e-9, `area ${area}`);
 });
 
-test("a cut that runs into a seam is refused, one clear of it isn't", () => {
+test("a cut that runs into a curved seam is refused; one across a flat cut, or between two seams, isn't", () => {
   const S = load(1), b = S.G.bbox, mid = (b[2] + b[5]) / 2;
-  planeCut(S, 1, { n: [0, 0, 1], d: mid });
-  assert.ok(core.crossesSeam(S, 1, { n: [1, 0, 0], d: 0 })); // along the rocket: through the ring where the halves meet
+  // a wavy seam around the middle: the nose half is part 2
+  S.parts.push(core.newPart(S, { name: "Nose" }));
+  for (let f = 0; f < S.nF; f++) { const v = S.tri[3*f]; if (S.pos[3*v+2] > mid + 3 * Math.sin(S.pos[3*v] / 4)) S.labels[f] = 2; }
+  assert.ok(core.crossesSeam(S, 1, { n: [1, 0, 0], d: 0 })); // along the rocket: through the wavy ring
   assert.ok(!core.crossesSeam(S, 1, { n: [0, 0, 1], d: mid - 10 })); // across it, below the ring
+  // a flat cut lower down: the part between it and the wavy seam can be cut between them
+  planeCut(S, 1, { n: [0, 0, 1], d: mid - 30 });
+  assert.ok(!core.crossesSeam(S, 1, { n: [0, 0, 1], d: mid - 40 }));
+  assert.ok(!core.crossesSeam(S, 3, { n: [0, 0, 1], d: mid - 15 }));
+  // and the lower part can be cut along its length, through that flat cut: its cut faces meet at a corner
+  const S0 = load(1); planeCut(S0, 1, { n: [0, 0, 1], d: mid });
+  assert.ok(!core.crossesSeam(S0, 1, { n: [1, 0, 0], d: 0 }));
+});
+
+test("a part too big in two directions is cut both ways, into closed pieces that add up to the whole", () => {
+  // a 300 x 300 x 20 mm slab: quarters
+  const W = 300, H = 20, v = [[0, 0, 0], [W, 0, 0], [W, W, 0], [0, W, 0], [0, 0, H], [W, 0, H], [W, W, H], [0, W, H]];
+  const T = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
+  const soup = Float32Array.from(T.flatMap((t) => t.flatMap((k) => v[k])));
+  const S = core.newSplit("slab", { pos: soup, tri: core.soupIndex(soup), source: { type: "stl" } });
+  S.labels.fill(1); S.parts.push(core.newPart(S, { name: "Slab" }));
+  const r = splitToFit(S);
+  assert.deepEqual(r.left, []);
+  assert.equal(S.parts.length - 1, 4);
+  let sum = 0;
+  for (let i = 1; i < S.parts.length; i++) {
+    assert.ok(partFits(S, i));
+    const p = core.closedPart(S, i), w = core.weld(p, core.soupIndex(p)), e = new Set();
+    for (let f = 0; f < w.tri.length; f += 3) for (let c = 0; c < 3; c++) e.add(`${w.tri[f+c]},${w.tri[f+(c+1)%3]}`);
+    for (const k of e) { const [a, b] = k.split(","); assert.ok(e.has(`${b},${a}`), `${S.parts[i].name} is closed`); }
+    const vol = core.soupVolume(p); assert.ok(Math.abs(vol - W * W * H / 4) < 1, `${S.parts[i].name}: ${vol}`); sum += vol;
+  }
+  assert.ok(Math.abs(sum - W * W * H) < 1);
+});
+
+test("a plate that gets a second filament keeps its pieces clear of the prime tower", () => {
+  const box = (w, d, h) => { const v = []; for (const [x, y, z] of [[0, 0, 0], [w, 0, 0], [w, d, 0], [0, d, 0], [0, 0, h], [w, 0, h], [w, d, h], [0, d, h]]) v.push(x, y, z);
+    const T = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
+    return Float32Array.from(T.flatMap((t) => t.flatMap((k) => [v[3*k], v[3*k+1], v[3*k+2]]))); };
+  // a long piece runs into the tower's corner on filament 1; a small one on filament 2 would fit beside it
+  const pieces = [{ v: box(230, 200, 10), filament: 1 }, { v: box(20, 20, 5), filament: 2 }];
+  const P = packPlates(pieces);
+  const [a, b, c, e] = [10, 215, 80, 256];
+  for (const pl of P.plates) {
+    if (new Set(pl.map((o) => pieces[o.k].filament)).size < 2) continue;
+    for (const o of pl) {
+      const q = placeSoup(pieces[o.k].v, o.R, o.t); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (let k = 0; k < q.length; k += 3) { x0 = Math.min(x0, q[k]); x1 = Math.max(x1, q[k]); y0 = Math.min(y0, q[k+1]); y1 = Math.max(y1, q[k+1]); }
+      assert.ok(x1 <= a || x0 >= c || y1 <= b || y0 >= e, `piece ${o.k} is in the prime tower's area`);
+    }
+  }
 });
 
 test("project settings repeat the one filament for every slot the pieces use", () => {
