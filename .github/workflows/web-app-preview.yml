@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Add the example models the home screen shows
-        run: mkdir -p app/examples && for n in bear robot rocket; do cp "examples/$n/${n}_parts.3mf" app/examples/; done
+        run: node examples/app_examples.mjs app/examples
       - name: Deploy app/ to a preview environment
         id: swa
         continue-on-error: true

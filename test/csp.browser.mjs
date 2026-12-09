@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { exampleIndex, partsFile } from "../examples/app_examples.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const app = path.join(root, "app");
@@ -21,8 +22,10 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 
 const server = createServer((req, res) => {
   const rel = decodeURIComponent(new URL(req.url, "http://x").pathname).replace(/\/$/, "/index.html");
-  const ex = rel.match(/^\/examples\/(bear|robot|rocket)_parts\.3mf$/); // the deploy copies these next to the page
-  const file = ex ? path.join(root, "examples", ex[1], `${ex[1]}_parts.3mf`) : path.join(app, rel);
+  // The deploy copies the examples next to the page (examples/app_examples.mjs)
+  if (rel === "/examples/index.json") { res.writeHead(200, { ...config.globalHeaders, "Content-Type": "application/json" }).end(exampleIndex()); return; }
+  const ex = rel.match(/^\/examples\/([a-z0-9_-]+)_parts\.3mf$/);
+  const file = ex ? partsFile(ex[1]) : path.join(app, rel);
   if (!(ex || file.startsWith(app + path.sep)) || !existsSync(file)) { res.writeHead(404).end(); return; }
   let body = readFileSync(file);
   if (file.endsWith(".html")) body = body.toString().replace("</head>", CLOUDFLARE + "</head>");

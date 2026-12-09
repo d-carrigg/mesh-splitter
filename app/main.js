@@ -2531,6 +2531,8 @@ async function renderRecent() {
   }
   $("recentHd").hidden = !all.length;
   $("homeRecent").hidden = !all.length;
+  $("homeSide").hidden = !HOME.examples.length && !all.length;
+  if (HOME.mode) homeView.layout();
 }
 async function recentClear() {
   try { const db = await rdb(); await rreq(db.transaction("recent", "readwrite").objectStore("recent").clear()); } catch (e) { console.warn("recent files:", e.message); }
@@ -3989,6 +3991,7 @@ if (ORCA.on) {
       if (Array.isArray(m.filament_colors) && m.filament_colors.length) { orcaFil = m.filament_colors; updateColors(); }
     } else if (m.cmd === "mesh") orcaMesh(m);
     else if (m.cmd === "file") orcaFileChunk(m);
+    else if (m.cmd === "examples") setExamples(m);
     else if (m.cmd === "plate_changed") orcaPlateChanged(m);
     else if (m.cmd === "saved" || m.cmd === "save_error") {
       const P = ORCA.saves.get(m.id); if (!P) return; ORCA.saves.delete(m.id);
@@ -4007,12 +4010,16 @@ if (ORCA.on) {
 // Nothing open: a live preview of an example on the plate, with Open, the examples and the recent files. In
 // OrcaSlicer, when the plate has one model, that model opens by itself and the home screen shows it split, until the
 // user picks Start with this model (or opens something else).
-const EXAMPLES = [["bear", "Bear"], ["robot", "Robot"], ["rocket", "Rocket"]];
-const HOME = { mode: null, ex: "robot", data: {}, thumbs: {} };
+// The examples are every examples/<name>/<name>_parts.3mf, listed in examples/index.json next to the page
+// (examples/app_examples.mjs). The plugin ships none: its home screen is about the model on the plate.
+const HOME = { mode: null, ex: null, examples: [], data: {}, thumbs: {} };
+const exLabel = (n) => n.charAt(0).toUpperCase() + n.slice(1).replace(/[_-]+/g, " ");
 const homeView = createHome({
   host: $("homePlate"), tag: $("plateTag"), motion: motionOK,
   avoid: () => {
     const v = $("drop").getBoundingClientRect(), a = $("intro").getBoundingClientRect(), b = $("homeSide").getBoundingClientRect();
+    if (matchMedia("(max-width:900px)").matches) // the cards stack above and below the plate
+      return { left: 0, right: 0, top: a.bottom - v.top + 8, bottom: b.height ? Math.max(0, v.bottom - b.top + 8) : 0 };
     return { left: a.width ? a.right - v.left + 16 : 0, right: b.width ? v.right - b.left + 16 : 0 };
   },
 });
@@ -4029,7 +4036,7 @@ function setHome(mode) {
   $("homeEyebrow").textContent = plate ? "On your Orca plate" : "Mesh Splitter";
   if (plate) {
     const n = partCounts().filter((c, i) => i > 0 && c > 0).length;
-    setHTML($("homeTitle"), html`Your model, split<br><span>into ${n} part${n === 1 ? "" : "s"}.</span>`);
+    setHTML($("homeTitle"), n > 1 ? html`Your model, split<br><span>into ${n} parts.</span>` : html`Your model,<br><span>ready to split.</span>`);
     $("homeLede").textContent = "The model on your plate is split into color-coded parts. Start with it to adjust the parts, then print in several filaments or as separate pieces.";
   } else {
     setHTML($("homeTitle"), html`Split it. Color it.<br><span>Print it.</span>`);
@@ -4067,8 +4074,9 @@ function partSoups() {
   return S.parts.map((p, i) => ({ pos: P[i], color: p.color })).filter((p) => p.pos.length);
 }
 // The examples ship with the app: next to the page on the web, inside the plugin in OrcaSlicer.
+async function fetchBuf(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); }
 function exampleData(name) {
-  return (HOME.data[name] ||= (ORCA.on ? orcaFile(name) : fetch(`examples/${name}_parts.3mf`).then((r) => { if (!r.ok) throw new Error(`examples/${name}_parts.3mf: ${r.status}`); return r.arrayBuffer(); }))
+  return (HOME.data[name] ||= (ORCA.on ? orcaFile(name) : fetchBuf(`examples/${name}_parts.3mf`))
     .then((buf) => ({ buf, parts: groupSoups(exampleRaw(buf)) }))
     .catch((e) => { delete HOME.data[name]; throw e; }));
 }
@@ -4092,7 +4100,19 @@ function orcaFileChunk(m) {
   for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
   F.res(b.buffer);
 }
+// The list: examples/index.json next to the page, or from the plugin, which ships them all
+function setExamples(j) {
+  HOME.examples = j.examples || [];
+  HOME.ex = HOME.examples.includes(j.default) ? j.default : HOME.examples[0] || null;
+  if (HOME.mode === "intro" && HOME.ex) showExample(HOME.ex); else renderChips();
+}
+async function loadExamples() {
+  if (ORCA.on) { orcaSend({ cmd: "examples" }); return; }
+  try { setExamples(JSON.parse(new TextDecoder().decode(await fetchBuf("examples/index.json")))); }
+  catch (e) { console.warn("examples:", e.message); renderChips(); }
+}
 async function showExample(name) {
+  if (!name) { if (HOME.mode === "plate") setHome("intro"); homeView.setModel([]); return; }
   HOME.ex = name;
   if (HOME.mode === "plate") setHome("intro"); else renderChips();
   try {
@@ -4104,16 +4124,19 @@ async function showExample(name) {
 }
 function renderChips() {
   const box = $("exChips"); box.replaceChildren();
-  for (const [name, label] of EXAMPLES) {
+  $("homeEx").hidden = !HOME.examples.length;
+  $("homeSide").hidden = !HOME.examples.length && $("homeRecent").hidden;
+  for (const name of HOME.examples) {
     const b = document.createElement("button"), th = HOME.thumbs[name];
     b.setAttribute("aria-pressed", String(HOME.mode === "intro" && HOME.ex === name));
-    setHTML(b, html`${th ? html`<img src="${th}" alt="">` : html`<span class="ph"></span>`}${label}`);
+    setHTML(b, html`${th ? html`<img src="${th}" alt="">` : html`<span class="ph"></span>`}${exLabel(name)}`);
     b.onclick = () => showExample(name);
     box.appendChild(b);
   }
   const n = HOME.mode === "intro" && HOME.loaded?.[HOME.ex];
   setHTML($("exOpen"), html`Open this example${n ? html` <span class="meta">· ${n} parts</span>` : ""}`);
   $("exOpen").disabled = false;
+  if (HOME.mode) homeView.layout(); // the cards changed size: keep the plate in the space they leave
 }
 // A small picture of the open split, for the recent list
 function homeThumb() { try { return homeView.thumb(partSoups()); } catch (e) { console.warn("thumbnail:", e.message); return ""; } }
@@ -4122,7 +4145,7 @@ let thumbing = false;
 async function homeThumbs() {
   if (thumbing) return; thumbing = true;
   try {
-    for (const [name] of EXAMPLES) {
+    for (const name of HOME.examples) {
       const k = `meshsplit:exThumb:${name}:1`;
       if (!HOME.thumbs[name]) { try { HOME.thumbs[name] = localStorage.getItem(k) || ""; } catch {} }
       if (!HOME.thumbs[name]) {
@@ -4153,7 +4176,9 @@ function homePlateSync(prev, first) {
   const objs = ORCA.objects, cur = HOME.mode === "plate" ? S.source?.orca : null;
   const changed = first || objs.length !== prev.length || objs.some((o) => !prev.some((p) => p.id === o.id));
   if (objs.length === 1 && changed && (!cur || cur.id !== objs[0].id)) { orcaLoad(objs[0], true); return; }
-  if (cur && !objs.some((o) => o.id === cur.id)) { setHome("intro"); showExample(HOME.ex); }
+  // its model left the plate, or another joined it: back to the intro, which lists the plate's models
+  if (cur && (objs.length !== 1 || objs[0].id !== cur.id)) { setHome("intro"); showExample(HOME.ex); }
 }
-if (!S.G) { setHome("intro"); showExample(HOME.ex); }
+if (!S.G) setHome("intro");
+loadExamples();
 window.app = { S, HOME, homeView, setHome, seams, connState, addConns, editConns, buildOne3MF, buildPainted3MF, setPrintAs, deleteGeometry, closeHoles, meshHoles, setAnchor, setGap, setTrim, trimResult, trimMeshes, setSlide, updateTrim, loopPlans, partLoops, fillCtx, fillMesh: () => fillMesh, setAutoStretch, solveAutoStretch, setStretch, stretchFrame, findHits, hits: () => hits, carryMat, ORCA, gizmo, gzProxy, setHold, holdersOf, setXfMatrix, xfEdited, reachPoints, setReach, reachOf, setFollow, leaderOf, followersOf, partMat, healField, healBase, partSoup, setGizmo, setGizmoJoint, jointFrame, xfMatrix, snapshot, buildParts3MF, exportParts3MF, loadRaw, scene, REPS, repMatrix, mergedSoup, partStats, localChecks, captureForNaming, runNaming, applyXf, ensureXf, undo, redo, deletePart, smoothBoundaries, smoothCut, snapCreases, encodeSession, segmentFromSeeds, autoSplit, splitShells, fillFrom, exportPainted3MF, exportSTLs, partMesh, paintCode, loadArrayBuffer, setTool, refreshUI, afterEdit, newPart, render, camera, controls, frame };

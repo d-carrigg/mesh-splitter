@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { DOMParser } from "@xmldom/xmldom";
 import * as core from "../app/core.js";
+import { exampleNames } from "../examples/app_examples.mjs";
 
 const xml = (t) => new DOMParser().parseFromString(t, "application/xml");
 
@@ -53,7 +54,7 @@ test("one part or no groups: unchanged", () => {
 });
 
 // The plugin ships each example compacted (plugin/build.py compact_example): it must read back as the same parts.
-for (const name of ["bear", "robot", "rocket"]) test(`${name}: the plugin's compact example matches its 3MF`, () => {
+for (const name of exampleNames()) test(`${name}: the plugin's compact example matches its 3MF`, () => {
   const file = fileURLToPath(new URL(`../examples/${name}/${name}_parts.3mf`, import.meta.url));
   const py = "import sys; sys.path.insert(0, 'plugin'); import build; sys.stdout.buffer.write(build.compact_example(open(sys.argv[1], 'rb').read()))";
   const r = spawnSync(process.platform === "win32" ? "python" : "python3", ["-c", py, file], { cwd: fileURLToPath(new URL("..", import.meta.url)) });

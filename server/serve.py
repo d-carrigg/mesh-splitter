@@ -55,8 +55,14 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Location", PAGE)
             self.end_headers()
             return
-        m = re.fullmatch(r"/app/examples/(bear|robot|rocket)_parts\.3mf", path)
-        if m:  # the home screen's examples, from examples/<name>/ (the web app deploy copies them next to the page)
+        # The home screen's examples, from examples/<name>/ (the web app deploy copies them next to the page with
+        # examples/app_examples.mjs)
+        if path == "/app/examples/index.json":
+            names = sorted(d.name for d in (ROOT / "examples").iterdir() if (d / f"{d.name}_parts.3mf").is_file())
+            self._json(200, {"default": "robot", "examples": names})
+            return
+        m = re.fullmatch(r"/app/examples/([a-z0-9_-]+)_parts\.3mf", path)
+        if m:
             self.path = f"/examples/{m.group(1)}/{m.group(1)}_parts.3mf"
         if path == "/api/llm/status":
             self._json(200, llm_review.status())

@@ -16,8 +16,8 @@ this file. Install the wheel from Plugins > Install local plugin, then tick Acti
 
   page --orca.postMessage({cmd: 'objects'})--------------> plugin: list plate objects
   page --orca.postMessage({cmd: 'mesh', index})----------> plugin: world-space mesh, base64 chunks
-  page --orca.postMessage({cmd: 'example', name})--------> plugin: an example model shipped with the plugin
-                                                           (examples/<name>.msx), base64 chunks
+  page --orca.postMessage({cmd: 'examples'})-------------> plugin: the names of the examples shipped with the plugin
+  page --orca.postMessage({cmd: 'example', name})--------> plugin: one of them (examples/<name>.msx), base64 chunks
   page --orca.postMessage({cmd: 'save', id, name, ...})--> plugin: ask where to save it (Windows' Save As dialog;
                                                            Downloads elsewhere) and write it, or with a `mode`
                                                            hand the split to OrcaSlicer (send_to_orca below)
@@ -265,13 +265,24 @@ def find_object(model, msg):
     return objs[i]
 
 
-EXAMPLES = ("bear", "robot", "rocket")
+EXAMPLE_DEFAULT = "robot"  # examples/app_examples.mjs DEFAULT
+
+
+def example_names():
+    """The home screen's examples: examples/<name>.msx in the plugin package (build.py compact_example), or every
+    examples/<name>/<name>_parts.3mf in the repo when plugin.py runs from a checkout."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    pkg, repo = os.path.join(here, "examples"), os.path.join(here, os.pardir, "examples")
+    if os.path.isdir(pkg):
+        return sorted(f[:-4] for f in os.listdir(pkg) if f.endswith(".msx"))
+    if os.path.isdir(repo):
+        return sorted(n for n in os.listdir(repo) if os.path.isfile(os.path.join(repo, n, f"{n}_parts.3mf")))
+    return []
 
 
 def example_bytes(name):
-    """An example model for the home screen: examples/<name>.msx in the plugin package (build.py compact_example),
-    or the 3MF in the repo's examples/<name>/ folder when plugin.py runs from a checkout. The page reads both."""
-    if name not in EXAMPLES:
+    """One example's file. The page reads both kinds."""
+    if name not in example_names():
         raise ValueError(f"No example named {name!r}")
     here = os.path.dirname(os.path.abspath(__file__))
     for path in (os.path.join(here, "examples", f"{name}.msx"),
@@ -411,6 +422,8 @@ class Bridge:
                 pos, tri = object_mesh(obj, groups)
                 for m in mesh_messages(obj.name or "Object", pos, tri, msg.get("req"), groups if len(groups) > 1 else None):
                     self.send(m)
+            elif cmd == "examples":
+                self.send({"cmd": "examples", "default": EXAMPLE_DEFAULT, "examples": example_names()})
             elif cmd == "example":
                 for m in file_messages(example_bytes(msg.get("name")), msg.get("req")):
                     self.send(m)
