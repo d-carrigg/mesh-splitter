@@ -15,8 +15,9 @@ Each folder has:
 - `<name>.split.json`: the finished session. Open the STL in the app, then **Open > Load session…**.
 - `<name>_parts.3mf`: the multi-part 3MF from **Export 3MF**, with transforms and heal applied. The robot's is its CAD
   parts instead (hips with the torso, shoulder balls with the arms), made by [make_robot_parts.mjs](make_robot_parts.mjs):
-  every face of `robot.stl` goes to the CAD body it lies on, then the app exports the parts. It is the app's home screen
-  example: `cd plugin && npm ci`, then `node examples/make_robot_parts.mjs`.
+  every face of `robot.stl` goes to the CAD body it lies on, the app exports the parts, then each cut is closed on
+  the CAD surface. It is the app's home screen example: `cd plugin && npm ci`, then
+  `node examples/make_robot_parts.mjs`.
 - `<name>_thumb.png`: the example's picture on the home screen, drawn by the app. After adding or changing an example,
   run `node examples/make_thumbs.mjs` (after `cd plugin && npm ci`).
 
