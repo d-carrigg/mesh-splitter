@@ -19,7 +19,7 @@ For the example photo, I made the eyes 1 part, then replaced them with a flipped
 
 ## How to use
 
-1. Subscribe, then tick **Activate** and allow writing to Downloads. A **Mesh Splitter** tab appears next to Prepare / Preview.
+1. Subscribe, then tick **Activate**. A **Mesh Splitter** tab appears next to Prepare / Preview.
 2. The tab lists the objects on your plate. A single object opens automatically.
 3. Split the mesh, then click **Send to Orca**. When OrcaSlicer asks, pick **Open as project**.
 

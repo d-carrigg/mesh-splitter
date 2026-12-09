@@ -135,7 +135,7 @@ A hands-on pass over every feature, run on request ("check the whole app") rathe
 | 10.4 | Print as **Painted**, **Send to Orca** again. | One object, one part, painted with the parts' colors. OrcaSlicer has the extra filaments it needs. 📷 |
 | 10.5 | Print as **Parts**, **Send to Orca**. | The model is placed next to the original with one part per split part, each on its own filament. 📷 |
 | 10.6 | Delete the original (and the sent copies) in OrcaSlicer, go back to the tab, **Send to Orca**. | No error: the model goes where the original was. Repeat once more: still no error. |
-| 10.7 | Arrow > **Multi-part 3MF**. | Windows: the Save dialog asks where (starts in Downloads). Elsewhere: saves `<name>_parts.3mf` to Downloads. Ctrl+I imports it as one object with a part per split part. |
+| 10.7 | Arrow > **Multi-part 3MF**. | The system's Save dialog asks where (starts in Downloads). OrcaSlicer asks once to allow that file. Cancel saves nothing. Ctrl+I imports it as one object with a part per split part. |
 | 10.8 | AI names in the plugin against the mock server. | OrcaSlicer asks to allow the address; after Yes, names come back. |
 
 ## 11. Command line
