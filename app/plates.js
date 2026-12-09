@@ -5,7 +5,7 @@
 // A bed is { w, d, h, exclude: [[x0, y0, x1, y1]] } in mm (an X1: 256 x 256 x 250, its purge corner left out).
 import { buildGraph } from "./graph.js";
 import { newPart } from "./parts.js";
-import { closedPart, soupVolume } from "./export.js";
+import { closedPart, soupVolume, solidPiece } from "./export.js";
 import { weld, soupIndex } from "./mesh.js";
 
 export const X1_BED = { w: 256, d: 256, h: 250, exclude: [[0, 0, 18, 28]] };
@@ -83,7 +83,6 @@ export function checkedCut(S, i, pl, opts = {}) {
   const vol = (ids) => ids.reduce((t, j) => { const v = closedPart(S, j); return t + (v ? soupVolume(v) : 0); }, 0);
   const save = { pos: S.pos, tri: S.tri, labels: S.labels, G: S.G, nV: S.nV, nF: S.nF, parts: JSON.parse(JSON.stringify(S.parts)) };
   const v0 = vol([i, ...near]);
-  const k = planeCut(S, i, pl, opts); if (k < 0) return k;
   const whole = (j) => {
     const v = closedPart(S, j); if (!v || soupVolume(v) <= 0) return false;
     const w = weld(v, soupIndex(v)), e = new Map();
@@ -91,10 +90,36 @@ export function checkedCut(S, i, pl, opts = {}) {
     for (const [key, n] of e) { const a = Math.floor(key / 1e7), b = key - a * 1e7; if ((e.get(b * 1e7 + a) || 0) !== n || n > 1) return false; }
     return true;
   };
+  // the plane splits the triangles of the pieces next to it too, so those that were closed must stay closed
+  const keep = [...near].filter((j) => S.parts[j]?.solid && whole(j));
+  const k = planeCut(S, i, pl, opts); if (k < 0) return k;
   const v1 = vol([i, k, ...near]);
-  if (Math.abs(v1 - v0) <= Math.max(1, 1e-4 * Math.abs(v0)) && whole(i) && whole(k)) return k;
+  if (Math.abs(v1 - v0) <= Math.max(1, 1e-4 * Math.abs(v0)) && [i, k, ...keep].every(whole)) return k;
   Object.assign(S, save);
   return -2;
+}
+
+// Gives part ids[0] the solid of parts ids joined into one, before their faces are relabeled. Two pieces of one solid
+// join into the piece inside the cuts they share when that holds just the two of them (same volume). Returns false
+// when the pieces can't join that way (they only touch at an edge, or make an L), so they can't be one closed part.
+export function mergeSolids(S, ids) {
+  const sol = ids.map((j) => S.parts[j]?.solid);
+  if (!sol.some(Boolean)) return true;
+  if (!sol.every((q) => q && q.fam === sol[0].fam)) { delete S.parts[ids[0]].solid; return true; }
+  const cache = new Map(), vol = (hs) => { const v = solidPiece(S, ids[0], cache, { hs }); return v ? soupVolume(v) : NaN; };
+  const same = (g, h) => g.s === h.s && Math.abs(g.d - h.d) < 1e-6 && g.n.every((x, c) => Math.abs(x - h.n[c]) < 1e-9);
+  let L = sol.map((q) => ({ hs: q.hs, v: vol(q.hs) }));
+  for (let joined = true; joined && L.length > 1;) {
+    joined = false;
+    for (let a = 0; a < L.length && !joined; a++) for (let b = a + 1; b < L.length && !joined; b++) {
+      const hs = L[a].hs.filter((g) => L[b].hs.some((h) => same(g, h))), v = vol(hs), want = L[a].v + L[b].v;
+      if (!(Math.abs(v - want) <= Math.max(1, 1e-4 * want))) continue;
+      L = [...L.filter((_, j) => j !== a && j !== b), { hs, v }]; joined = true;
+    }
+  }
+  if (L.length > 1) return false;
+  S.parts[ids[0]].solid = { fam: sol[0].fam, hs: L[0].hs };
+  return true;
 }
 
 // Whether plane pl runs into one of part i's seams (where it meets another part) that isn't flat (an earlier plane cut
@@ -389,7 +414,7 @@ function bestCuts(S, i, bed, reach, M) {
     }
     // shortest outline first (a neck, a waist); among about equal ones (a box, a slab), the one nearest equal pieces
     const even = lo[ax] + L / pieces, score = (c) => c.len * (1 + (0.3 * Math.abs(c.t - even)) / L);
-    // clear of the part's curved seams first: a cut across one is solid, but splits that seam between two pieces
+    // planes clear of the part's curved seams first, since a cut across one splits that seam and loses its connector
     return cand.sort((a, b) => a.cross - b.cross || score(a) - score(b)).slice(0, 40).map((c) => ({ ...c, ax, n }));
   });
   // best: the piece below fits the bed; else (too big in two directions) it fits across this direction, which is one

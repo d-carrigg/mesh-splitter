@@ -317,13 +317,18 @@ export function solidPiece(S, i, cache = new Map(), opt = {}) {
   for (const k of order) { if (!v) return null; v = clipSoup(v, hs[k], { tubes: opt.tubes?.get(k), face: k === opt.face ? face : null }); }
   return face || v;
 }
-// Whether part i is a piece made by plane cuts whose faces all still lie on the kept side of its cuts.
+// Whether part i is a piece made by plane cuts, and every piece of its family still lies on the kept side of its own
+// cuts. One repainted or merged piece makes the whole family cap its loops again, so no two pieces overlap.
 export function isSolidPiece(S, i) {
   const sp = S.parts[i]?.solid; if (!sp?.hs?.length) return false;
   const tol = 1e-3; let any = false;
-  for (let f = 0; f < S.nF; f++) if (S.labels[f] === i) for (let c = 0; c < 3; c++) {
-    const v = S.tri[3*f+c]; any = true;
-    for (const { n, d, s } of sp.hs) if (s * (n[0] * S.pos[3*v] + n[1] * S.pos[3*v+1] + n[2] * S.pos[3*v+2] - d) < -tol) return false;
+  for (let f = 0; f < S.nF; f++) {
+    const l = S.labels[f], q = S.parts[l]?.solid; if (q?.fam !== sp.fam || l <= 0) continue;
+    if (l === i) any = true;
+    for (let c = 0; c < 3; c++) {
+      const v = S.tri[3*f+c];
+      for (const { n, d, s } of q.hs) if (s * (n[0] * S.pos[3*v] + n[1] * S.pos[3*v+1] + n[2] * S.pos[3*v+2] - d) < -tol) return false;
+    }
   }
   return any;
 }

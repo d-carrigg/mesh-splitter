@@ -157,7 +157,7 @@ test("a ring cut both ways and a 3 x 3 grid come apart into closed pieces that a
     return t;
   };
   const part = (soup, name) => { const S = core.newSplit(name, { pos: soup, tri: core.soupIndex(soup), source: { type: "stl" } }); S.labels.fill(1); S.parts.push(core.newPart(S, { name })); return S; };
-  // a ring: in half across its hole, then each half cut twice more
+  // a ring cut in half across its hole, then cut twice more
   const R = 120, r = 25, nu = 48, nv = 16, out = [];
   const P = (i, j) => { const u = 2 * Math.PI * i / nu, v = 2 * Math.PI * j / nv; return [(R + r * Math.cos(v)) * Math.cos(u), (R + r * Math.cos(v)) * Math.sin(u), r * Math.sin(v)]; };
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) out.push(...P(i, j), ...P(i + 1, j), ...P(i + 1, j + 1), ...P(i, j), ...P(i + 1, j + 1), ...P(i, j + 1));
@@ -165,7 +165,7 @@ test("a ring cut both ways and a 3 x 3 grid come apart into closed pieces that a
   for (const [i, pl] of [[1, { n: [0, 0, 1], d: 0.5 }], [1, { n: [1, 0, 0], d: 7 }], [2, { n: [1, 0, 0], d: -5 }], [1, { n: [0, 1, 0], d: 4 }]]) assert.ok(core.checkedCut(ring, i, pl) > 0);
   assert.equal(ring.parts.length - 1, 5);
   assert.ok(Math.abs(solidOK(ring) - v0) < v0 * 1e-4);
-  // a 300 x 300 x 20 mm slab cut in thirds both ways: the middle piece has cut faces on all four sides
+  // a 300 x 300 x 20 mm slab cut in thirds both ways, so the middle piece has cut faces on all four sides
   const p = [[0, 0, 0], [300, 0, 0], [300, 300, 0], [0, 300, 0], [0, 0, 20], [300, 0, 20], [300, 300, 20], [0, 300, 20]];
   const F = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
   const slab = part(Float32Array.from(F.flatMap((t) => t.flatMap((k) => p[k]))), "Slab");

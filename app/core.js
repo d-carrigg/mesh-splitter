@@ -16,5 +16,5 @@ export { PALETTE, UNASSIGNED_COLOR, newPart, dropEmptyParts, partCounts } from "
 export { snapCreases, smoothCut } from "./boundary.js";
 export { safeName, paintCode, painted3MF, meshOf, seamArcs, loopKey, soupVolume, pocketShell, reverseSoup, closedPart, solidPiece, isSolidPiece, closedSet, stlBinary, parts3MF, flatCap, flatCaps, capLoop, plates3MF, plateOrigin, PLATE_GAP, withFilaments } from "./export.js";
 export { b64, unb64, decodeSession, encodeSession } from "./session.js";
-export { X1_BED, planeCut, checkedCut, crossesSeam, seamVerts, section, splitToFit, partFits, layFlat, flatFaces, footprint, packPlates, placeSoup, downR, mulR, hull2 } from "./plates.js";
+export { X1_BED, planeCut, checkedCut, mergeSolids, crossesSeam, seamVerts, section, splitToFit, partFits, layFlat, flatFaces, footprint, packPlates, placeSoup, downR, mulR, hull2 } from "./plates.js";
 export { partJoint, limbOf } from "./joint.js";

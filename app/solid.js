@@ -1,5 +1,5 @@
 // Closed solids cut by planes. A piece made by plane cuts is its part's whole solid (before any cut) clipped by the
-// half-spaces of its cuts: its cut faces are where the solid meets each plane, so a piece with cut faces all round
+// half-spaces of its cuts. Its cut faces are where the solid meets each plane, so a piece with cut faces all round
 // (the middle of a 3 x 3 grid) or a ring cut both ways closes up, and the pieces add up to the whole.
 // A half-space is { n: [x, y, z] (unit), d, s: 1 | -1 }: the points p with s * (n·p - d) >= 0.
 import { weld, soupIndex } from "./mesh.js";
@@ -53,7 +53,21 @@ export function clipSoup(v, h, opt = {}) {
     const ux = P[3*b] - P[3*a], uy = P[3*b+1] - P[3*a+1], uz = P[3*b+2] - P[3*a+2], vx = P[3*c] - P[3*a], vy = P[3*c+1] - P[3*a+1], vz = P[3*c+2] - P[3*a+2];
     if (s * (n[0] * (uy * vz - uz * vy) + n[1] * (uz * vx - ux * vz) + n[2] * (ux * vy - uy * vx)) < 0) tri.push(a, b, c);
   }
-  // the edges left open are on the plane: close them with flat faces facing -s·n
+  // cut points a hair apart (a float32 corner and a fresh point beside it) become one, or the cut face can't be filled
+  const one = new Map(), cell = new Map(), key = (x, y, z) => `${x},${y},${z}`;
+  for (let i = 0; i < P.length / 3; i++) {
+    if (sdx[i] !== 0) continue;
+    const g = [0, 1, 2].map((c) => Math.floor(P[3*i+c] / EPS)); let r = i;
+    for (let dx = -1; dx <= 1 && r === i; dx++) for (let dy = -1; dy <= 1 && r === i; dy++) for (let dz = -1; dz <= 1 && r === i; dz++)
+      for (const j of cell.get(key(g[0] + dx, g[1] + dy, g[2] + dz)) || []) if (Math.hypot(P[3*i] - P[3*j], P[3*i+1] - P[3*j+1], P[3*i+2] - P[3*j+2]) < EPS) { r = j; break; }
+    if (r !== i) one.set(i, r); else { const k = key(...g); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(i); }
+  }
+  if (one.size) {
+    const kept = [];
+    for (let f = 0; f < tri.length; f += 3) { const [a, b, c] = [0, 1, 2].map((e) => one.get(tri[f+e]) ?? tri[f+e]); if (a !== b && b !== c && a !== c) kept.push(a, b, c); }
+    tri.length = 0; tri.push(...kept);
+  }
+  // the edges left open lie on the plane, and flat faces facing -s·n close them
   const cnt = new Map();
   for (let i = 0; i < tri.length; i += 3) for (let e = 0; e < 3; e++) { const k = `${tri[i+e]},${tri[i+(e+1)%3]}`; cnt.set(k, (cnt.get(k) || 0) + 1); }
   const open = [];
@@ -75,7 +89,7 @@ export function clipSoup(v, h, opt = {}) {
   const res = new Float32Array(tri.length * 3 + cap.length * 9); let o = 0;
   for (const i of tri) { res[o++] = P[3*i]; res[o++] = P[3*i+1]; res[o++] = P[3*i+2]; }
   for (const [a, b, c] of cap) for (const i of [a, b, c]) { res[o++] = P[3*i]; res[o++] = P[3*i+1]; res[o++] = P[3*i+2]; }
-  // a cut point a hair from a corner welds onto it: drop the triangles that leaves with no area (their edges pair up)
+  // a cut point a hair from a corner welds onto it, so drop the triangles that leaves with no area (their edges pair up)
   const r = weld(res, soupIndex(res)), keep = [];
   for (let f = 0; f < r.tri.length; f += 3) { const [a, b, c] = [r.tri[f], r.tri[f+1], r.tri[f+2]]; if (a !== b && b !== c && a !== c) keep.push(f); }
   if (keep.length === r.tri.length / 3) return res;
@@ -101,10 +115,13 @@ export function capPlane(P, edges, N, extra = [], face = null) {
   const loops = [];
   for (const [start] of next) {
     while (next.get(start)?.length) {
-      const lp = [start]; let a = start, guard = 0;
+      const lp = [start], pos = new Map([[start, 0]]); let a = start, guard = 0;
       for (;;) {
         const l = next.get(a); if (!l?.length) return null;
-        a = l.pop(); if (a === start) break; lp.push(a);
+        a = l.pop(); if (a === start) break;
+        // a corner the cut face touches twice (a frame cut through its inside corner): split off the loop it closed
+        if (pos.has(a)) { const j = pos.get(a), sub = lp.splice(j + 1); for (const x of sub) pos.delete(x); sub.unshift(a); if (sub.length >= 3) loops.push(sub); }
+        else { pos.set(a, lp.length); lp.push(a); }
         if (guard++ > edges.length) return null;
       }
       if (lp.length >= 3) loops.push(lp);
@@ -151,7 +168,11 @@ function bridge(outer, holes, X, Y) {
   for (const { h, m } of hs) {
     const p = h[m], E = allEdges();
     const cand = poly.map((q, k) => ({ q, k, d: Math.hypot(X(q) - X(p), Y(q) - Y(p)) })).sort((a, b) => a.d - b.d);
-    const pick = cand.find(({ q }) => !E.some(([a, b]) => cross(p, q, a, b)));
+    // a cut that grazes another point (one in line with it, as holes in a row are) would pinch the outline there
+    const pts = [...poly, ...hs.flatMap((x) => x.h)];
+    const grazes = (q) => { const dx = X(q) - X(p), dy = Y(q) - Y(p), l2 = dx * dx + dy * dy || 1;
+      return pts.some((r) => { if (r === p || r === q || (X(r) === X(q) && Y(r) === Y(q))) return false; const t = ((X(r) - X(p)) * dx + (Y(r) - Y(p)) * dy) / l2; if (t <= 0 || t >= 1) return false; const ex = X(p) + t * dx - X(r), ey = Y(p) + t * dy - Y(r); return ex * ex + ey * ey < 1e-10 * l2; }); };
+    const pick = cand.find(({ q }) => !E.some(([a, b]) => cross(p, q, a, b)) && !grazes(q));
     if (!pick) return null;
     const ring = [...h.slice(m), ...h.slice(0, m), p];
     poly = [...poly.slice(0, pick.k + 1), ...ring, ...poly.slice(pick.k)];
@@ -174,7 +195,7 @@ function earClip(idx, X, Y, out) {
       if (cr(a, b, c) <= eps || idx.some((p) => inTri(a, b, c, p))) continue;
       out.push([a, b, c]); idx.splice(q, 1); cut = true; break;
     }
-    // no ear left but points in line: a flat triangle over one keeps the faces joined edge to edge
+    // with no ear left but points in line, a flat triangle over one keeps the faces joined edge to edge
     if (!cut) for (let q = 0; q < idx.length; q++) {
       const a = idx[(q + idx.length - 1) % idx.length], b = idx[q], c = idx[(q + 1) % idx.length];
       if (Math.abs(cr(a, b, c)) > eps) continue;
