@@ -48,14 +48,14 @@ For the example photo, I made the eyes 1 part, then replaced them with a flipped
 
 ## Split once, then make it yours
 
-Every picture below is the same model, split once and edited in Mesh Splitter. [See all examples](examples.md).
+Each model below is split once, then posed, resized or given new parts in Mesh Splitter. [See all examples](examples.md).
 
 | | | |
 | --- | --- | --- |
 | ![Robot: original](examples/img/robot-model.png)<br>Original | ![Robot: both arms up](examples/img/robot-arms-up.png)<br>Arms up | ![Robot: walking legs](examples/img/robot-walk.png)<br>Walking legs |
-| ![Robot: antenna swapped for a top hat](examples/img/robot-top-hat.png)<br>Antenna swapped for a top hat | ![Teddy bear: waving](examples/img/bear-wave.png)<br>Waving | ![Teddy bear: bigger head](examples/img/bear-big-head.png)<br>Bigger head |
-| ![Robot: crown](examples/img/robot-crown.png)<br>Crown | ![Teddy bear: legs raised](examples/img/bear-legs-up.png)<br>Legs raised | ![Rocket: wider body](examples/img/rocket-wide-body.png)<br>Wider body |
-| ![Rocket: longer body](examples/img/rocket-long-body.png)<br>Longer body | ![Rocket: bigger fins](examples/img/rocket-big-fins.png)<br>Bigger fins | ![Rocket: lifted off the stand](examples/img/rocket-lift-off.png)<br>Lifted off the stand |
+| ![Robot: antenna swapped for a top hat](examples/img/robot-top-hat.png)<br>Antenna swapped for a top hat | ![Robot: crown](examples/img/robot-crown.png)<br>Crown | ![Robot: head turned](examples/img/robot-head-turn.png)<br>Head turned |
+| ![Rocket: original](examples/img/rocket-model.png)<br>Original | ![Rocket: longer body](examples/img/rocket-long-body.png)<br>Longer body | ![Rocket: bigger fins](examples/img/rocket-big-fins.png)<br>Bigger fins |
+| ![Rocket: wider body](examples/img/rocket-wide-body.png)<br>Wider body | ![Rocket: bigger window](examples/img/rocket-big-window.png)<br>Bigger window | ![Rocket: lifted off the stand](examples/img/rocket-lift-off.png)<br>Lifted off the stand |
 
 ## Credits
 

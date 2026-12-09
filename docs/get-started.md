@@ -4,7 +4,7 @@
 
 1. Download `mesh_splitter_any.whl` from the [latest release](https://github.com/d-carrigg/mesh-splitter/releases/latest).
 2. In OrcaSlicer 2.5, open **Plugins**, click the arrow next to **Browse plugins**, then **Install local plugin** and pick the file.
-3. Tick **Activate** and allow writing to Downloads. A **Mesh Splitter** tab appears next to Prepare / Preview.
+3. Tick **Activate**. A **Mesh Splitter** tab appears next to Prepare / Preview.
 
 The tab lists the objects on your plate, and a single object opens automatically. **[Print as](features/exporting.md#print-as)** picks how the result prints: as one part on its original filament (the default for a plain object), painted, or as separate parts on their own filaments. **Send to Orca** puts the split on the plate, next to the original. The arrow next to it can also replace the original or its plate, or fill the plate with copies. OrcaSlicer asks how to open it: pick **Open as project**.
 
