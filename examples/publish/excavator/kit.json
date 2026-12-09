@@ -1,0 +1,31 @@
+{
+  "filaments": [
+    {
+      "slot": 1,
+      "name": "Black",
+      "color": "#000000"
+    },
+    {
+      "slot": 2,
+      "name": "Sunflower Yellow",
+      "color": "#FEC600"
+    },
+    {
+      "slot": 3,
+      "name": "Gray",
+      "color": "#8E9089"
+    }
+  ],
+  "size_mm": [
+    53.8,
+    154.0,
+    80.8
+  ],
+  "parts": [
+    "Tracks",
+    "House",
+    "Boom",
+    "Stick",
+    "Bucket"
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "filaments": [
+    {
+      "slot": 1,
+      "name": "White",
+      "color": "#FFFFFF"
+    },
+    {
+      "slot": 2,
+      "name": "Black",
+      "color": "#000000"
+    },
+    {
+      "slot": 3,
+      "name": "Silver",
+      "color": "#A6A9AA"
+    },
+    {
+      "slot": 4,
+      "name": "Red",
+      "color": "#C12E1F"
+    }
+  ],
+  "size_mm": [
+    166.0,
+    60.0,
+    90.0
+  ],
+  "parts": [
+    "Base",
+    "Lower arm",
+    "Upper arm",
+    "Shade",
+    "Bulb"
+  ]
+}
