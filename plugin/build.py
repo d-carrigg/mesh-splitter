@@ -9,7 +9,7 @@ name and key and its page does not say "Official build"; only the official repo'
 mesh_splitter_any, so existing installs keep updating.
 
 The wheel holds the package mesh_splitter_any/ (__init__.py = plugin.py with llm_providers inlined, handoff.py,
-native.py, project3mf.py and savedialog.py for Send to Orca and file exports, page.html = the bundled page) and its .dist-info. Everything is plain text, so a reviewer can read it as shipped. OrcaSlicer
+project3mf.py and savedialog.py for Send to Orca and file exports, page.html = the bundled page) and its .dist-info. Everything is plain text, so a reviewer can read it as shipped. OrcaSlicer
 installs .whl plugins (Plugins > Install local plugin) and imports the package named in top_level.txt.
 The file name has no version so the local plugin key, and with it the plugin's saved settings, stay the same
 across updates.

@@ -344,8 +344,8 @@ class BuildTests(unittest.TestCase):
             z = zipfile.ZipFile(out)
             info = "mesh_splitter_any-9.9.9.dist-info/"
             self.assertEqual(sorted(z.namelist()), sorted([
-                "mesh_splitter_any/__init__.py", "mesh_splitter_any/page.html",
-                "mesh_splitter_any/handoff.py", "mesh_splitter_any/native.py", "mesh_splitter_any/project3mf.py", "mesh_splitter_any/savedialog.py",
+                "mesh_splitter_any/__init__.py", "mesh_splitter_any/page.html", "mesh_splitter_any/native.py",
+                "mesh_splitter_any/handoff.py", "mesh_splitter_any/project3mf.py", "mesh_splitter_any/savedialog.py",
                 info + "METADATA", info + "WHEEL", info + "top_level.txt", info + "RECORD", info + "LICENSE"]))
             meta = z.read(info + "METADATA").decode()
             for line in ("Name: Mesh Splitter", "Version: 9.9.9", "Author: d-carrigg", "License: MIT", "Requires-Dist: numpy"):

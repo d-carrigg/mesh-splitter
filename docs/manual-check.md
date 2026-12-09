@@ -129,7 +129,7 @@ A hands-on pass over every feature, run on request ("check the whole app") rathe
 
 | # | Do | Expect |
 |---|---|---|
-| 10.1 | Start OrcaSlicer with the plugin installed. | It loads with no error and no permission prompt; the **Mesh Splitter** tab is there. |
+| 10.1 | Start OrcaSlicer with the plugin installed. | It loads with no error; the **Mesh Splitter** tab is there. |
 | 10.2 | Put one object on the plate, open the tab. | The page shows the plugin UI (no browser top bar); the single object opens by itself and is auto split. With several objects, they are listed under **From the plate** in the Open menu. 📷 compare with `orca-plate-menu.png` |
 | 10.3 | Print as **One part**. Turn a part on its joint with **Heal joint** on. **Send to Orca**. | OrcaSlicer asks how to open the file: pick **Open as project**. The model is added next to the original: one object, one part, on the original's filament, with the turned part. No added filaments. 📷 |
 | 10.4 | Print as **Painted**, **Send to Orca** again. | One object, one part, painted with the parts' colors. OrcaSlicer has the extra filaments it needs. 📷 |

@@ -16,9 +16,9 @@ this file. Install the wheel from Plugins > Install local plugin, then tick Acti
 
   page --orca.postMessage({cmd: 'objects'})--------------> plugin: list plate objects
   page --orca.postMessage({cmd: 'mesh', index})----------> plugin: world-space mesh, base64 chunks
-  page --orca.postMessage({cmd: 'save', id, name, ...})--> plugin: ask where to save it (the system's Save dialog;
-                                                           an error where there is none) and write it, or
-                                                           with a `mode` hand the split to OrcaSlicer
+  page --orca.postMessage({cmd: 'save', id, name, ...})--> plugin: ask where to save it (Windows' Save As dialog;
+                                                           the system's own on macOS and Linux) and write it,
+                                                           or with a `mode` hand the split to OrcaSlicer
                                                            (send_to_orca below)
   page --orca.postMessage({cmd: 'llm_*', ...})-----------> plugin: AI part naming settings / one request, only when
                                                            the user clicks (llm_providers below)
