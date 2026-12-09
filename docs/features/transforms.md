@@ -56,6 +56,9 @@ Spins a part about its cut instead of the world axes. The axis is the cut's norm
 
 - A part with no cut (a separate shell) rotates on the world axes instead, and the status bar says so.
 - A part with several cuts (an arm with a hand) turns on the cut toward the body: cuts to parts it carries, holds or reaches for are skipped, then the cut toward the side of the model with the most volume wins (the shoulder, not the wrist).
+- Parts that already move with it count as one piece with it, so a head wearing a scarf that moves with it still turns at the neck.
+- A part over twice as heavy as everything on any one side of it (a rocket's body) carries nothing.
+- The parts past the joint join once you turn more than 1°, so a click on a ring links nothing.
 - The rotation is stored as a normal rotation plus move, so its values stay editable in the Transform panel.
 - If a rotated part still doesn't meet its neighbor exactly (an oval cut, for example), turn on [heal joint](#heal-joint).
 
