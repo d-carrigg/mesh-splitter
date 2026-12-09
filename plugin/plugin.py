@@ -334,16 +334,16 @@ def send_to_orca(data, msg):
     colors = {int(k): v for k, v in (msg.get("colors") or {}).items() if str(k).isdigit()}
     edited, info = project3mf.apply(project, data, mode, index, name=name, object_name=src_name, colors=colors,
                                     single=bool(msg.get("single")), in_place=bool(src) and index is None)
-    # Kept in the plugin's own folder (no permission needed), one file per project name: each send holds the whole
-    # project, so it replaces the last one
-    path = os.path.join(storage_dir(), f"{safe_name(stem)} - Mesh Splitter.3mf")
-    with open(path, "wb") as f:
+    # Kept in the plugin's own folder (no permission needed). Always a new file: after Open as project, an earlier
+    # send is OrcaSlicer's project file, and Ctrl+S saves the user's work into it
+    path = unique_path(storage_dir(), f"{safe_name(stem)} - Mesh Splitter.3mf")
+    with open(path, "xb") as f:
         f.write(edited)
     # Where the model will be once OrcaSlicer opens the project (new ids then): the page's next send finds it there
     info["source"] = info.pop("source_at", None)
     try:
         handoff.send([path])
-    except Exception as e:  # nothing was sent: don't leave a project behind that nobody opens
+    except Exception as e:  # nothing was sent: remove only the file this send just made
         os.remove(path)
         raise RuntimeError(f"Couldn't reach OrcaSlicer ({e}). Nothing was sent.") from e
     note = ("Sent to OrcaSlicer. When it asks, pick Open as project. It already has your unsaved changes, so No is "

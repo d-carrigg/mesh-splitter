@@ -97,11 +97,24 @@ def _send_windows(paths):
     user32.SendMessageW(hwnd, 0x004A, 0, ctypes.byref(data))
 
 
+def data_folder(storage):
+    """OrcaSlicer's data folder from the plugin's storage folder: <data>/orca_plugins/plugin_data/<plugin> for a
+    local plugin, <data>/orca_plugins/plugin_data/subscribed/<user>/<plugin> for one from OrcaCloud
+    (PluginManager.cpp)."""
+    d = os.path.abspath(storage)
+    while os.path.basename(d) != "orca_plugins":
+        parent = os.path.dirname(d)
+        if parent == d:
+            raise RuntimeError(f"OrcaSlicer's data folder was not found above {storage}")
+        d = parent
+    return os.path.dirname(d)
+
+
 def lock_hashes():
-    """<hash> of each OrcaSlicer lock file in this OrcaSlicer's data folder (the plugin's storage is
-    <data folder>/<plugins folder>/<plugin>), newest first. OrcaSlicer's own folder: no permission needed."""
+    """<hash> of each OrcaSlicer lock file in this OrcaSlicer's data folder, newest first. OrcaSlicer's own folder:
+    no permission needed."""
     import orca  # only inside OrcaSlicer
-    cache = os.path.join(os.path.dirname(os.path.dirname(orca.host.plugin.storage())), "cache")
+    cache = os.path.join(data_folder(orca.host.plugin.storage()), "cache")
     try:
         names = [n for n in os.listdir(cache) if re.fullmatch(r"\d+\.lock", n)]
     except OSError:

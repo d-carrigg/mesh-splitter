@@ -649,8 +649,7 @@ class SendToOrcaTests(unittest.TestCase):
                        "mode": "replace_plate", "source": {"id": None, **m["source"]}})
         m2 = self.sent[-1]
         self.assertEqual(m2["cmd"], "saved", m2)
-        self.assertEqual(m2["path"], self.handed[0][0])  # the name doesn't grow, and the last send is replaced
-        self.assertEqual(os.listdir(self.store.name), ["desk toy - Mesh Splitter.3mf"])
+        self.assertEqual(os.path.basename(m2["path"]), "desk toy - Mesh Splitter (2).3mf")  # the name doesn't grow
         # also when the page still has the stale id
         self.b.handle({"cmd": "save", "id": 3, "name": "bolt_parts.3mf", "part": 0, "of": 1, "data": data,
                        "mode": "add", "source": {"id": 424242, "index": 0, "name": "bolt"}})
@@ -718,6 +717,37 @@ class SendToOrcaTests(unittest.TestCase):
         self.assertEqual(m["cmd"], "save_error")
         self.assertIn("can't reach", m["message"])
         self.assertEqual(os.listdir(self.store.name), [])
+
+    def test_a_send_never_touches_the_open_project_file(self):
+        # After Open as project, OrcaSlicer's project file is the earlier send, and Ctrl+S saves the user's work there
+        import orca
+        self.send("add")
+        first = self.handed[0][0]
+        Path(first).write_bytes(orca_project([("cube", 0, (50, 50))]))  # the user saved with Ctrl+S
+        saved = Path(first).read_bytes()
+        orca._state["project"], orca._state["project_path"] = saved, first
+
+        def down(files):
+            raise RuntimeError("OrcaSlicer was not found on the session bus")
+        self.send("add")  # succeeds: a new file
+        self.assertNotEqual(self.handed[-1][0], first)
+        self.p.handoff.send = down
+        self.send("add")  # fails: removes only what it made
+        self.assertEqual(Path(first).read_bytes(), saved)
+        self.assertEqual(len(os.listdir(self.store.name)), 2)
+
+    def test_lock_files_are_found_in_the_data_folder(self):
+        import handoff
+        with tempfile.TemporaryDirectory() as d:
+            for storage in (os.path.join(d, "orca_plugins", "plugin_data", "mesh_splitter_any"),
+                            os.path.join(d, "orca_plugins", "plugin_data", "subscribed", "42", "mesh_splitter_any")):
+                self.assertEqual(handoff.data_folder(storage), os.path.abspath(d))
+            os.makedirs(os.path.join(d, "cache"))
+            Path(d, "cache", "123.lock").write_text("")
+            Path(d, "cache", "other.txt").write_text("")
+            import orca
+            with mock.patch.object(orca.host.plugin, "storage", lambda: storage):
+                self.assertEqual(handoff.lock_hashes(), ["123"])
 
     def test_unreachable_orca_leaves_no_project_behind(self):
         def down(files):
