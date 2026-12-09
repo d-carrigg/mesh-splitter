@@ -82,8 +82,14 @@ ${tr.join("\n")}
 export function capLoop(P, lp, out, labOf = null) {
   const R = new Float64Array(3 * lp.length);
   lp.forEach(([a], k) => { R[3*k] = P[3*a]; R[3*k+1] = P[3*a+1]; R[3*k+2] = P[3*a+2]; });
-  const F = flatCap(R), at = (k) => [R[3*k], R[3*k+1], R[3*k+2]];
-  if (F) { for (const [a, b, c] of F) out.push(...at(a), ...at(b), ...at(c)); return; }
+  // Both parts on a seam cap the same loop, in opposite directions. Clip it in one order, from its lowest point, so
+  // the two caps are the same triangles facing apart, and a reload (newSplit) can pair them up and remove them.
+  const n = lp.length, lt = (i, j) => { for (let x = 0; x < 3; x++) if (R[3*i+x] !== R[3*j+x]) return R[3*i+x] < R[3*j+x]; return false; };
+  let s = 0; for (let k = 1; k < n; k++) if (lt(k, s)) s = k;
+  const rev = lt((s + n - 1) % n, (s + 1) % n), ord = Array.from({ length: n }, (_, k) => (rev ? s - k + n : s + k) % n);
+  const Q = new Float64Array(3 * n); ord.forEach((k, i) => { Q[3*i] = R[3*k]; Q[3*i+1] = R[3*k+1]; Q[3*i+2] = R[3*k+2]; });
+  const F = flatCap(Q), at = (k) => [Q[3*k], Q[3*k+1], Q[3*k+2]];
+  if (F) { for (const [a, b, c] of F) out.push(...at(a), ...(rev ? at(c) : at(b)), ...(rev ? at(b) : at(c))); return; }
   const C = labOf && flatCaps(R, lp.map(([a, b]) => labOf(a, b)));
   if (C) { for (const x of C) out.push(x); return; }
   let cx = 0, cy = 0, cz = 0;
