@@ -172,18 +172,18 @@
   }
  },
  "3MF input (robot parts)": {
-  "log": "6f5830672f0a4c1b",
+  "log": "89c99847ede70c56",
   "files": {
    "robot_from3mf.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "2d5a8151fdbef910",
+    "3D/3dmodel.model": "1374ef2036fde70d",
     "Metadata/model_settings.config": "9bd38b8f92810b9c"
    },
    "robot_from3mf_painted.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "ec0f198c3805b3ed",
-    "3D/3dmodel.model": "7dd7fa7d2602483d"
+    "3D/3dmodel.model": "32cdcafd92965149"
    }
   }
  },

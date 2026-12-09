@@ -1,5 +1,5 @@
 // examples/robot/robot_parts.3mf from the robot's CAD parts: label every face of robot.stl with the CAD part it lies on
-// (make_robot_parts.py), then export the parts from the app, as Export 3MF does.
+// (make_robot_parts.py), export the parts from the app, as Export 3MF does, then close each cut on the CAD surface.
 //   cd plugin && npm ci; cd .. && node examples/make_robot_parts.mjs
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -9,8 +9,9 @@ import os from "node:os";
 import path from "node:path";
 const root = path.resolve(import.meta.dirname, ".."), out = path.join(root, "examples", "robot", "robot_parts.3mf");
 const idealJson = path.join(mkdtempSync(path.join(os.tmpdir(), "robot-")), "parts.json");
-execFileSync("uv", ["run", "-q", "--with", "manifold3d", "--with", "trimesh", "--with", "scikit-image", "--with", "scipy",
-  "python", path.join(root, "examples", "make_robot_parts.py"), idealJson], { stdio: "inherit" });
+const py = (...args) => execFileSync("uv", ["run", "-q", "--with", "manifold3d", "--with", "trimesh", "--with", "scikit-image",
+  "--with", "scipy", "--with", "rtree", "python", path.join(root, "examples", "make_robot_parts.py"), ...args], { stdio: "inherit" });
+py(idealJson);
 const app = path.join(root, "app");
 const { chromium } = createRequire(path.join(root, "plugin", "package.json"))("playwright");
 const server = createServer((req, res) => {
@@ -58,4 +59,5 @@ const r = await page.evaluate(async (ideal) => {
 await browser.close(); server.close();
 if (r.worst > 1e-3) throw new Error(`a face is ${r.worst} mm from every CAD part: robot.stl and make_robot_parts.py disagree`);
 writeFileSync(out, Buffer.from(r.bytes));
+py("--caps", out);
 console.log(`${path.relative(root, out)}: ${ideal.length} CAD parts, every face within ${r.worst.toExponential(1)} mm of its part`);
