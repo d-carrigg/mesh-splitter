@@ -42,7 +42,7 @@ It opens at `http://127.0.0.1:8766/app/`. Everything runs locally, and nothing i
 | Key | Action |
 | --- | --- |
 | W / E / R / Q | Move / rotate / scale handles, then hide them |
-| J | Rotate on joint: one ring about the part's cut axis, pivoting at the cut's center |
+| J | Rotate on joint: rings at the cut's center that twist and swing the part (one ring on a hinge pin) |
 | Shift (while dragging) | Snap to 1 mm, 15° or 5% |
 | C | Toggle part colors / filament colors (follows Print as) |
 | Home | Frame the model |

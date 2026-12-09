@@ -45,17 +45,21 @@ Spins a part about its cut instead of the world axes. The axis is the cut's norm
 ### How to use it
 
 1. Select the part.
-2. Press **J** (or set **Rotate around** to **Joint** in the Transform panel). One ring appears, with a dashed line showing the joint's axis and the cut outlined in green.
-3. Drag the ring. Hold **Shift** to snap to 15°.
+2. Press **J** (or set **Rotate around** to **Joint** in the Transform panel). Rings appear at the joint, with a dashed line showing the joint's axis and the cut outlined in green. The ring around the dashed line twists the part in its cut. The other two swing it, like raising an arm at the shoulder. A part on a hinge pin, or held in a fork, gets only the ring around the pin.
+3. Drag a ring. Hold **Shift** to snap to 15°. The parts past the joint, such as a hand, turn with it and show **Move with** on their cards. One undo takes back the turn and the link.
 
-![Rotate on joint on the handle: one ring, the axis and the cut](img/rotate-joint-ui.png)
+![Rotate on joint on the handle: the rings, the axis and the cut](img/rotate-joint-ui.png)
 
 ![Rotating the handle on its joint](img/rotate-on-joint.gif)
 
 ### Tips
 
 - A part with no cut (a separate shell) rotates on the world axes instead, and the status bar says so.
-- A part with several cuts (an arm with a hand) turns on the cut toward the body: cuts to parts it carries, holds or reaches for are skipped, then the cut to the biggest neighbor that is bigger than the part wins (the shoulder, not the wrist).
+- A part with several cuts (an arm with a hand) turns on the cut toward the body: cuts to parts it carries, holds or reaches for are skipped, then the cut toward the side of the model with the most volume wins (the shoulder, not the wrist).
+- Parts that already move with it count as one piece with it, so a head wearing a scarf that moves with it still turns at the neck.
+- A part over twice as heavy as everything on any one side of it is a trunk. It turns on the side it stands on, so a robot's torso bends at the hips. A trunk that stands on nothing (a rocket's body) turns about its middle and carries every part it holds.
+- A hand around a handle twists the handle about its own length, like turning a broom in your fist.
+- The parts past the joint join once you turn more than 1°, so a click on a ring links nothing.
 - The rotation is stored as a normal rotation plus move, so its values stay editable in the Transform panel.
 - If a rotated part still doesn't meet its neighbor exactly (an oval cut, for example), turn on [heal joint](#heal-joint).
 
