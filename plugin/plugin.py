@@ -162,6 +162,8 @@ def write_picked(path, data):
         with open(path, "wb") as f:
             f.write(data)
     except PermissionError as e:
+        if e.errno is not None:  # the system's own refusal; OrcaSlicer's audit raises one without an errno
+            raise RuntimeError(f"Can't write {path}: {e.strerror}. Pick another folder.") from e
         raise RuntimeError(f"OrcaSlicer did not allow Mesh Splitter to write {path}. Save again and click Yes when "
                            "OrcaSlicer asks.") from e
 
@@ -342,7 +344,7 @@ def send_to_orca(data, msg):
     # Where the model will be once OrcaSlicer opens the project (new ids then): the page's next send finds it there
     info["source"] = info.pop("source_at", None)
     try:
-        handoff.send([path])
+        handoff.send([path], storage_dir())
     except Exception as e:  # nothing was sent: remove only the file this send just made
         os.remove(path)
         raise RuntimeError(f"Couldn't reach OrcaSlicer ({e}). Nothing was sent.") from e

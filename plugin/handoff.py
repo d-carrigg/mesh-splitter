@@ -39,13 +39,14 @@ def supported():
     return os.name == "nt" or sys.platform == "darwin" or native.gtk() is not None
 
 
-def send(paths):
-    """Ask the running OrcaSlicer to load `paths`. Raises RuntimeError when it can't be reached."""
+def send(paths, storage):
+    """Ask this OrcaSlicer to load `paths`. `storage` is the plugin's storage folder (macOS finds OrcaSlicer's lock
+    files from it). Raises RuntimeError when this OrcaSlicer can't be reached."""
     paths = [os.path.abspath(p) for p in paths]
     if os.name == "nt":
         return _send_windows(paths)
     if sys.platform == "darwin":
-        return _send_mac(paths)
+        return _send_mac(paths, storage)
     lib = native.gtk()
     if lib is not None:
         return _send_dbus(lib, paths)
@@ -110,11 +111,10 @@ def data_folder(storage):
     return os.path.dirname(d)
 
 
-def lock_hashes():
+def lock_hashes(storage):
     """<hash> of each OrcaSlicer lock file in this OrcaSlicer's data folder, newest first. OrcaSlicer's own folder:
     no permission needed."""
-    import orca  # only inside OrcaSlicer
-    cache = os.path.join(data_folder(orca.host.plugin.storage()), "cache")
+    cache = os.path.join(data_folder(storage), "cache")
     try:
         names = [n for n in os.listdir(cache) if re.fullmatch(r"\d+\.lock", n)]
     except OSError:
@@ -131,12 +131,12 @@ def _send_dbus(lib, paths):
         raise RuntimeError(f"OrcaSlicer was not found on the session bus ({gerror_text(lib, err)})")
     unref = fn(lib, "g_object_unref", None, vp)
     try:
-        ids = [h for h in _bus_names(lib, bus) if h]
+        # Only this process's OrcaSlicer: another OrcaSlicer started from the same program has the same <hash>, and
+        # whichever started first owns the name
+        ids = [h for h, name in _bus_names(lib, bus) if _owner_pid(lib, bus, name) == os.getpid()]
         if not ids:
-            raise RuntimeError("OrcaSlicer was not found on the session bus")
-        if len(ids) > 1:  # more than one OrcaSlicer: the one whose lock file sits in our data folder is this one
-            mine = set(lock_hashes())
-            ids = [i for i in ids if i in mine] or ids[:1]
+            raise RuntimeError("this OrcaSlicer isn't listening on the session bus (another OrcaSlicer from the same "
+                               "program may be open: close it, or send from that one)")
         iface = "com.orcaslicer.OrcaSlicer.InstanceCheck.Object" + ids[0]
         message = fn(lib, "g_dbus_message_new_method_call", vp, cp, cp, cp, cp)(
             iface.encode(), ("/com/orcaslicer/OrcaSlicer/InstanceCheck/Object" + ids[0]).encode(), iface.encode(),
@@ -158,7 +158,7 @@ def _send_dbus(lib, paths):
 
 
 def _bus_names(lib, bus):
-    """The <hash> of every OrcaSlicer on the session bus (org.freedesktop.DBus.ListNames)."""
+    """(<hash>, bus name) of every OrcaSlicer on the session bus (org.freedesktop.DBus.ListNames)."""
     GError, cp, fn, gerror_text, vp = native.GError, native.cp, native.fn, native.gerror_text, native.vp
     err = ctypes.POINTER(GError)()
     reply = fn(lib, "g_dbus_connection_call_sync", vp, vp, cp, cp, cp, cp, vp, vp, ctypes.c_int, ctypes.c_int, vp,
@@ -175,19 +175,46 @@ def _bus_names(lib, bus):
     for i in range(count(names)):
         v = child(names, i)
         m = re.fullmatch(r"com\.orcaslicer\.OrcaSlicer\.InstanceCheck\.Object(\d+)", get_str(v, None).decode())
-        if m and m.group(1) not in found:
-            found.append(m.group(1))
+        if m:
+            found.append((m.group(1), m.group(0)))
         unref(v)
     unref(names)
     unref(reply)
     return found
 
 
-def _send_mac(paths):
+def _bus_call(lib, bus, method, arg):
+    """org.freedesktop.DBus.<method>(arg) on the bus itself; its one result (a GVariant the caller frees)."""
+    GError, cp, fn, gerror_text, vp = native.GError, native.cp, native.fn, native.gerror_text, native.vp
+    err = ctypes.POINTER(GError)()
+    args = fn(lib, "g_variant_new_tuple", vp, ctypes.POINTER(vp), ctypes.c_size_t)(
+        (vp * 1)(fn(lib, "g_variant_new_string", vp, cp)(arg.encode())), 1)
+    reply = fn(lib, "g_dbus_connection_call_sync", vp, vp, cp, cp, cp, cp, vp, vp, ctypes.c_int, ctypes.c_int, vp,
+               ctypes.c_void_p)(bus, b"org.freedesktop.DBus", b"/org/freedesktop/DBus", b"org.freedesktop.DBus",
+                                method.encode(), args, None, 0, 5000, None, ctypes.byref(err))
+    if not reply:
+        raise RuntimeError(gerror_text(lib, err))
+    out = fn(lib, "g_variant_get_child_value", vp, vp, ctypes.c_size_t)(reply, 0)
+    fn(lib, "g_variant_unref", None, vp)(reply)
+    return out
+
+
+def _owner_pid(lib, bus, name):
+    """The process that owns a bus name, or None when the bus can't say."""
+    try:
+        v = _bus_call(lib, bus, "GetConnectionUnixProcessID", name)
+    except RuntimeError:
+        return None
+    pid = native.fn(lib, "g_variant_get_uint32", ctypes.c_uint32, native.vp)(v)
+    native.fn(lib, "g_variant_unref", None, native.vp)(v)
+    return pid
+
+
+def _send_mac(paths, storage):
     """Post the message OrcaSlicer listens for (InstanceCheckMac.mm). Every lock file in our data folder names an
     OrcaSlicer that may be running; one that isn't just has no listener."""
     cls, msg, nsstring, vp = native.cls, native.msg, native.nsstring, native.vp
-    hashes = lock_hashes()
+    hashes = lock_hashes(storage)
     if not hashes:
         raise RuntimeError("OrcaSlicer's lock file was not found")
     info = msg(cls("NSDictionary"), "dictionaryWithObject:forKey:", nsstring(payload(paths)), nsstring("data"),

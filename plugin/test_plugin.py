@@ -204,6 +204,10 @@ class BridgeTests(unittest.TestCase):
             self.b.handle({"cmd": "save", "id": 9, "name": "x.stl", "part": 0, "of": 1, "data": "AAAA"})
         self.assertEqual(self.sent[-1]["cmd"], "save_error")
         self.assertIn("click Yes", self.sent[-1]["message"])
+        import errno
+        with mock.patch("builtins.open", side_effect=PermissionError(errno.EACCES, "Permission denied")):
+            self.b.handle({"cmd": "save", "id": 10, "name": "x.stl", "part": 0, "of": 1, "data": "AAAA"})
+        self.assertIn("Pick another folder", self.sent[-1]["message"])  # a folder the system won't let us write
 
     def test_save_dialog_filter(self):
         self.assertEqual(self.p.savedialog.filter_string("a.stl"), "STL file (*.stl)\0*.stl\0All files (*.*)\0*.*\0")
@@ -615,7 +619,7 @@ class SendToOrcaTests(unittest.TestCase):
         orca._state["project"] = orca_project([("cube", 0, (50, 50)), ("bolt", 0, (150, 50))])
         orca._state["project_path"] = "/home/d/prints/desk toy.3mf"
         self.sent, self.handed = [], []
-        self.p.handoff.send = self.handed.append
+        self.p.handoff.send = lambda files, storage: self.handed.append(files)
         self.p.handoff.supported = lambda: True
         self.b = self.p.Bridge(self.sent.append)
 
@@ -727,7 +731,7 @@ class SendToOrcaTests(unittest.TestCase):
         saved = Path(first).read_bytes()
         orca._state["project"], orca._state["project_path"] = saved, first
 
-        def down(files):
+        def down(files, storage):
             raise RuntimeError("OrcaSlicer was not found on the session bus")
         self.send("add")  # succeeds: a new file
         self.assertNotEqual(self.handed[-1][0], first)
@@ -745,12 +749,10 @@ class SendToOrcaTests(unittest.TestCase):
             os.makedirs(os.path.join(d, "cache"))
             Path(d, "cache", "123.lock").write_text("")
             Path(d, "cache", "other.txt").write_text("")
-            import orca
-            with mock.patch.object(orca.host.plugin, "storage", lambda: storage):
-                self.assertEqual(handoff.lock_hashes(), ["123"])
+            self.assertEqual(handoff.lock_hashes(storage), ["123"])
 
     def test_unreachable_orca_leaves_no_project_behind(self):
-        def down(files):
+        def down(files, storage):
             raise RuntimeError("OrcaSlicer was not found on the session bus")
         self.p.handoff.send = down
         m = self.send("add")

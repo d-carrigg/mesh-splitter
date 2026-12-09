@@ -59,7 +59,7 @@ def main():
     sys.modules["orca"]._state["project"] = orca_project([(Path(a.mesh).stem, 0, (128, 128))])
     sys.modules["orca"]._state["project_path"] = os.path.join(a.out, "e2e project.3mf")
     plugin.handoff.supported = lambda: True
-    plugin.handoff.send = lambda files: send({"cmd": "__handoff", "files": files})
+    plugin.handoff.send = lambda files, storage=None: send({"cmd": "__handoff", "files": files})
     bridge = plugin.Bridge(send)
     for line in sys.stdin:
         if line.strip():

@@ -11,7 +11,8 @@ plugin shows the system one itself, from inside OrcaSlicer's process, on top of 
 
 It only returns the path the user picked: the plugin then writes the file with open(), which OrcaSlicer checks as
 usual: it asks the user to allow that file the first time. Where none of these is available the plugin says so
-instead of saving anywhere. Downloads is only where the dialog starts on Windows.
+instead of saving anywhere. The dialog starts in Downloads where there is one; nothing is written there unless the
+user picks it.
 """
 import os
 import sys
