@@ -1066,7 +1066,7 @@ function planTris(pl, ctx, out = []) {
   lp.forEach(([a], j) => ctx.wpos(own, a, t3).toArray(ring0, 3 * j));
   const cen = (R) => { const c = [0, 0, 0]; for (let j = 0; j < n; j++) for (let k = 0; k < 3; k++) c[k] += R[3*j+k] / n; return c; };
   if (kind === "pocket") { for (const x of pl.tris) out.push(x); return out; }
-  if (kind === "fan" && own === ctx.fixL && ctx.conn?.size) { // connectors in this cut
+  if (kind === "fan" && (own === ctx.fixL || ctx.anyOwn) && ctx.conn?.size) { // connectors in this cut
     const cs = ctx.conn.get(core.loopKey(lp));
     if (cs && connLoopTris(lp, ring0, cs, flip, out, ctx.hash)) return out;
   }
@@ -1512,12 +1512,33 @@ let seamCache = { key: "", list: [] };
 function seams() {
   const key = S.G ? `${S.nF}|${S.nV}|${fullHash()}` : "";
   if (seamCache.key !== key) {
-    const list = S.G ? core.seamArcs(S) : [], n = new Map();
+    const list = [], byPlane = new Map(), n = new Map();
+    for (const s of S.G ? core.seamArcs(S) : []) { // a plane cut's seam is one face, however many runs its rim has
+      const pk = planeSeam(s); if (!pk) { list.push(s); continue; }
+      const k = `${s.a}|${s.b}|${pk.ka}`, o = byPlane.get(k);
+      if (o) { o.edges.push(...s.edges); o.closed = false; } else { s.plane = pk; byPlane.set(k, s); list.push(s); }
+    }
     for (const s of list) { const k = `${s.a}|${s.b}`; n.set(k, (n.get(k) || 0) + 1); s.at = n.get(k); s.fits = new Map(); }
     for (const s of list) s.of = n.get(`${s.a}|${s.b}`);
     seamCache = { key, list };
   }
   return seamCache.list;
+}
+// Pieces made by plane cuts (core.solidPiece) and the cut faces between them.
+function famOf(i) {
+  if (!S.parts[i]?.solid) return null;
+  solidCache(); const k = `ok:${i}`;
+  if (!solidMemo.base.has(k)) solidMemo.base.set(k, core.isSolidPiece(S, i));
+  return solidMemo.base.get(k) ? S.parts[i].solid.fam : null;
+}
+// Seam s is where two pieces of one part meet on a plane they were cut along: { ka, kb } (that plane's index in each
+// piece's solid.hs), else null.
+function planeSeam(s) {
+  const fa = famOf(s.a); if (fa === null || famOf(s.b) !== fa) return null;
+  const A = S.parts[s.a].solid.hs, B = S.parts[s.b].solid.hs, same = (h, g) => h.s === -g.s && Math.abs(h.d - g.d) < 1e-6 && h.n.every((x, k) => Math.abs(x - g.n[k]) < 1e-9);
+  const [u] = s.edges[0], on = (h) => Math.abs(h.n[0] * S.pos[3*u] + h.n[1] * S.pos[3*u+1] + h.n[2] * S.pos[3*u+2] - h.d) < 1e-3;
+  for (let ka = 0; ka < A.length; ka++) { if (!on(A[ka])) continue; const kb = B.findIndex((g) => same(A[ka], g)); if (kb >= 0) return { ka, kb }; }
+  return null;
 }
 const seamName = (s, from = -1) => { const o = from === s.a ? s.b : from === s.b ? s.a : -1, t = o > 0 ? S.parts[o].name : `${S.parts[s.a].name} and ${S.parts[s.b].name}`; return s.of > 1 ? `${t} (${s.at})` : t; };
 // Which points of part l's boundary loop lp its surface joins by an edge: (i, j) => bool, i and j indexes into lp.
@@ -1551,6 +1572,7 @@ function loopRuns(lp, hash) {
 // { key, loop (the loop's key), span ([i0, i1]: P is lp's points i0 .. i1) or null, split (the loop splits cleanly
 // into faces), P (points), out (unit normal out of l, Newell), joined (loopJoined, on P's indexes) }.
 function cutOf(l, s) {
+  if (s.plane) return planeCutOf(l, s);
   const nV = S.nV, hash = fullHash(), keys = new Set(s.edges.map(([u, v]) => (l === s.a ? u * nV + v : v * nV + u)));
   let lp = null, best = 0;
   for (const q of partLoops(l, { hash })) { let c = 0; for (const [u, v] of q) if (keys.has(u * nV + v)) c++; if (c > best) { best = c; lp = q; } }
@@ -1562,6 +1584,23 @@ function cutOf(l, s) {
   // the lines between runs' ends mustn't be edges the surface already has (they'd fold a face onto it)
   const split = !run || runs.every((r) => r.i1 - r.i0 >= 2 && !joined(r.i0 % n, r.i1 % n));
   return { key: run ? `${core.loopKey(lp)}@${at(run.i0)}` : core.loopKey(lp), loop: core.loopKey(lp), span: run && [run.i0, run.i1], split, P, out: newell(P).negate().normalize(), joined: run ? (i, j) => joined(idx[i], idx[j]) : joined };
+}
+// A plane seam's cut, as piece l sees it: the outline of its cut face on that plane that the seam runs along.
+function planeCutOf(l, s) {
+  // the face the two pieces share: on that plane, inside both pieces' other cuts
+  const k = l === s.a ? s.plane.ka : s.plane.kb, h = S.parts[l].solid.hs[k], o = l === s.a ? s.b : s.a, ko = l === s.a ? s.plane.kb : s.plane.ka;
+  const hs = [...S.parts[l].solid.hs.filter((_, j) => j !== k), ...S.parts[o].solid.hs.filter((_, j) => j !== ko), h];
+  const face = core.solidPiece(S, l, solidCache(), { hs, face: hs.length - 1 });
+  if (!face?.length) return null;
+  const pts = s.edges.map(([u]) => new V3(S.pos[3*u], S.pos[3*u+1], S.pos[3*u+2]));
+  const near = (lp) => pts.reduce((m, p) => Math.min(m, lp.reduce((q, x) => Math.min(q, p.distanceToSquared(new V3(...x))), Infinity)), Infinity);
+  const out = new V3(...h.n).multiplyScalar(-h.s), [x, y] = planeBasis(out);
+  const area = (lp) => { let a = 0; for (let j = 0; j < lp.length; j++) { const p = new V3(...lp[j]), q = new V3(...lp[(j+1) % lp.length]); a += p.dot(x) * q.dot(y) - q.dot(x) * p.dot(y); } return a; };
+  const outlines = face.map((lp, j) => ({ lp, j })).filter(({ lp }) => area(lp) > 0);
+  if (!outlines.length) return null;
+  const { lp, j } = outlines.reduce((m, o) => (near(o.lp) < near(m.lp) ? o : m));
+  // wound like a boundary loop's cut (its Newell normal into the piece)
+  return { key: `plane:${k}:${S.parts[o].uid ?? o}:${j}`, group: `plane:${k}`, loop: `plane:${k}`, span: null, split: true, P: lp.map((q) => new V3(...q)).reverse(), out, joined: () => false };
 }
 const seamCuts = (s) => (s.cuts ||= [cutOf(s.a, s), cutOf(s.b, s)]);
 // Where a seam takes a pin: the point of the seam's face (cutOf) farthest from its edge (poleOf), the face's normal
@@ -1629,7 +1668,7 @@ function solidTest(v) {
 const insideCache = new Map();
 function insideOf(j) { // point-in-part test on part j's closed original mesh (faces + fan caps), cached
   const key = `${j}|${S.nF}|${fullHash()}`;
-  if (!insideCache.has(key)) { if (insideCache.size > 24) insideCache.clear(); const m = partMesh(j); insideCache.set(key, m ? solidTest(Float32Array.from(m.verts)) : null); }
+  if (!insideCache.has(key)) { if (insideCache.size > 24) insideCache.clear(); const v = solidSoup(j, false) || partMesh(j)?.verts; insideCache.set(key, v ? solidTest(Float32Array.from(v)) : null); }
   return insideCache.get(key);
 }
 // Part j's cross-section of a connector where it meets the cut (original coordinates).
@@ -1698,6 +1737,10 @@ function connGate(s) {
     if (trimOn(j)) return `Trim is on for ${p.name}, so it gets no connector.`;
   }
   const ctx = fillCtx(), cuts = seamCuts(s);
+  if (s.plane) return "";
+  for (const [k, j] of [s.a, s.b].entries()) { // a seam a plane cut runs across belongs to two pieces: no connector
+    if (famOf(j) !== null && cuts[k] && !famLoops(famOf(j)).has(cuts[k].loop)) return `${S.parts[j].name} was cut across this seam, so it gets no connector.`;
+  }
   for (const [k, j] of [s.a, s.b].entries()) {
     const lp = cuts[k] && partLoops(j, ctx).find((q) => core.loopKey(q) === cuts[k].loop); if (!lp) continue;
     const kind = loopPlans([lp], ctx)[0].kind;
@@ -1729,10 +1772,11 @@ function connState() {
     e.pl = connPlan(c, s, c.d, c.depth);
     e.why = connGate(s) || connFitCached(c, s, c.d, c.depth);
     for (const [j, sp] of e.pl.spec) { // with others in the same cut: apart by CONN_WALL, and the cut still lays out with all of them
-      const cut = e.pl.cut.get(j), near = placed.filter((o) => o.pl.spec.has(j) && o.pl.cut.get(j).key === cut.key); if (e.why || !near.length) continue;
-      const R = (q) => q.r0 / Math.cos(Math.PI / (CONN_SIDES[q.shape] || 48)), at = (pl) => new V3().setFromMatrixPosition(pl.F);
+      // (a plane cut's face can hold the faces it shares with several pieces: kept apart across all of them)
+      const cut = e.pl.cut.get(j), grp = (c) => c.group ?? c.key, near = placed.filter((o) => o.pl.spec.has(j) && grp(o.pl.cut.get(j)) === grp(cut)); if (e.why || !near.length) continue;
+      const R = (q) => q.r0 / Math.cos(Math.PI / (CONN_SIDES[q.shape] || 48)), at = (pl) => new V3().setFromMatrixPosition(pl.F), same = near.filter((o) => o.pl.cut.get(j).key === cut.key);
       const o = near.find((o) => at(e.pl).distanceTo(at(o.pl)) < R(sp) + R(o.pl.spec.get(j)) + CONN_WALL)
-        || (!connCutFaces(cut, [...near, e].map((q) => q.pl), j) && near[0]);
+        || (same.length && !connCutFaces(cut, [...same, e].map((q) => q.pl), j) && same[0]);
       if (o) e.why = `Too close to the connector between ${seamName(o.s)}.`;
     }
     e.state = e.why ? "bad" : "ok";
@@ -3873,9 +3917,6 @@ function syncCut() {
   const u = (cutAx + 1) % 3, v = (cutAx + 2) % 3, pad = 1.15;
   cutPlane.scale.set((b[u+3] - b[u]) * pad + 4, (b[v+3] - b[v]) * pad + 4, 1);
   const c = [0, 1, 2].map((k) => (b[k] + b[k+3]) / 2); c[cutAx] = cutT; cutPlane.position.set(...c);
-  const cross = core.crossesSeam(S, i, cutPlaneOf(i, cutAx, cutT), cutSeamVerts(i));
-  cutPlane.material.color.set(cross ? 0xff3030 : 0xffa000); $("cutGo").disabled = cross;
-  $("cutWarn").hidden = !cross;
   // the plane's own X, Y run along u, v
   cutPlane.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(...[u, v, cutAx].map((k) => new V3(k === 0 ? 1 : 0, k === 1 ? 1 : 0, k === 2 ? 1 : 0))));
   render();
@@ -3885,13 +3926,6 @@ $("cutPos").oninput = () => { const b = partWorldBox(S.active); cutT = +(b[cutAx
 $("cutAt").onchange = () => { cutT = +$("cutAt").value; syncCut(); };
 $("cutGo").onclick = () => later(() => cutPart(S.active, cutAx, cutT));
 $("cutDone").onclick = () => setGizmo("off");
-const CUT_CROSS = "The cut runs into a seam where the part meets another one, which would leave an uneven cut face. Move it clear of the seam.";
-let seamVertsKey = "", seamVertsList = null;
-function cutSeamVerts(i) {
-  const key = `${i}|${S.nF}|${fullHash()}`;
-  if (key !== seamVertsKey) { seamVertsKey = key; seamVertsList = core.seamVerts(S, i); }
-  return seamVertsList;
-}
 // The cut plane for part i across world axis ax at t, in the part's own coordinates: { n, d }.
 function cutPlaneOf(i, ax, t) {
   const n = new V3(ax === 0 ? 1 : 0, ax === 1 ? 1 : 0, ax === 2 ? 1 : 0); let d = t;
@@ -3906,30 +3940,33 @@ function cutPlaneOf(i, ax, t) {
 function cutPart(i, ax, t) {
   if (!S.G || i <= 0 || !S.parts[i]) return;
   const pl = cutPlaneOf(i, ax, t);
-  if (core.crossesSeam(S, i, pl, cutSeamVerts(i))) { status(CUT_CROSS); return; }
   const before = snapshot(), name = S.parts[i].name;
   const k = core.checkedCut(S, i, pl);
   if (k === -1) { status(`The plane misses ${name}. Move it across the part.`); return; }
   if (k < 0) { status(`This cut can't leave both pieces of ${name} solid here. It runs where a seam or an earlier cut meets it. Move it, or cut across another axis.`); return; }
   setMesh(S.pos, S.tri, S.G);
   S.parts[i].name = `${name} 1`; S.parts[k].name = `${name} 2`;
-  // connectors: the new seam gets its own, and a seam of the part whose connectors the cut broke gets new ones
+  // connectors: the new seam gets its own, and so does each seam with a part the cut part had connectors with that now
+  // has none (the cut broke them, or left them all on the other piece)
   const ui = uidOf(i), st = connState(), redo = new Set(), add = [];
+  for (const c of S.conns) if (c.a === ui || c.b === ui) redo.add(c.a === ui ? c.b : c.a);
   S.conns = S.conns.filter((c, j) => {
-    if ((c.a !== ui && c.b !== ui) || st.list[j]?.state === "ok") return true;
-    const o = c.a === ui ? c.b : c.a; redo.add(o); return false;
+    return (c.a !== ui && c.b !== ui) || st.list[j]?.state === "ok";
   });
   const other = (s) => (s.a === i || s.a === k ? s.b : s.a);
+  const lost = new Set();
   for (const s of seams()) {
-    if (!(s.a === i || s.b === i || s.a === k || s.b === k) || connGate(s)) continue;
+    if (!(s.a === i || s.b === i || s.a === k || s.b === k)) continue;
     const o = other(s);
-    if (o === i || o === k || redo.has(uidOf(o))) add.push(...connNew(s));
+    if (connGate(s)) { if (redo.has(uidOf(o)) && core.isSolidPiece(S, i)) lost.add(S.parts[o].name); continue; }
+    if (o === i || o === k || (redo.has(uidOf(o)) && st.bySeam.get(s)?.state !== "ok")) add.push(...connNew(s));
   }
   const w = withoutClashes([...S.conns, ...add], add); S.conns = w.list; const nAdd = add.length - w.dropped;
   pushUndo(before);
   printApart();
   S.active = k;
-  afterEdit(`Cut ${name} in two${nAdd ? `, with ${plural(nAdd, "connector")}` : ", with no room for a connector"}. Undo (Ctrl+Z) to move the cut`);
+  const gone = lost.size ? ` The cut runs across its seam with ${[...lost].join(" and ")}, so that seam has no connector now.` : "";
+  afterEdit(`Cut ${name} in two${nAdd ? `, with ${plural(nAdd, "connector")}` : ", with no room for a connector"}.${gone} Undo (Ctrl+Z) to move the cut`);
 }
 
 // Pieces as they print on plates: each part closed (with its connectors), plus the separate dowels.
@@ -4084,6 +4121,7 @@ function partSoup(i, raw = false, nbTris = null) {
   const p = S.parts[i];
   if (!raw && trimOn(i)) { const t = trimResult(i); if (t) return t.pos; }
   if (hasRep(p)) { const M = repMatrix(i); return M ? xformSoup(REPS.get(p.rep.id).pos, M) : null; }
+  const so = solidSoup(i, connOn && !raw); if (so) { const M = xfMatrix(p); return M ? xformSoup(so, M) : so; }
   const m = partMesh(i); if (!m) return null;
   const M = xfMatrix(p), faces = Float32Array.from(m.verts.slice(0, m.nFaceVerts)), ctx = fillCtx();
   const body = M ? healSoup(i, faces, xformSoup(faces, M)) : Float32Array.from(faces);
@@ -4095,6 +4133,45 @@ function partSoup(i, raw = false, nbTris = null) {
   if (nt) for (const [a, e, l] of nt) nbTris.push([a + body.length / 9, e + body.length / 9, l]);
   out.set(body); out.set(caps, body.length); return out;
 }
+// Piece i made by plane cuts (core.solidPiece), in original coordinates: its family's whole solid, with the connectors
+// in the family's other cuts, clipped by its planes, with the connectors in its cut faces (conn). null when i isn't
+// one, so partSoup caps its own loops.
+let solidMemo = { key: "", cache: new Map(), base: new Map() };
+function solidCache() {
+  const key = `${S.nF}|${fullHash()}|${S.parts.map((p) => JSON.stringify(p.solid || 0)).join(",")}`;
+  if (solidMemo.key !== key) solidMemo = { key, cache: new Map(), base: new Map() };
+  return solidMemo.cache;
+}
+function famMembers(fam) { const m = new Set(); S.parts.forEach((p, j) => { if (j > 0 && p.solid?.fam === fam) m.add(j); }); return m; }
+function famLoops(fam) { // loopKeys of the family's own boundary loops, where it meets other parts
+  solidCache(); const k = `loops:${fam}`;
+  if (!solidMemo.base.has(k)) { const mem = famMembers(fam), m = core.meshOf(S, (l) => mem.has(l)); solidMemo.base.set(k, new Set((m?.loopList || []).map(core.loopKey))); }
+  return solidMemo.base.get(k);
+}
+function solidSoup(i, conn) {
+  if (famOf(i) === null) return null;
+  const fam = S.parts[i].solid.fam, cache = solidCache(), bk = `${fam}|${conn ? connKeyOf() : ""}`;
+  if (!solidMemo.base.has(bk)) {
+    const mem = famMembers(fam), m = core.meshOf(S, (l) => mem.has(l)); if (!m) return null;
+    const ctx = fillCtx(), mat = ctx.mat, wpos = ctx.wpos;
+    ctx.mat = (l) => (mem.has(l) ? null : mat(l)); // the family in its own place
+    ctx.wpos = (l, v, out = new THREE.Vector3()) => (mem.has(l) ? out.set(S.pos[3*v], S.pos[3*v+1], S.pos[3*v+2]) : wpos(l, v, out));
+    if (conn) { ctx.conn = new Map(); ctx.anyOwn = true; for (const j of mem) for (const [k, g] of connAt(j)) if (!k.startsWith("plane:")) ctx.conn.set(k, g); }
+    const faces = Float32Array.from(m.verts.slice(0, m.nFaceVerts)), caps = capTris(loopPlans(m.loopList, ctx), ctx), v = new Float32Array(faces.length + caps.length);
+    v.set(faces); v.set(caps, faces.length); solidMemo.base.set(bk, v);
+  }
+  const tubes = new Map();
+  if (conn) for (const [k, g] of connAt(i)) {
+    if (!k.startsWith("plane:")) continue;
+    const t = []; for (const c of g.values()) for (const { pl, sp } of c.list) {
+      const ring = (r, z) => connPoly(sp.shape, r).map(([x, y]) => new V3(x, y, z).applyMatrix4(pl.F).toArray());
+      t.push({ I: ring(sp.r0, 0), E: ring(sp.r1, sp.z1), c: new V3(0, 0, sp.z1).applyMatrix4(pl.F).toArray() });
+    }
+    tubes.set(+k.split(":")[1], t);
+  }
+  return core.solidPiece(S, i, cache, { base: solidMemo.base.get(bk), tubes });
+}
+const connKeyOf = () => JSON.stringify(S.conns || []);
 // Whole model as one triangle soup + filament per triangle. Unchanged parts keep their faces with the holes left by
 // moved/replaced parts capped; each moved/replaced part is its own closed shell overlapping the rest (slicers union them).
 function mergedSoup() {

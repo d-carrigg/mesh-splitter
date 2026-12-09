@@ -165,7 +165,6 @@ function cut(S, spec, log) {
   if (i < 0) throw new Error(`--cut "${spec}": no part named "${m[1].trim()}" (parts: ${S.parts.slice(1).map((p) => p.name).join(", ")})`);
   const ax = "xyz".indexOf(m[2].toLowerCase()), n = [0, 0, 0]; n[ax] = 1;
   const pl = { n, d: +m[3] }, name = S.parts[i].name;
-  if (core.crossesSeam(S, i, pl)) throw new Error(`--cut "${spec}": the plane runs into a seam where ${name} meets another part, which would leave an uneven cut face. Move it clear of the seam`);
   const k = core.checkedCut(S, i, pl);
   if (k === -1) throw new Error(`--cut "${spec}": the plane misses ${name}`);
   if (k < 0) throw new Error(`--cut "${spec}": ${CUT_BAD}`);
