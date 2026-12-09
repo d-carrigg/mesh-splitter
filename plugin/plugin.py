@@ -16,6 +16,8 @@ this file. Install the wheel from Plugins > Install local plugin, then tick Acti
 
   page --orca.postMessage({cmd: 'objects'})--------------> plugin: list plate objects
   page --orca.postMessage({cmd: 'mesh', index})----------> plugin: world-space mesh, base64 chunks
+  page --orca.postMessage({cmd: 'examples'})-------------> plugin: the names of the examples shipped with the plugin
+  page --orca.postMessage({cmd: 'example', name})--------> plugin: one of them (examples/<name>.msx), base64 chunks
   page --orca.postMessage({cmd: 'save', id, name, ...})--> plugin: ask where to save it (Windows' Save As dialog;
                                                            the system's own on macOS and Linux) and write it,
                                                            or with a `mode` hand the split to OrcaSlicer
@@ -263,6 +265,55 @@ def find_object(model, msg):
     return objs[i]
 
 
+EXAMPLE_DEFAULT = "robot"  # examples/app_examples.mjs DEFAULT
+
+
+def example_names():
+    """The home screen's examples: examples/<name>.msx in the plugin package (build.py compact_example), or every
+    examples/<name>/<name>_parts.3mf in the repo when plugin.py runs from a checkout."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    pkg, repo = os.path.join(here, "examples"), os.path.join(here, os.pardir, "examples")
+    if os.path.isdir(pkg):
+        return sorted(f[:-4] for f in os.listdir(pkg) if f.endswith(".msx"))
+    if os.path.isdir(repo):
+        return sorted(n for n in os.listdir(repo) if os.path.isfile(os.path.join(repo, n, f"{n}_parts.3mf")))
+    return []
+
+
+def example_bytes(name):
+    """One example's file. The page reads both kinds."""
+    if name not in example_names():
+        raise ValueError(f"No example named {name!r}")
+    here = os.path.dirname(os.path.abspath(__file__))
+    for path in (os.path.join(here, "examples", f"{name}.msx"),
+                 os.path.join(here, os.pardir, "examples", name, f"{name}_parts.3mf")):
+        if os.path.isfile(path):
+            with open(path, "rb") as f:
+                return f.read()
+    raise FileNotFoundError(f"The {name} example is missing from the plugin")
+
+
+def example_thumbs():
+    """Each example's chip picture (examples/make_thumbs.mjs) as a data URL: examples/<name>.png in the plugin
+    package, or examples/<name>/<name>_thumb.png in the repo."""
+    here, out = os.path.dirname(os.path.abspath(__file__)), {}
+    for name in example_names():
+        for path in (os.path.join(here, "examples", f"{name}.png"),
+                     os.path.join(here, os.pardir, "examples", name, f"{name}_thumb.png")):
+            if os.path.isfile(path):
+                with open(path, "rb") as f:
+                    out[name] = "data:image/png;base64," + base64.b64encode(f.read()).decode()
+                break
+    return out
+
+
+def file_messages(data, req):
+    data = base64.b64encode(data).decode("ascii")
+    n = max(1, -(-len(data) // CHUNK))
+    for i in range(n):
+        yield {"cmd": "file", "req": req, "part": i, "of": n, "data": data[i * CHUNK:(i + 1) * CHUNK]}
+
+
 def mesh_messages(name, pos, tri, req=None, groups=None):
     data = base64.b64encode(pos.astype("<f4").tobytes() + tri.astype("<u4").tobytes()).decode("ascii")
     n = max(1, -(-len(data) // CHUNK))
@@ -379,6 +430,12 @@ class Bridge:
                 pos, tri = object_mesh(obj, groups)
                 for m in mesh_messages(obj.name or "Object", pos, tri, msg.get("req"), groups if len(groups) > 1 else None):
                     self.send(m)
+            elif cmd == "examples":
+                self.send({"cmd": "examples", "default": EXAMPLE_DEFAULT, "examples": example_names(),
+                           "thumbs": example_thumbs()})
+            elif cmd == "example":
+                for m in file_messages(example_bytes(msg.get("name")), msg.get("req")):
+                    self.send(m)
             elif cmd == "save":
                 self.save_chunk(msg)
             elif cmd == "llm_status":
@@ -404,6 +461,8 @@ class Bridge:
                 self.llm_jobs.pop(msg.get("id"), None)
                 self.llm_running.pop(msg.get("id"), None)
                 self.send({"cmd": "llm_result", "id": msg.get("id"), "ok": False, "error": permission_text(e)})
+            elif cmd == "example":
+                self.send({"cmd": "file", "req": msg.get("req"), "error": str(e)})
             elif cmd == "save":
                 self.saves.pop(msg.get("id"), None)
                 self.send({"cmd": "save_error", "id": msg.get("id"), "message": str(e)})

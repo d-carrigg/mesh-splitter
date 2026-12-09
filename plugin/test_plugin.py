@@ -119,6 +119,24 @@ class BridgeTests(unittest.TestCase):
         self.b.handle({"cmd": "mesh", "index": 1})
         self.assertIn("no model parts", self.sent[-1]["message"])
 
+    def test_example_files(self):
+        name = self.p.EXAMPLE_DEFAULT
+        self.b.handle({"cmd": "example", "name": name, "req": "x1"})
+        parts = [m for m in self.sent if m["cmd"] == "file"]
+        self.assertTrue(parts and all(m["req"] == "x1" and m["of"] == len(parts) for m in parts))
+        data = base64.b64decode("".join(m["data"] for m in sorted(parts, key=lambda m: m["part"])))
+        self.assertEqual(data, (HERE.parent / "examples" / name / f"{name}_parts.3mf").read_bytes())
+        self.b.handle({"cmd": "example", "name": "../secret", "req": "x2"})
+        self.assertEqual(self.sent[-1]["req"], "x2")
+        self.assertIn("No example named", self.sent[-1]["error"])
+        self.assertEqual(self.p.example_names(), __import__("build").EXAMPLES)
+        self.b.handle({"cmd": "examples"})
+        reply = dict(self.sent[-1]); thumbs = reply.pop("thumbs")
+        self.assertEqual(reply, {"cmd": "examples", "default": "robot", "examples": __import__("build").EXAMPLES})
+        # every example has its chip picture (run examples/make_thumbs.mjs after adding one)
+        self.assertEqual(sorted(thumbs), reply["examples"])
+        self.assertTrue(all(t.startswith("data:image/png;base64,") for t in thumbs.values()))
+
     def test_mesh_by_id_survives_reorder(self):
         import orca
         objs = orca.host.model()._objs
@@ -350,6 +368,7 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(sorted(z.namelist()), sorted([
                 "mesh_splitter_any/__init__.py", "mesh_splitter_any/page.html", "mesh_splitter_any/native.py",
                 "mesh_splitter_any/handoff.py", "mesh_splitter_any/project3mf.py", "mesh_splitter_any/savedialog.py",
+                *[f"mesh_splitter_any/examples/{n}.{x}" for n in __import__("build").EXAMPLES for x in ("msx", "png")],
                 info + "METADATA", info + "WHEEL", info + "top_level.txt", info + "RECORD", info + "LICENSE"]))
             meta = z.read(info + "METADATA").decode()
             for line in ("Name: Mesh Splitter", "Version: 9.9.9", "Author: d-carrigg", "License: MIT", "Requires-Dist: numpy"):
@@ -371,6 +390,8 @@ class BuildTests(unittest.TestCase):
             self.assertNotIn('type="importmap"', html)
             self.assertLess(len(html.encode()), 1_800_000)
             self.assertIn("Official build by", html)
+            robot = (HERE.parent / "examples" / "robot" / "robot_parts.3mf").read_bytes()
+            self.assertEqual(mod.example_bytes("robot"), __import__("build").compact_example(robot))
 
     def test_build_without_official_flag_is_an_unofficial_copy(self):
         import subprocess, zipfile

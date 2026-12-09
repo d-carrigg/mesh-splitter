@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - name: Add the example models the home screen shows
+        run: node examples/app_examples.mjs app/examples
       - name: Deploy app/ to a preview environment
         id: swa
         continue-on-error: true

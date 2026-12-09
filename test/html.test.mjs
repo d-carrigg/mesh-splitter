@@ -28,3 +28,12 @@ test("app/ writes markup only through setHTML", () => {
   }
   assert.deepEqual(bad, []);
 });
+
+test("the import map comes before every other script, at the top of <head>", () => {
+  // Cloudflare Web Analytics adds a module script at the end of <head> on the live site. Firefox ignores an import map
+  // that comes after any module script, and then nothing loads ("three" was a bare specifier).
+  const page = readFileSync(new URL("../app/index.html", import.meta.url), "utf8");
+  const head = page.slice(0, page.indexOf("</head>")), first = page.search(/<script\b/);
+  assert.ok(first >= 0 && first < head.length, "a script in <head>");
+  assert.match(page.slice(first), /^<script type="importmap">/, "the first script is the import map");
+});

@@ -6,6 +6,7 @@ import { Brush, Evaluator, SUBTRACTION } from "three-bvh-csg";
 import { zipSync } from "fflate";
 import * as core from "./core.js";
 import { html, trusted, setHTML } from "./html.js";
+import { createHome } from "./home.js";
 import { PALETTE, UNASSIGNED_COLOR, weld, soupIndex, paintCode, stlBinary, safeName as safe } from "./core.js";
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -26,6 +27,7 @@ const ICONS = {
   redo: '<path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 15-6.7l3 2.7"/>',
   frame: '<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  arrow: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
   merge: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>',
   eraser: '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
@@ -73,7 +75,7 @@ const S = {
 const view = $("view");
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(window.devicePixelRatio);
-view.appendChild(renderer.domElement);
+view.prepend(renderer.domElement); // first: "#view canvas" is the editor's (the home screen has its own)
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x5C5C63);
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 10000);
@@ -120,7 +122,7 @@ function loadRaw(name, raw) {
   $("fileName").textContent = name; $("fileBtn").title = `${name}: open another model, recent files, sessions`;
   $("fileInfo").textContent = `${S.nF.toLocaleString()} faces · ${S.G.shells} shell${S.G.shells > 1 ? "s" : ""} · ` +
     `${(bb[3]-bb[0]).toFixed(0)}×${(bb[4]-bb[1]).toFixed(0)}×${(bb[5]-bb[2]).toFixed(0)} mm`;
-  $("drop").style.display = "none";
+  setHome(null);
   $("brushR").max = (S.G.diag * 0.15).toFixed(1);
   if (+$("brushR").value > +$("brushR").max) $("brushR").value = (S.G.diag * 0.02).toFixed(1);
   syncSliders();
@@ -2506,27 +2508,41 @@ const rreq = (q) => new Promise((res, rej) => { q.onsuccess = () => res(q.result
 async function recentAll() { try { const db = await rdb(); return (await rreq(db.transaction("recent").objectStore("recent").getAll())).sort((a, b) => b.t - a.t); } catch { return []; } }
 async function recentPut(name, buf) {
   if (buf.byteLength > 200e6) return;
+  const parts = S.G ? partCounts().filter((n, i) => i > 0 && n > 0).length : 0, thumb = S.G ? homeThumb() : "";
   try {
     const db = await rdb(), st = db.transaction("recent", "readwrite").objectStore("recent");
-    await rreq(st.put({ name, buf: buf.slice(0), size: buf.byteLength, t: Date.now() }));
+    await rreq(st.put({ name, buf: buf.slice(0), size: buf.byteLength, t: Date.now(), parts, thumb }));
     const all = (await rreq(st.getAll())).sort((a, b) => b.t - a.t);
     for (const r of all.slice(RECENT_MAX)) st.delete(r.name);
   } catch (e) { console.warn("recent files:", e.message); }
   renderRecent();
 }
 const ago = (t) => { const m = (Date.now() - t) / 6e4; return m < 60 ? `${Math.max(1, m | 0)} min` : m < 1440 ? `${(m / 60) | 0} h` : `${(m / 1440) | 0} d`; };
+const HOME_RECENT = 5;
 async function renderRecent() {
   const all = await recentAll();
-  for (const box of [$("recentMenu"), $("dropRecent")]) {
-    box.replaceChildren();
-    for (const r of all) {
-      const b = document.createElement("button"); b.title = r.name;
-      setHTML(b, html`${icon("open")}<span style="overflow:hidden;text-overflow:ellipsis;max-width:320px">${r.name}</span><span class="meta">${ago(r.t)}</span>`);
-      b.onclick = () => { closeMenus(); openBuf(r.name, r.buf); };
-      box.appendChild(b);
-    }
+  const menu = $("recentMenu"), home = $("dropRecent");
+  menu.replaceChildren(); home.replaceChildren();
+  for (const r of all) {
+    const b = document.createElement("button"); b.title = r.name;
+    setHTML(b, html`${icon("open")}<span style="overflow:hidden;text-overflow:ellipsis;max-width:320px">${r.name}</span><span class="meta">${ago(r.t)}</span>`);
+    b.onclick = () => { closeMenus(); openBuf(r.name, r.buf); };
+    menu.appendChild(b);
+  }
+  for (const r of all.slice(0, HOME_RECENT)) { // the home screen lists the 5 most recent, with a picture and part count
+    const b = document.createElement("button"); b.title = r.name;
+    setHTML(b, html`${r.thumb ? html`<img src="${r.thumb}" alt="">` : html`<span class="ph"></span>`}<span class="txt"><span class="nm">${r.name}</span><span class="mt">${r.parts ? `${r.parts} parts · ` : ""}${ago(r.t)} ago</span></span>`);
+    b.onclick = () => openBuf(r.name, r.buf);
+    home.appendChild(b);
   }
   $("recentHd").hidden = !all.length;
+  $("homeRecent").hidden = !all.length;
+  $("homeSide").hidden = !HOME.examples.length && !all.length;
+  if (HOME.mode) homeView.layout();
+}
+async function recentClear() {
+  try { const db = await rdb(); await rreq(db.transaction("recent", "readwrite").objectStore("recent").clear()); } catch (e) { console.warn("recent files:", e.message); }
+  renderRecent();
 }
 function closeMenus() { document.querySelectorAll(".menu").forEach((m) => (m.hidden = true)); }
 function toggleMenu(id) { const m = $(id), was = m.hidden; closeMenus(); m.hidden = !was; }
@@ -2536,11 +2552,13 @@ document.addEventListener("click", (e) => { if (!e.target.closest(".menu")) clos
 // filament color view
 const setColorMode = (on) => { byFilament = on; $("colorMode").classList.toggle("on", on); try { localStorage.setItem("meshsplit:byFil", on ? "1" : "0"); } catch {} updateColors(); };
 $("colorMode").onclick = () => setColorMode(!byFilament);
-view.addEventListener("dragover", (e) => e.preventDefault());
-view.addEventListener("drop", (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
+view.addEventListener("dragover", (e) => { e.preventDefault(); homeDragging(true); });
+view.addEventListener("dragleave", (e) => { if (!view.contains(e.relatedTarget)) homeDragging(false); });
+view.addEventListener("drop", (e) => { e.preventDefault(); homeDragging(false); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
 window.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT" && e.target.type !== "range") return;
   const k = e.key.toLowerCase();
+  if (HOME.mode && !((e.ctrlKey || e.metaKey) && k === "o")) return; // the home screen: only Open, nothing on the hidden model
   if (e.ctrlKey || e.metaKey) {
     if (k === "z" || k === "y") { e.preventDefault(); (k === "y" || e.shiftKey ? redo : undo)(); }
     else if (k === "o" && !document.body.classList.contains("inOrca")) { e.preventDefault(); $("fileIn").click(); }
@@ -3901,8 +3919,8 @@ function orcaRenderObjects() {
   }
 }
 let rxTimer = 0;
-function orcaLoad(o) {
-  ORCA.cur = o; ORCA.rx = null; const req = `${ORCA.nonce}-m${++ORCA.req}`; ORCA.want = req;
+function orcaLoad(o, auto = false) { // auto: opened by itself, so the home screen shows it first (Start with this model)
+  ORCA.cur = o; ORCA.auto = auto; ORCA.rx = null; const req = `${ORCA.nonce}-m${++ORCA.req}`; ORCA.want = req;
   orcaSend({ cmd: "mesh", id: o.id, index: o.index, req }); busy(true); status(`Loading ${o.name} from the plate…`);
   clearTimeout(rxTimer);
   rxTimer = setTimeout(() => { if (ORCA.want === req) { ORCA.want = null; ORCA.rx = null; busy(false); alert(`${o.name} did not arrive from OrcaSlicer. Try again.`); } }, 60000);
@@ -3913,7 +3931,8 @@ function orcaPlateChanged(m) {
   plateTimer = setTimeout(() => orcaSend({ cmd: "objects" }), 300);
   if (/^(NewProject|ProjectOpened|ProjectClosed)$/.test(m.event || "")) ORCA.projEvent = true;
   const c = ORCA.cur, hit = c && ((m.id && m.id === String(c.id)) || (m.index >= 0 && m.index === c.index));
-  if (S.G && hit && /Changed|Deleted|Transformed/.test(m.event || ""))
+  if (HOME.mode === "plate" && hit && /Changed|Transformed/.test(m.event || "")) ORCA.homeStale = true; // homePlateSync reloads it
+  else if (S.G && hit && /Changed|Deleted|Transformed/.test(m.event || ""))
     status(`${S.name} changed on the plate since you opened it. Reopen it from the file menu to pick up the change.`);
 }
 // A new project in OrcaSlicer (opened or started, or every object on the plate swapped) while a model from the old
@@ -3967,6 +3986,7 @@ function orcaMesh(m) { // chunks of the requested transfer, in any order
     const pos = new Float32Array(b.buffer, 0, R.nV * 3), tri = new Uint32Array(b.buffer, R.nV * 12, R.nF * 3);
     loadRaw(R.name, { pos: Float32Array.from(pos), tri: Uint32Array.from(tri), groups: R.groups, source: { type: "orca", orca: { ...ORCA.cur } } });
     status(`Loaded ${R.name} from the plate${S.parts.length > 2 ? ` with its ${S.parts.length - 1} parts` : ""}`);
+    if (ORCA.auto) homePlate(R.name);
   } catch (e) { console.error(e); alert(e.message); }
   finally { busy(false); }
 }
@@ -3998,10 +4018,12 @@ if (ORCA.on) {
   window.orca.onMessage((m) => {
     if (!m || typeof m !== "object") return;
     if (m.cmd === "objects") {
-      const prev = ORCA.objects; ORCA.objects = m.objects || []; orcaRenderObjects(); orcaNewProject(prev, ORCA.objects);
+      const prev = ORCA.objects; ORCA.objects = m.objects || []; orcaRenderObjects();
+      if (HOME.mode) homePlateSync(prev, m.auto); else orcaNewProject(prev, ORCA.objects);
       if (Array.isArray(m.filament_colors) && m.filament_colors.length) { orcaFil = m.filament_colors; updateColors(); }
-      if (m.auto && !S.G && ORCA.objects.length === 1) orcaLoad(ORCA.objects[0]);
     } else if (m.cmd === "mesh") orcaMesh(m);
+    else if (m.cmd === "file") orcaFileChunk(m);
+    else if (m.cmd === "examples") setExamples(m);
     else if (m.cmd === "plate_changed") orcaPlateChanged(m);
     else if (m.cmd === "saved" || m.cmd === "save_error") {
       const P = ORCA.saves.get(m.id); if (!P) return; ORCA.saves.delete(m.id);
@@ -4015,4 +4037,183 @@ if (ORCA.on) {
   window.addEventListener("focus", () => orcaSend({ cmd: "objects" }));
   orcaSend({ cmd: "objects", auto: true });
 }
-window.app = { S, seams, connState, addConns, editConns, buildOne3MF, buildPainted3MF, setPrintAs, deleteGeometry, closeHoles, meshHoles, setAnchor, setGap, setTrim, trimResult, trimMeshes, setSlide, updateTrim, loopPlans, partLoops, fillCtx, fillMesh: () => fillMesh, setAutoStretch, solveAutoStretch, setStretch, stretchFrame, findHits, hits: () => hits, carryMat, ORCA, gizmo, gzProxy, setHold, holdersOf, setXfMatrix, xfEdited, reachPoints, setReach, reachOf, setFollow, leaderOf, followersOf, partMat, healField, healBase, partSoup, setGizmo, setGizmoJoint, jointFrame, xfMatrix, snapshot, buildParts3MF, exportParts3MF, loadRaw, scene, REPS, repMatrix, mergedSoup, partStats, localChecks, captureForNaming, runNaming, applyXf, ensureXf, undo, redo, deletePart, smoothBoundaries, smoothCut, snapCreases, encodeSession, segmentFromSeeds, autoSplit, splitShells, fillFrom, exportPainted3MF, exportSTLs, partMesh, paintCode, loadArrayBuffer, setTool, refreshUI, afterEdit, newPart, render, camera, controls, frame };
+
+// ---------------------------------------------------------------- home screen
+// Nothing open: a live preview of an example on the plate, with Open, the examples and the recent files. In
+// OrcaSlicer, when the plate has one model, that model opens by itself and the home screen shows it split, until the
+// user picks Start with this model (or opens something else).
+// The examples are every examples/<name>/<name>_parts.3mf, listed in examples/index.json next to the page
+// (examples/app_examples.mjs).
+const HOME = { mode: null, ex: null, examples: [], data: {}, thumbs: {} };
+const exLabel = (n) => n.charAt(0).toUpperCase() + n.slice(1).replace(/[_-]+/g, " ");
+const homeView = createHome({
+  host: $("homePlate"), tag: $("plateTag"), motion: motionOK,
+  avoid: () => {
+    const v = $("drop").getBoundingClientRect(), a = $("intro").getBoundingClientRect(), b = $("homeSide").getBoundingClientRect();
+    if (matchMedia("(max-width:900px)").matches) // the cards stack above and below the plate
+      return { left: 0, right: 0, top: a.bottom - v.top + 8, bottom: b.height ? Math.max(0, v.bottom - b.top + 8) : 0 };
+    return { left: a.width ? a.right - v.left + 16 : 0, right: b.width ? v.right - b.left + 16 : 0 };
+  },
+});
+// mode: "intro" (an example on the plate), "plate" (the model from OrcaSlicer's plate, split), null (the editor)
+function setHome(mode) {
+  HOME.mode = mode;
+  $("drop").style.display = mode ? "" : "none";
+  $("drop").classList.toggle("plate", mode === "plate");
+  document.body.classList.toggle("home", !!mode);
+  const plate = mode === "plate";
+  $("homeStart").hidden = !plate;
+  $("dropOpen").classList.toggle("pri", !plate); $("dropOpen").classList.toggle("quiet", plate);
+  $("dropOpen").lastChild.textContent = plate ? "Open something else…" : "Open…";
+  $("homeEyebrow").textContent = plate ? "On your Orca plate" : "Mesh Splitter";
+  if (plate) {
+    const n = partCounts().filter((c, i) => i > 0 && c > 0).length;
+    setHTML($("homeTitle"), n > 1 ? html`Your model, split<br><span>into ${n} parts.</span>` : html`Your model,<br><span>ready to split.</span>`);
+    $("homeLede").textContent = "The model on your plate is split into color-coded parts. Start with it to adjust the parts, then print in several filaments or as separate pieces.";
+  } else {
+    setHTML($("homeTitle"), html`Split it. Color it.<br><span>Print it.</span>`);
+    $("homeLede").textContent = "Open one STL or 3MF and it comes back as color-coded parts. Adjust them, then print in several filaments or as separate pieces.";
+  }
+  $("homeHint").textContent = plate ? "or drag another STL or 3MF onto the" : "or drag an STL or 3MF onto the";
+  homeTag();
+  renderChips();
+  if (mode) { homeView.start(); homeView.layout(); } else homeView.stop();
+}
+function homeTag(dragging = false) {
+  $("plateTagFn").textContent = dragging ? "Release to split it" : HOME.mode === "plate" ? HOME.plateName : "Drop your model here";
+  $("plateTagSrc").textContent = !dragging && HOME.mode === "plate" ? "· from your plate" : "";
+}
+function homeDragging(on) {
+  if (!HOME.mode) return;
+  $("drop").classList.toggle("dragging", on); homeView.setDragging(on); homeTag(on);
+}
+// Triangle corners of each part, for the preview: from a parsed multi-part 3MF (the examples) or the open split.
+function groupSoups(raw) {
+  const out = []; let f = 0;
+  (raw.groups || [{ count: raw.tri.length / 3 }]).forEach((g, k) => {
+    const P = new Float32Array(g.count * 9);
+    for (let i = 0; i < g.count; i++, f++) for (let c = 0; c < 3; c++) { const v = raw.tri[3 * f + c]; P[9 * i + 3 * c] = raw.pos[3 * v]; P[9 * i + 3 * c + 1] = raw.pos[3 * v + 1]; P[9 * i + 3 * c + 2] = raw.pos[3 * v + 2]; }
+    out.push({ pos: P, color: PALETTE[k % PALETTE.length] });
+  });
+  return out;
+}
+function partSoups() {
+  const cnt = partCounts(), P = S.parts.map((p, i) => new Float32Array(cnt[i] * 9)), at = new Int32Array(S.parts.length);
+  for (let f = 0; f < S.nF; f++) {
+    const l = S.labels[f], A = P[l];
+    for (let c = 0; c < 3; c++) { const v = S.tri[3 * f + c]; A[at[l]++] = S.pos[3 * v]; A[at[l]++] = S.pos[3 * v + 1]; A[at[l]++] = S.pos[3 * v + 2]; }
+  }
+  return S.parts.map((p, i) => ({ pos: P[i], color: p.color })).filter((p) => p.pos.length);
+}
+// The examples ship with the app: next to the page on the web, inside the plugin in OrcaSlicer.
+async function fetchBuf(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); }
+function exampleData(name) {
+  return (HOME.data[name] ||= (ORCA.on ? orcaFile(name) : fetchBuf(`examples/${name}_parts.3mf`))
+    .then((buf) => ({ buf, parts: groupSoups(exampleRaw(buf)) }))
+    .catch((e) => { delete HOME.data[name]; throw e; }));
+}
+// The plugin sends its compact copy of an example (plugin/build.py compact_example); the web app fetches the 3MF
+const exampleRaw = (buf) => (core.isExample(buf) ? core.parseExample(buf) : parse3MF(buf));
+function orcaFile(name) {
+  return new Promise((res, rej) => {
+    const req = `${ORCA.nonce}-x${++ORCA.req}`;
+    const t = setTimeout(() => { ORCA.files.delete(req); rej(new Error("The plugin did not send the example")); }, 30000);
+    (ORCA.files ||= new Map()).set(req, { res, rej, t, parts: [], got: 0 });
+    orcaSend({ cmd: "example", name, req });
+  });
+}
+function orcaFileChunk(m) {
+  const F = ORCA.files?.get(m.req); if (!F) return;
+  if (m.error) { ORCA.files.delete(m.req); clearTimeout(F.t); F.rej(new Error(m.error)); return; }
+  if (F.parts[m.part] == null) { F.parts[m.part] = m.data; F.got++; }
+  if (F.got < m.of) return;
+  ORCA.files.delete(m.req); clearTimeout(F.t);
+  const bin = atob(F.parts.join("")), b = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  F.res(b.buffer);
+}
+// The list: examples/index.json next to the page, or from the plugin, which ships them all
+function setExamples(j) {
+  HOME.examples = j.examples || [];
+  Object.assign(HOME.thumbs, j.thumbs); // shipped pictures (examples/make_thumbs.mjs): no download to draw a chip
+  HOME.ex = HOME.examples.includes(j.default) ? j.default : HOME.examples[0] || null;
+  if (HOME.mode === "intro" && HOME.ex) showExample(HOME.ex); else renderChips();
+}
+async function loadExamples() {
+  if (ORCA.on) { orcaSend({ cmd: "examples" }); return; }
+  try { setExamples(JSON.parse(new TextDecoder().decode(await fetchBuf("examples/index.json")))); }
+  catch (e) { console.warn("examples:", e.message); renderChips(); }
+}
+async function showExample(name) {
+  if (!name) { if (HOME.mode === "plate") setHome("intro"); homeView.setModel([]); return; }
+  HOME.ex = name;
+  if (HOME.mode === "plate") setHome("intro"); else renderChips();
+  try {
+    const d = await exampleData(name);
+    (HOME.loaded ||= {})[name] = d.parts.length;
+    if (HOME.mode === "intro" && HOME.ex === name) { homeView.setModel(d.parts); renderChips(); }
+    homeThumbs();
+  } catch (e) { console.warn("example:", e.message); }
+}
+function renderChips() {
+  const box = $("exChips"); box.replaceChildren();
+  $("homeEx").hidden = !HOME.examples.length;
+  $("homeSide").hidden = !HOME.examples.length && $("homeRecent").hidden;
+  for (const name of HOME.examples) {
+    const b = document.createElement("button"), th = HOME.thumbs[name];
+    b.setAttribute("aria-pressed", String(HOME.mode === "intro" && HOME.ex === name));
+    setHTML(b, html`${th ? html`<img src="${th}" alt="">` : html`<span class="ph"></span>`}${exLabel(name)}`);
+    b.onclick = () => showExample(name);
+    box.appendChild(b);
+  }
+  const n = HOME.mode === "intro" && HOME.loaded?.[HOME.ex];
+  setHTML($("exOpen"), html`Open this example${n ? html` <span class="meta">· ${n} parts</span>` : ""}`);
+  $("exOpen").disabled = HOME.mode !== "intro" || !HOME.ex; // on the plate model, pick an example first
+  if (HOME.mode) homeView.layout(); // the cards changed size: keep the plate in the space they leave
+}
+// A small picture of the open split, for the recent list
+function homeThumb() { try { return homeView.thumb(partSoups()); } catch (e) { console.warn("thumbnail:", e.message); return ""; } }
+// Example pictures for the chips: drawn once from each example and kept in the browser
+let thumbing = false;
+async function homeThumbs() {
+  if (thumbing) return; thumbing = true;
+  try {
+    for (const name of HOME.examples) {
+      const k = `meshsplit:exThumb:${name}:1`;
+      if (!HOME.thumbs[name]) { try { HOME.thumbs[name] = localStorage.getItem(k) || ""; } catch {} }
+      if (!HOME.thumbs[name]) {
+        const d = await exampleData(name);
+        HOME.thumbs[name] = homeView.thumb(d.parts);
+        try { localStorage.setItem(k, HOME.thumbs[name]); } catch {}
+      }
+    }
+  } catch (e) { console.warn("example pictures:", e.message); }
+  thumbing = false; renderChips();
+}
+$("exOpen").onclick = async () => {
+  const name = HOME.ex; if (!name) return;
+  busy(true);
+  try { const d = await exampleData(name); loadRaw(`${name}.3mf`, exampleRaw(d.buf)); } catch (e) { console.error(e); alert(e.message); }
+  busy(false);
+};
+$("homeStart").onclick = () => setHome(null);
+$("recentClear").onclick = (e) => { e.preventDefault(); recentClear(); };
+// The model from the plate, opened by itself: show it split, on the home screen
+function homePlate(name) {
+  HOME.plateName = name;
+  setHome("plate");
+  homeView.setModel(partSoups());
+}
+// OrcaSlicer's plate changed while the home screen shows: show its one model, or go back to the examples
+function homePlateSync(prev, first) {
+  const objs = ORCA.objects, cur = HOME.mode === "plate" ? S.source?.orca : null;
+  const changed = first || objs.length !== prev.length || objs.some((o) => !prev.some((p) => p.id === o.id));
+  const edited = ORCA.homeStale || (cur && objs[0]?.id === cur.id && objs[0].faces !== cur.faces); // scaled, cut, …
+  ORCA.homeStale = false;
+  if (objs.length === 1 && ((changed && (!cur || cur.id !== objs[0].id)) || (cur && objs[0].id === cur.id && edited))) { orcaLoad(objs[0], true); return; }
+  // its model left the plate, or another joined it: back to the intro, which lists the plate's models
+  if (cur && (objs.length !== 1 || objs[0].id !== cur.id)) { setHome("intro"); showExample(HOME.ex); }
+}
+if (!S.G) setHome("intro");
+loadExamples();
+window.app = { S, HOME, homeView, setHome, seams, connState, addConns, editConns, buildOne3MF, buildPainted3MF, setPrintAs, deleteGeometry, closeHoles, meshHoles, setAnchor, setGap, setTrim, trimResult, trimMeshes, setSlide, updateTrim, loopPlans, partLoops, fillCtx, fillMesh: () => fillMesh, setAutoStretch, solveAutoStretch, setStretch, stretchFrame, findHits, hits: () => hits, carryMat, ORCA, gizmo, gzProxy, setHold, holdersOf, setXfMatrix, xfEdited, reachPoints, setReach, reachOf, setFollow, leaderOf, followersOf, partMat, healField, healBase, partSoup, setGizmo, setGizmoJoint, jointFrame, xfMatrix, snapshot, buildParts3MF, exportParts3MF, loadRaw, scene, REPS, repMatrix, mergedSoup, partStats, localChecks, captureForNaming, runNaming, applyXf, ensureXf, undo, redo, deletePart, smoothBoundaries, smoothCut, snapCreases, encodeSession, segmentFromSeeds, autoSplit, splitShells, fillFrom, exportPainted3MF, exportSTLs, partMesh, paintCode, loadArrayBuffer, setTool, refreshUI, afterEdit, newPart, render, camera, controls, frame };

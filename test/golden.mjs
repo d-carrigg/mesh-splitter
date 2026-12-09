@@ -39,7 +39,7 @@ const CASES = {
   "snowman session": [[ex("snowman/snowman.stl"), "--session", ex("snowman/snowman.split.json"), "-o", out("snowman_session.3mf"), "--merged", out("snowman_session_merged.stl")]],
   "shells (snowman and rocket side by side)": [[out("two_shells.stl"), "--shells", "-o", out("two_shells.3mf"), "--stl", out("two_shells_stl"), "--report", out("two_shells.json")]],
   "inside-out input (snowman, flipped)": [[out("snowman_inside_out.stl"), "--seeds", ex("snowman/snowman.seeds.json"), "-o", out("snowman_inside_out.3mf")]],
-  "3MF input (robot parts)": [[ex("robot/robot_parts.3mf"), "--shells", "-o", out("robot_from3mf.3mf"), "--painted", out("robot_from3mf_painted.3mf")]],
+  "3MF input (robot parts)": [[ex("robot/robot_parts.3mf"), "--auto", "6", "-o", out("robot_from3mf.3mf"), "--painted", out("robot_from3mf_painted.3mf")]],
 };
 
 function hashPath(p) {
