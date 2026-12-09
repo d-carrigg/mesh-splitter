@@ -3901,7 +3901,8 @@ function orcaPlateChanged(m) {
   plateTimer = setTimeout(() => orcaSend({ cmd: "objects" }), 300);
   if (/^(NewProject|ProjectOpened|ProjectClosed)$/.test(m.event || "")) ORCA.projEvent = true;
   const c = ORCA.cur, hit = c && ((m.id && m.id === String(c.id)) || (m.index >= 0 && m.index === c.index));
-  if (S.G && hit && /Changed|Deleted|Transformed/.test(m.event || ""))
+  if (HOME.mode === "plate" && hit && /Changed|Transformed/.test(m.event || "")) ORCA.homeStale = true; // homePlateSync reloads it
+  else if (S.G && hit && /Changed|Deleted|Transformed/.test(m.event || ""))
     status(`${S.name} changed on the plate since you opened it. Reopen it from the file menu to pick up the change.`);
 }
 // A new project in OrcaSlicer (opened or started, or every object on the plate swapped) while a model from the old
@@ -4176,7 +4177,9 @@ function homePlate(name) {
 function homePlateSync(prev, first) {
   const objs = ORCA.objects, cur = HOME.mode === "plate" ? S.source?.orca : null;
   const changed = first || objs.length !== prev.length || objs.some((o) => !prev.some((p) => p.id === o.id));
-  if (objs.length === 1 && changed && (!cur || cur.id !== objs[0].id)) { orcaLoad(objs[0], true); return; }
+  const edited = ORCA.homeStale || (cur && objs[0]?.id === cur.id && objs[0].faces !== cur.faces); // scaled, cut, …
+  ORCA.homeStale = false;
+  if (objs.length === 1 && ((changed && (!cur || cur.id !== objs[0].id)) || (cur && objs[0].id === cur.id && edited))) { orcaLoad(objs[0], true); return; }
   // its model left the plate, or another joined it: back to the intro, which lists the plate's models
   if (cur && (objs.length !== 1 || objs[0].id !== cur.id)) { setHome("intro"); showExample(HOME.ex); }
 }
