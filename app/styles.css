@@ -183,7 +183,7 @@ html #drop button.quiet:hover { background:rgba(255,255,255,.06); color:var(--fg
 #intro .hint b { color:var(--lbl); font-weight:600; }
 #intro .local { display:flex; gap:9px; align-items:flex-start; margin:20px 0 0; padding-top:14px; border-top:1px solid rgba(255,255,255,.08); color:var(--lbl); font-size:12.5px; line-height:1.45; }
 #intro .local svg { width:15px; height:15px; flex:none; margin-top:1px; fill:none; stroke:var(--acch); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-#dropOrca { display:flex; flex-direction:column; gap:2px; margin-top:10px; }
+#dropOrca { display:flex; flex-direction:column; gap:2px; margin-top:10px; max-height:30vh; overflow:auto; }
 #dropOrca:empty { display:none; }
 #dropOrca button { justify-content:flex-start; background:none; border-color:transparent; font-size:13px; padding:5px 8px; }
 #dropOrca button:hover { background:rgba(255,255,255,.08); }
@@ -227,11 +227,13 @@ body.inOrca #intro { left:24px; width:430px; padding:24px 24px 20px; }
 #drop.plate #dropOrca { display:none; }
 body.inOrca #intro h2 { font-size:32px; }
 body.inOrca #homeSide { right:18px; top:18px; width:240px; }
-/* Narrow windows: the cards stack (open, then the plate, then examples and recent files) and the page scrolls */
+/* Narrow windows: the cards stack (open, then the plate, then examples and recent files), short enough that the examples
+   show without scrolling on most screens */
 @media (max-width:900px) {
   #drop { display:flex; flex-direction:column; gap:14px; overflow:auto; padding:16px 16px 0; }
   #intro, #homeSide, body.inOrca #intro, body.inOrca #homeSide { position:relative; left:auto; right:auto; top:auto; transform:none; width:auto; max-height:none; flex:none; }
-  #homeSide { margin-top:max(36vh, 220px); }
+  #intro .lede, #plateTag { display:none; }
+  #homeSide { margin-top:clamp(140px, 24vh, 300px); }
   #welcomeFoot { position:relative; margin:auto -16px 0; flex-direction:column; align-items:flex-start; gap:4px; }
   #welcomeFoot p { text-align:left; }
 }

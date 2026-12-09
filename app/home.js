@@ -120,11 +120,11 @@ export function createHome({ host, tag, avoid = () => ({ left: 0, right: 0, top:
     W = host.clientWidth || 1; H = host.clientHeight || 1;
     renderer.setSize(W, H, false);
     camera.aspect = W / H;
-    // Center the plate in the space the cards leave free, smaller when the cards leave little height (narrow windows,
-    // where they stack above and below it).
-    const a = avoid(), top = a.top || 0, bottom = a.bottom || 0;
-    const fx = (a.left + (W - a.right)) / 2, fy = (top + (H - bottom)) / 2 + H * 0.02;
-    camera.zoom = Math.min(1, Math.max(0.3, ((H - top - bottom) / H) * 1.2));
+    // Center the plate in the space the cards leave free, and smaller when that space is narrow (the cards beside it)
+    // or short (narrow windows, where they stack above and below it).
+    const a = avoid(), top = a.top || 0, bottom = a.bottom || 0, left = a.left || 0, right = a.right || 0;
+    const fx = (left + (W - right)) / 2, fy = (top + (H - bottom)) / 2 + H * 0.02;
+    camera.zoom = Math.min(1, Math.max(0.3, Math.min(((H - top - bottom) / H) * 1.2, (W - left - right) / H * 1.3)));
     camera.setViewOffset(W, H, W / 2 - fx, H / 2 - fy, W, H);
     camera.updateProjectionMatrix();
   }
