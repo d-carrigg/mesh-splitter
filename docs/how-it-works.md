@@ -74,7 +74,7 @@ No creases involved: each disconnected shell becomes a part, largest first, name
 
 - **Absorb tiny regions:** parts smaller than about 0.3% of the faces (pits, noise) are regrown from their neighbors.
 - **Snap to creases:** growing can leave a flap of one part lying on its neighbor's smooth surface, short of the crease where they actually meet. Near every boundary, faces are relabeled with a minimum cut (max-flow) where cutting along a concave crease is almost free and cutting across a smooth surface costs its length. The boundary slides onto the crease.
-- **Smooth the cut line:** part labels are per face, so a boundary is a zigzag of triangle edges. Each vertex near a boundary gets a weight per part, the weights are blurred along the surface, and the boundary is redrawn where the two strongest parts tie. Faces the new line crosses are split along it. The mesh gains vertices and faces, but the surface shape doesn't change.
+- **Smooth the cut line:** part labels are per face, so a boundary is a zigzag of triangle edges. Each vertex near a boundary gets a weight per part, the weights are blurred along the surface, and the boundary is redrawn where the two strongest parts tie. Faces the new line crosses are split along it. The mesh gains vertices and faces, but the surface shape doesn't change. A face with a seed on it stays whole and keeps its part.
 
 ## One core, three front ends
 
@@ -101,7 +101,7 @@ Every part can carry its own transform: scale, rotation and move, applied about 
 
 ### Joint frame
 
-Several features need a part's **joint**: where it was cut from its neighbor. The joint is the part's longest open boundary loop. From it:
+Several features need a part's **joint**: where it was cut from its neighbor. The joint is the cut toward the side of the model with the most closed volume (the body, not the hand). From it:
 
 - **J:** the loop's center.
 - **n:** its normal (the loop's orientation), pointing out of the part.
@@ -118,7 +118,7 @@ A part without a cut (a whole shell) has no joint.
 
 ### Rotate on joint
 
-[Rotate on joint](features/transforms.md#rotate-on-joint) ([#23](https://github.com/d-carrigg/mesh-splitter/pull/23)) shows one ring whose axis is **n**, centered on **J**. While you drag, only the twist about **n** is kept, and the part is rotated about **J** instead of its own center. Because the cut spins in its own plane around its own center, it stays on the neighbor's surface.
+[Rotate on joint](features/transforms.md#rotate-on-joint) ([#23](https://github.com/d-carrigg/mesh-splitter/pull/23)) shows rings centered on **J**: one about **n**, and on a free joint two more square to **n**, so the part can swing. The first lies along the model axis (X, Y or Z) most square to **n**, tilted just enough to be square to it, and the second is square to both. A hinge pin (round cuts, two pin heads facing out on either side of a lug, or a fork's two cuts on either side) keeps only the twist about the pin. The part is rotated about **J** instead of its own center. The twist spins the cut in its own plane around its own center, so it stays on the neighbor's surface. On the first turn over 1° the parts past the joint (those cut off from the body side) are set to move with the part they hang from. Parts that already move with the turned part count as one piece with it when finding the joint. A part whose heaviest side weighs less than half the part itself is a trunk. It turns on the side that reaches lower than it (a robot's legs). One that stands on nothing (a rocket body) turns about its middle on the model axes and carries every part it holds. Cuts that wrap the middle of a long part (a hand on a broom handle) make a grip: it twists about the part's long axis.
 
 ![Plain rotate vs. rotate on joint](features/img/rotate-on-joint.png)
 
