@@ -2552,6 +2552,7 @@ view.addEventListener("drop", (e) => { e.preventDefault(); homeDragging(false); 
 window.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT" && e.target.type !== "range") return;
   const k = e.key.toLowerCase();
+  if (HOME.mode && !((e.ctrlKey || e.metaKey) && k === "o")) return; // the home screen: only Open, nothing on the hidden model
   if (e.ctrlKey || e.metaKey) {
     if (k === "z" || k === "y") { e.preventDefault(); (k === "y" || e.shiftKey ? redo : undo)(); }
     else if (k === "o" && !document.body.classList.contains("inOrca")) { e.preventDefault(); $("fileIn").click(); }
@@ -4011,7 +4012,7 @@ if (ORCA.on) {
 // OrcaSlicer, when the plate has one model, that model opens by itself and the home screen shows it split, until the
 // user picks Start with this model (or opens something else).
 // The examples are every examples/<name>/<name>_parts.3mf, listed in examples/index.json next to the page
-// (examples/app_examples.mjs). The plugin ships none: its home screen is about the model on the plate.
+// (examples/app_examples.mjs).
 const HOME = { mode: null, ex: null, examples: [], data: {}, thumbs: {} };
 const exLabel = (n) => n.charAt(0).toUpperCase() + n.slice(1).replace(/[_-]+/g, " ");
 const homeView = createHome({
@@ -4135,7 +4136,7 @@ function renderChips() {
   }
   const n = HOME.mode === "intro" && HOME.loaded?.[HOME.ex];
   setHTML($("exOpen"), html`Open this example${n ? html` <span class="meta">· ${n} parts</span>` : ""}`);
-  $("exOpen").disabled = false;
+  $("exOpen").disabled = HOME.mode !== "intro" || !HOME.ex; // on the plate model, pick an example first
   if (HOME.mode) homeView.layout(); // the cards changed size: keep the plate in the space they leave
 }
 // A small picture of the open split, for the recent list
