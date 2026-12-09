@@ -13,7 +13,10 @@ Each folder has:
 - `<name>.stl`: the model.
 - `<name>.seeds.json`: seed points for the [command line](../docs/features/command-line.md#seeds-file) (robot and bear).
 - `<name>.split.json`: the finished session. Open the STL in the app, then **Open > Load session…**.
-- `<name>_parts.3mf`: the multi-part 3MF from **Export 3MF**, with transforms and heal applied.
+- `<name>_parts.3mf`: the multi-part 3MF from **Export 3MF**, with transforms and heal applied. The robot's is its CAD
+  parts instead (hips with the torso, shoulder balls with the arms), made by [make_robot_parts.mjs](make_robot_parts.mjs):
+  every face of `robot.stl` goes to the CAD body it lies on, then the app exports the parts. It is the app's home screen
+  example: `cd plugin && npm ci`, then `node examples/make_robot_parts.mjs`.
 
 ## Try them
 

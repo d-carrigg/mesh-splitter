@@ -39,7 +39,7 @@ const CASES = {
   "bear session": [[ex("bear/bear.stl"), "--session", ex("bear/bear.split.json"), "-o", out("bear_session.3mf"), "--merged", out("bear_session_merged.stl")]],
   "shells (bear and rocket side by side)": [[out("two_shells.stl"), "--shells", "-o", out("two_shells.3mf"), "--stl", out("two_shells_stl"), "--report", out("two_shells.json")]],
   "inside-out input (bear, flipped)": [[out("bear_inside_out.stl"), "--seeds", ex("bear/bear.seeds.json"), "-o", out("bear_inside_out.3mf")]],
-  "3MF input (robot parts)": [[ex("robot/robot_parts.3mf"), "--shells", "-o", out("robot_from3mf.3mf"), "--painted", out("robot_from3mf_painted.3mf")]],
+  "3MF input (robot parts)": [[ex("robot/robot_parts.3mf"), "--auto", "6", "-o", out("robot_from3mf.3mf"), "--painted", out("robot_from3mf_painted.3mf")]],
 };
 
 function hashPath(p) {
