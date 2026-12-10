@@ -35,7 +35,7 @@ When the model, put together, is too big for the bed, a switch at the bottom of 
 
 **Plates** shows each piece the way it prints.
 
-- Each piece lies on its largest flat face (a cut face, a flat base), or on the side that fits.
+- Each piece lies on its largest flat face (a cut face, a flat base), or on the side that fits. A part that would fit only standing on a thin edge, like a big flat plate, is cut so it can lie flat.
 - Pieces go on from the biggest down, 6 mm apart and 5 mm from the bed's edges. They stay clear of the X1's purge corner, and of the prime tower when a plate has more than one filament.
 - Dowels are pieces of their own.
 
@@ -58,9 +58,10 @@ The pieces are called "*name* 1" and "*name* 2", and the cut gets connectors siz
 
 Pieces of one cut part stay solid blocks when you edit them.
 
-- **Merge** joins pieces back into one when together they make one block, like two side by side. Pieces that only touch at an edge, or would make an L, don't merge, and the status bar says so.
+- **Merge** joins pieces back into one when together they make one block, like two side by side. Pieces that only touch at an edge, or would make an L, don't merge, and the status bar says so. A part that wasn't cut merges into a piece when it lies within that piece's cuts.
 - **Delete** on a piece merges it into a neighbor piece, so no material goes missing. Its connectors go with it.
 - Painting faces across a cut colors them but doesn't move the cut. Each piece keeps its shape. To join two pieces, merge them.
+- Paint a piece only onto another piece of the same part. To paint part of a piece a color of its own, paint before **Split to fit** or **Cut**.
 
 ## Printing the plates
 
