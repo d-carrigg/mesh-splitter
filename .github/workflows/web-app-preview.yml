@@ -1,23 +1,29 @@
 name: Web app preview
 
-# Deploys app/ from each pull request to its own Azure Static Web Apps preview environment and posts the link as a PR
-# comment, so the change can be tried in a browser without publishing the OrcaSlicer plugin. The preview is deleted
-# when the PR closes. The Free plan has 3 preview slots: when all 3 are in use the deploy fails, the comment says so,
-# and the check still passes. The preview never blocks a merge.
+# Deploys app/ to an Azure Static Web Apps preview environment and posts the link as a PR comment, so changes can be
+# tried in a browser without publishing the OrcaSlicer plugin. The Free plan has 3 preview slots: when all 3 are in use
+# the deploy fails, the comment says so, and the check still passes. The preview never blocks a merge.
 # Uses the same AZURE_STATIC_WEB_APPS_API_TOKEN secret as web-app.yml; without it (e.g. fork PRs) the job does nothing.
-# Runs for PRs that change app/ or this file, and always for the Release Please PR (branch release-please--*), which
-# only bumps versions but is the one place to try every merged feature together before the release goes live.
-# No `paths:` filter, because it would skip the Release Please PR: the `changes` job applies the filter instead.
+# - A PR that changes app/ or this file: its own preview, deleted when the PR closes.
+# - The Release Please PR (branch release-please--*): the one place to try every merged feature together before the
+#   release goes live. It gets the stable "release" preview, rebuilt from main after every Release Please run, because
+#   Release Please doesn't push to its PR when a merge adds nothing to the changelog (ci:, docs:, chore:), so PR events
+#   alone would leave it stale or missing. Release Please only changes version files and CHANGELOG.md, so main's app/
+#   is exactly what the release will publish. The "release" environment is kept between releases (one slot).
 on:
   pull_request:
     types: [opened, synchronize, reopened, closed]
+  workflow_run:
+    workflows: [Release Please]
+    types: [completed]
+  workflow_dispatch:
 
 permissions:
   contents: read
   pull-requests: write
 
 concurrency:
-  group: web-app-preview-${{ github.event.pull_request.number }}
+  group: web-app-preview-${{ github.event.pull_request.number || 'release' }}
   cancel-in-progress: true
 
 jobs:
@@ -25,22 +31,38 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      preview: ${{ steps.files.outputs.preview }}
+      preview: ${{ steps.pick.outputs.preview }}
+      pr: ${{ steps.pick.outputs.pr }}
+      sha: ${{ steps.pick.outputs.sha }}
+      environment: ${{ steps.pick.outputs.environment }}
     steps:
-      - name: Preview the Release Please PR, or a PR that changes app/ or this workflow
-        id: files
+      - name: Pick the PR to preview
+        id: pick
         uses: actions/github-script@v8
         with:
           script: |
+            const { owner, repo } = context.repo;
             const pr = context.payload.pull_request;
-            let preview = pr.head.ref.startsWith('release-please--');
-            if (!preview) {
-              const files = await github.paginate(github.rest.pulls.listFiles,
-                { owner: context.repo.owner, repo: context.repo.repo, pull_number: pr.number, per_page: 100 });
-              preview = files.some(f => [f.filename, f.previous_filename].some(n =>
+            if (pr) {
+              // A feature PR that changes app/ or this workflow. The Release Please PR is handled by the release preview.
+              const files = pr.head.ref.startsWith('release-please--') ? [] : await github.paginate(
+                github.rest.pulls.listFiles, { owner, repo, pull_number: pr.number, per_page: 100 });
+              const preview = files.some(f => [f.filename, f.previous_filename].some(n =>
                 n && (n.startsWith('app/') || n === '.github/workflows/web-app-preview.yml')));
+              core.setOutput('preview', String(preview));
+              core.setOutput('pr', String(pr.number));
+              core.setOutput('sha', pr.head.sha);
+              core.setOutput('environment', '');
+              return;
             }
-            core.setOutput('preview', String(preview));
+            // After a Release Please run (or by hand): preview main for the open Release Please PR, if there is one.
+            const open = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', base: 'main', per_page: 100 });
+            const release = open.find(p => p.head.ref.startsWith('release-please--'));
+            const { data: main } = await github.rest.repos.getBranch({ owner, repo, branch: 'main' });
+            core.setOutput('preview', String(Boolean(release)));
+            core.setOutput('pr', release ? String(release.number) : '');
+            core.setOutput('sha', main.commit.sha);
+            core.setOutput('environment', 'release');
 
   deploy:
     needs: changes
@@ -49,6 +71,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.changes.outputs.environment == 'release' && needs.changes.outputs.sha || '' }}
       - name: Add the example models the home screen shows
         run: node examples/app_examples.mjs app/examples
       - name: Deploy app/ to a preview environment
@@ -64,24 +88,30 @@ jobs:
           output_location: ""
           skip_app_build: true
           skip_api_build: true
+          deployment_environment: ${{ needs.changes.outputs.environment }}
       - name: Post or update the preview link comment
         continue-on-error: true
         uses: actions/github-script@v8
         env:
           URL: ${{ steps.swa.outputs.static_web_app_url }}
           OUTCOME: ${{ steps.swa.outcome }}
-          SHA: ${{ github.event.pull_request.head.sha }}
+          SHA: ${{ needs.changes.outputs.sha }}
+          PR: ${{ needs.changes.outputs.pr }}
+          RELEASE: ${{ needs.changes.outputs.environment == 'release' }}
         with:
           script: |
-            const { URL: url, OUTCOME: outcome, SHA: sha } = process.env;
+            const { URL: url, OUTCOME: outcome, SHA: sha, PR: pr, RELEASE: release } = process.env;
             if (outcome === 'success' && !url) return; // secret missing: nothing was deployed
             const marker = '<!-- web-app-preview -->';
             const body = url && outcome === 'success'
-              ? `${marker}\n**Web app preview:** ${url}\n\nBuilt from ${sha.slice(0, 7)}. Deleted when this PR closes.`
+              ? release === 'true'
+                ? `${marker}\n**Web app preview:** ${url}\n\nEvery merged feature in this release, built from main at ${sha.slice(0, 7)}. ` +
+                  `Rebuilt after each merge to main.`
+                : `${marker}\n**Web app preview:** ${url}\n\nBuilt from ${sha.slice(0, 7)}. Deleted when this PR closes.`
               : `${marker}\n**Web app preview:** not available for ${sha.slice(0, 7)}. The Free plan allows 3 previews at once, ` +
                 `so this usually means 3 other open PRs already have one. See the [run log](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}).`;
             const { owner, repo } = context.repo;
-            const issue_number = context.payload.pull_request.number;
+            const issue_number = Number(pr);
             const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
             const old = comments.find(c => c.body?.startsWith(marker));
             if (old) await github.rest.issues.updateComment({ owner, repo, comment_id: old.id, body });
@@ -89,7 +119,7 @@ jobs:
 
   close:
     needs: changes
-    if: github.event.action == 'closed' && needs.changes.outputs.preview == 'true'
+    if: github.event.action == 'closed' && needs.changes.outputs.preview == 'true' && needs.changes.outputs.environment == ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
