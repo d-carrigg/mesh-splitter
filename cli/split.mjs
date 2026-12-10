@@ -129,7 +129,7 @@ export function main(argv) {
     for (const i of r.left) console.error(`Warning: ${S.parts[i].name} still doesn't fit the bed: cut it with --cut`);
   }
 
-  const cnt = core.partCounts(S), used = S.parts.map((p, i) => [p, i]).filter(([, i]) => cnt[i] > 0);
+  const cnt = core.partCounts(S), used = S.parts.map((p, i) => [p, i]).filter(([p, i]) => cnt[i] > 0 || (i > 0 && p.solid));
   const auto = !o.seeds && !o.session;
   if (nFil) used.forEach(([p], j) => { p.filament = (j % nFil) + 1; });
   else if (auto && o.merge?.length) used.forEach(([p], j) => { p.filament = Math.min(j + 2, 16); }); // no gaps left by merged parts
@@ -165,7 +165,6 @@ function cut(S, spec, log) {
   if (i < 0) throw new Error(`--cut "${spec}": no part named "${m[1].trim()}" (parts: ${S.parts.slice(1).map((p) => p.name).join(", ")})`);
   const ax = "xyz".indexOf(m[2].toLowerCase()), n = [0, 0, 0]; n[ax] = 1;
   const pl = { n, d: +m[3] }, name = S.parts[i].name;
-  if (core.crossesSeam(S, i, pl)) throw new Error(`--cut "${spec}": the plane runs into a seam where ${name} meets another part, which would leave an uneven cut face. Move it clear of the seam`);
   const k = core.checkedCut(S, i, pl);
   if (k === -1) throw new Error(`--cut "${spec}": the plane misses ${name}`);
   if (k < 0) throw new Error(`--cut "${spec}": ${CUT_BAD}`);
@@ -205,8 +204,9 @@ function merge(S, spec) {
     return i;
   });
   const [keep, ...rest] = [...new Set(idx)], gone = new Set(rest);
+  if (!core.mergeSolids(S, [keep, ...rest])) throw new Error(`--merge "${spec}": those parts don't join into one closed part (merge pieces that share a whole cut face, or a part that lies within one piece's cuts)`);
   for (let f = 0; f < S.nF; f++) if (gone.has(S.labels[f])) S.labels[f] = keep;
-  for (const i of gone) S.parts[i].seeds = [];
+  for (const i of gone) { S.parts[i].seeds = []; delete S.parts[i].solid; }
   if (S.parts.some((p, j) => j !== keep && !gone.has(j) && p.name === name)) throw new Error(`--merge "${spec}": another part is already called "${name}"`);
   S.parts[keep].name = name;
   if (gone.has(S.active)) S.active = keep;

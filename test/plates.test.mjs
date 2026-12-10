@@ -145,19 +145,89 @@ test("project settings repeat the one filament for every slot the pieces use", (
   assert.equal(s.layer_height, "0.2");
 });
 
-test("a cut never loses material: one whose cut faces can't be made right is undone", () => {
-  // a ring cut into a top and a bottom half, then across through that cut
+test("a ring cut both ways and a 3 x 3 grid come apart into closed pieces that add up to the whole", () => {
+  const solidOK = (S) => { // every piece closed, and together the same volume as the whole
+    let t = 0;
+    for (let i = 1; i < S.parts.length; i++) {
+      const v = core.closedPart(S, i), w = core.weld(v, core.soupIndex(v)), e = new Map();
+      for (let f = 0; f < w.tri.length; f += 3) for (let c = 0; c < 3; c++) { const k = `${w.tri[f+c]},${w.tri[f+(c+1)%3]}`; e.set(k, (e.get(k) || 0) + 1); }
+      for (const [k, n] of e) { const [a, b] = k.split(","); assert.equal(e.get(`${b},${a}`) || 0, n, `${S.parts[i].name} is closed`); }
+      t += core.soupVolume(v);
+    }
+    return t;
+  };
+  const part = (soup, name) => { const S = core.newSplit(name, { pos: soup, tri: core.soupIndex(soup), source: { type: "stl" } }); S.labels.fill(1); S.parts.push(core.newPart(S, { name })); return S; };
+  // a ring cut in half across its hole, then cut twice more
   const R = 120, r = 25, nu = 48, nv = 16, out = [];
   const P = (i, j) => { const u = 2 * Math.PI * i / nu, v = 2 * Math.PI * j / nv; return [(R + r * Math.cos(v)) * Math.cos(u), (R + r * Math.cos(v)) * Math.sin(u), r * Math.sin(v)]; };
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) out.push(...P(i, j), ...P(i + 1, j), ...P(i + 1, j + 1), ...P(i, j), ...P(i + 1, j + 1), ...P(i, j + 1));
-  const soup = Float32Array.from(out), S = core.newSplit("ring", { pos: soup, tri: core.soupIndex(soup), source: { type: "stl" } });
-  S.labels.fill(1); S.parts.push(core.newPart(S, { name: "Ring" }));
-  const total = () => { let t = 0; for (let i = 1; i < S.parts.length; i++) if (core.partCounts(S)[i]) t += core.soupVolume(core.closedPart(S, i)); return t; };
-  const v0 = total();
-  assert.ok(core.checkedCut(S, 1, { n: [0, 0, 1], d: 0.5 }) > 0);
-  for (const [i, pl] of [[1, { n: [1, 0, 0], d: 7 }], [2, { n: [1, 0, 0], d: -5 }], [1, { n: [0, 1, 0], d: 4 }]]) {
-    const nF = S.nF, k = core.checkedCut(S, i, pl);
-    if (k < 0) assert.equal(S.nF, nF, "a refused cut leaves the mesh as it was");
-    assert.ok(Math.abs(total() - v0) < v0 * 1e-4, `volume ${total()} vs ${v0}`);
+  const ring = part(Float32Array.from(out), "Ring"), v0 = solidOK(ring);
+  for (const [i, pl] of [[1, { n: [0, 0, 1], d: 0.5 }], [1, { n: [1, 0, 0], d: 7 }], [2, { n: [1, 0, 0], d: -5 }], [1, { n: [0, 1, 0], d: 4 }]]) assert.ok(core.checkedCut(ring, i, pl) > 0);
+  assert.equal(ring.parts.length - 1, 5);
+  assert.ok(Math.abs(solidOK(ring) - v0) < v0 * 1e-4);
+  // a 300 x 300 x 20 mm slab cut in thirds both ways, so the middle piece has cut faces on all four sides
+  const p = [[0, 0, 0], [300, 0, 0], [300, 300, 0], [0, 300, 0], [0, 0, 20], [300, 0, 20], [300, 300, 20], [0, 300, 20]];
+  const F = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
+  const slab = part(Float32Array.from(F.flatMap((t) => t.flatMap((k) => p[k]))), "Slab");
+  assert.ok(core.checkedCut(slab, 1, { n: [1, 0, 0], d: 100 }) > 0);
+  assert.ok(core.checkedCut(slab, 2, { n: [1, 0, 0], d: 200 }) > 0);
+  for (const i of [1, 2, 3]) { assert.ok(core.checkedCut(slab, i, { n: [0, 1, 0], d: 100 }) > 0); }
+  for (const i of [4, 5, 6]) assert.ok(core.checkedCut(slab, i, { n: [0, 1, 0], d: 200 }) > 0);
+  assert.equal(slab.parts.length - 1, 9);
+  assert.ok(Math.abs(solidOK(slab) - 300 * 300 * 20) < 1);
+  // two pieces side by side merge into one closed piece; two that only meet at a corner don't
+  assert.equal(core.mergeSolids(slab, [1, 9]), false);
+  const right = slab.parts.findIndex((q, j) => j > 0 && j !== 2 && q.solid.hs.length === slab.parts[2].solid.hs.length && core.mergeSolids(slab, [2, j]));
+  for (let f = 0; f < slab.nF; f++) if (slab.labels[f] === right) slab.labels[f] = 2;
+  delete slab.parts[right].solid; core.dropEmptyParts(slab);
+  assert.equal(slab.parts.length - 1, 8);
+  assert.ok(Math.abs(solidOK(slab) - 300 * 300 * 20) < 1);
+  // a block too big all three ways: Split to fit makes 27 pieces, the middle one inside with no faces of its own
+  const cube = part(Float32Array.from(F.flatMap((t) => t.flatMap((k) => p[k].map((x) => x * 2))).map((x, k) => (k % 3 === 2 ? x * 15 : x))), "Block");
+  assert.equal(core.splitToFit(cube).left.length, 0);
+  assert.equal(cube.parts.length - 1, 27);
+  assert.equal(core.partCounts(cube).filter((n, j) => j > 0 && n === 0).length, 1);
+  assert.ok(Math.abs(solidOK(cube) - 600 * 600 * 600) < 10);
+});
+
+test("a cut face whose holes touch each other or the outline at a corner fills exactly", async () => {
+  const { capPlane } = await import("../app/solid.js");
+  // random sets of grid cells: their outlines touch diagonally, where cells meet at one corner
+  let s = 1; const R = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff), n = 8;
+  for (let t = 0; t < 200; t++) {
+    const on = Array.from({ length: n }, () => Array.from({ length: n }, () => R() < 0.55));
+    const has = (x, y) => x >= 0 && y >= 0 && x < n && y < n && on[x][y], id = (x, y) => y * (n + 1) + x, P = [], E = [];
+    for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) P.push(x * 1.7 + 0.13, y * 1.3 - 0.4, 2);
+    let cells = 0;
+    for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) if (on[x][y]) { cells++;
+      if (!has(x, y - 1)) E.push([id(x, y), id(x + 1, y)]); if (!has(x + 1, y)) E.push([id(x + 1, y), id(x + 1, y + 1)]);
+      if (!has(x, y + 1)) E.push([id(x + 1, y + 1), id(x, y + 1)]); if (!has(x - 1, y)) E.push([id(x, y + 1), id(x, y)]); }
+    const out = capPlane(P, E, [0, 0, 1]);
+    assert.ok(out, `trial ${t} filled`);
+    let A = 0; const c = new Map(), add = (a, b) => c.set(`${a},${b}`, (c.get(`${a},${b}`) || 0) + 1);
+    for (const [a, b, d] of out) { A += ((P[3*b] - P[3*a]) * (P[3*d+1] - P[3*a+1]) - (P[3*b+1] - P[3*a+1]) * (P[3*d] - P[3*a])) / 2; add(a, b); add(b, d); add(d, a); }
+    for (const [a, b] of E) add(b, a);
+    assert.ok(Math.abs(A - cells * 1.7 * 1.3) < 1e-6, `trial ${t} area`);
+    for (const [k, m] of c) { const [a, b] = k.split(","); assert.equal(c.get(`${b},${a}`) || 0, m, `trial ${t} edge ${k} paired`); }
   }
+});
+
+test("a big mesh cuts without crashing, and Split to fit gets past planes that can't be cut", () => {
+  const snow = core.parseSTL(fs.readFileSync(new URL("../examples/snowman/snowman.stl", import.meta.url)));
+  const T = core.newSplit("snowman", { pos: snow, tri: core.soupIndex(snow), source: { type: "stl" } });
+  T.labels.fill(1); T.parts.push(core.newPart(T, { name: "Snowman" }));
+  assert.ok(T.nF > 40000);
+  assert.ok(core.checkedCut(T, 1, { n: [0, 0, 1], d: (T.G.bbox[2] + T.G.bbox[5]) / 2 }) > 1);
+  // a 600 mm rocket painted in two halves with a wavy seam along its length: many planes across a piece fold over
+  const soup = core.parseSTL(fs.readFileSync(new URL("../examples/rocket/rocket.stl", import.meta.url)));
+  let z0 = Infinity, z1 = -Infinity; for (let k = 2; k < soup.length; k += 3) { z0 = Math.min(z0, soup[k]); z1 = Math.max(z1, soup[k]); }
+  for (let k = 0; k < soup.length; k++) soup[k] *= k % 3 === 2 ? 600 / (z1 - z0) : 2.5;
+  const R = core.newSplit("rocket", { pos: soup, tri: core.soupIndex(soup), source: { type: "stl" } });
+  R.labels.fill(1); R.parts.push(core.newPart(R, { name: "Left" }), core.newPart(R, { name: "Right" }));
+  for (let f = 0; f < R.nF; f++) { const c = [0, 1, 2].map((ax) => [0, 1, 2].reduce((s, e) => s + R.pos[3*R.tri[3*f+e]+ax], 0) / 3); if (c[0] > 10 * Math.sin(c[2] / 15)) R.labels[f] = 2; }
+  const before = [1, 2].reduce((t, j) => t + core.soupVolume(core.closedPart(R, j)), 0);
+  const r = splitToFit(R);
+  assert.deepEqual(r.left, []);
+  let after = 0; for (let j = 1; j < R.parts.length; j++) after += core.soupVolume(core.closedPart(R, j));
+  assert.ok(Math.abs(after - before) < 1e-6 * before);
 });

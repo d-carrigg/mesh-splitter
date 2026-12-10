@@ -21,7 +21,7 @@ When a part fits the bed no way (standing, lying down or turned), a bar at the t
 One click does four things:
 
 - It puts **Print as** on **Parts**, so each part prints on its own.
-- It cuts each part that's too big across its longest side, where it's narrowest (a neck or a waist) but still wide enough for a pin, and never closer than 15 mm to an end. A part that fits stays whole, so the model's own seams come first. A part too big both ways, like a wide slab, gets cut both ways into even pieces.
+- It cuts each part that's too big across its longest side, where it's narrowest (a neck or a waist) but still wide enough for a pin, and never closer than 15 mm to an end. A part that fits stays whole, so the model's own seams come first. A part too big both ways, like a wide slab or a big ring, gets cut both ways into even pieces. A part too big all three ways, like a big block, gets cut three ways. Every piece is solid, even the middle of a block cut in 27, which has no outside surface of its own, and the pieces add up to the whole part.
 - It adds connectors to every seam that has none ([how they're sized](editing-parts.md#connectors)). A flat cut gets dowels, since both pieces print lying on it.
 - It shows the pieces on plates.
 
@@ -35,7 +35,7 @@ When the model, put together, is too big for the bed, a switch at the bottom of 
 
 **Plates** shows each piece the way it prints.
 
-- Each piece lies on its largest flat face (a cut face, a flat base), or on the side that fits.
+- Each piece lies on its largest flat face (a cut face, a flat base), or on the side that fits. A part that would fit only standing on a thin edge, like a big flat plate, is cut so it can lie flat.
 - Pieces go on from the biggest down, 6 mm apart and 5 mm from the bed's edges. They stay clear of the X1's purge corner, and of the prime tower when a plate has more than one filament.
 - Dowels are pieces of their own.
 
@@ -54,7 +54,14 @@ Cut a part in two yourself, for example to make a piece smaller or to cut where 
 3. Pick **X**, **Y** or **Z**. The plane goes across that direction. Drag the slider, or type a position in mm.
 4. Click **Cut**.
 
-The pieces are called "*name* 1" and "*name* 2", and the cut gets connectors sized to it. A plane can run between two seams (an arm, from the shoulder to the hand) and across an earlier flat cut. A plane that runs into a curved seam, where the part meets another part, turns red and **Cut** is off, because that cut would leave an uneven cut face. Move it clear of the seam. To move a cut, **Undo** and cut again.
+The pieces are called "*name* 1" and "*name* 2", and the cut gets connectors sized to it. A plane can run anywhere across the part, across its seams and earlier cuts too. A seam the plane runs across, where the part meets another part, loses its connector, and the status bar says so. To move a cut, **Undo** and cut again.
+
+Pieces of one cut part stay solid blocks when you edit them.
+
+- **Merge** joins pieces back into one when together they make one block, like two side by side. Pieces that only touch at an edge, or would make an L, don't merge, and the status bar says so. A part that wasn't cut merges into a piece when it lies within that piece's cuts.
+- **Delete** on a piece merges it into a neighbor piece, so no material goes missing. Its connectors go with it.
+- Painting faces across a cut colors them but doesn't move the cut. Each piece keeps its shape. To join two pieces, merge them.
+- Paint a piece only onto another piece of the same part. To paint part of a piece a color of its own, paint before **Split to fit** or **Cut**.
 
 ## Printing the plates
 
