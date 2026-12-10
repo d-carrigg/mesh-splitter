@@ -171,10 +171,17 @@ function splitShells() {
   afterEdit(`Split into ${S.parts.length - 1} shell part(s)`);
 }
 
+// Moving faces between parts a and b would change a cut piece's solid: one is a piece and the other isn't a piece of
+// the same cut part. Pieces' faces only color them, so paint pieces onto each other, or paint before cutting.
+const leavesSolid = (a, b) => { const p = S.parts[a]?.solid, q = S.parts[b]?.solid; return (!!p || !!q) && p?.fam !== q?.fam; };
+const PAINT_PIECE = "A cut piece keeps its shape: paint it only onto another piece of the same part. To color part of a piece, paint before Split to fit or Cut (Undo the cut first).";
+let paintBlocked = false;
+
 // Flood within the clicked face's part, stopping at concave creases sharper than the angle.
 function fillFrom(f0) {
   const G = S.G, from = S.labels[f0], T = +$("fillAng").value;
   let to = S.active;
+  if (to === from ? !!S.parts[from]?.solid : leavesSolid(from, to)) { status(PAINT_PIECE); return; }
   pushUndo();
   if (to === from) { S.parts.push(newPart()); to = S.parts.length - 1; S.active = to; }
   const seen = new Uint8Array(S.nF), stack = [f0]; seen[f0] = 1; let n = 0;
@@ -188,7 +195,7 @@ function fillFrom(f0) {
     }
   }
   dropEmptyParts();
-  afterEdit(`Filled ${n.toLocaleString()} faces into ${S.parts[S.active].name}`);
+  afterEdit(`Filled ${n.toLocaleString()} faces into ${S.parts[S.active].name}` + (paintedAcross() ? ". Painting across a cut colors the faces but doesn't move the cut." : ""));
 }
 
 // Brush: faces connected to the hit face whose centroid is within r of the hit point.
@@ -197,7 +204,7 @@ function brushAt(f0, p, to) {
   let changed = false;
   while (stack.length) {
     const f = stack.pop();
-    if (S.labels[f] !== to) { S.labels[f] = to; changed = true; }
+    if (S.labels[f] !== to) { if (leavesSolid(S.labels[f], to)) paintBlocked = true; else { S.labels[f] = to; changed = true; } }
     for (let k = G.adjS[f]; k < G.adjS[f + 1]; k++) {
       const g = G.adjN[k]; if (seen.has(g)) continue; seen.add(g);
       const dx = G.cen[3*g]-p.x, dy = G.cen[3*g+1]-p.y, dz = G.cen[3*g+2]-p.z;
@@ -486,13 +493,17 @@ function applyXf() {
 // cut are skipped: they always touch at the cut (heal joint handles those).
 let hits = [], hitTimer = 0, nbCache = { key: null, set: null };
 function neighborPairs() {
-  const key = `${S.nF}|${fullHash()}`;
+  const key = `${S.nF}|${fullHash()}|${JSON.stringify(S.parts.map((p) => p.solid || 0))}`;
   if (nbCache.key === key) return nbCache.set;
-  const first = new Int32Array(S.nV).fill(-1), set = new Set();
+  const at = Array.from({ length: S.nV }, () => null), set = new Set(), pair = (a, b) => set.add(Math.min(a, b) + "|" + Math.max(a, b));
   for (let f = 0; f < S.nF; f++) for (let c = 0; c < 3; c++) {
     const v = S.tri[3*f+c], l = S.labels[f];
-    if (first[v] < 0) first[v] = l; else if (first[v] !== l) set.add(Math.min(l, first[v]) + "|" + Math.max(l, first[v]));
+    if (!at[v]) at[v] = [l]; else if (!at[v].includes(l)) { for (const o of at[v]) pair(o, l); at[v].push(l); }
   }
+  // pieces of one cut part meet on their cut faces, which share no vertices (a piece inside the model has no faces)
+  S.parts.forEach((p, a) => S.parts.forEach((q, b) => {
+    if (b > a && p.solid && q.solid?.fam === p.solid.fam && p.solid.hs.some((h) => q.solid.hs.some((g) => samePlane(h, g)))) pair(a, b);
+  }));
   nbCache = { key, set }; return set;
 }
 // opts.only: check only pairs with a part in this set; opts.gap: also count parts closer than gap mm;
@@ -2225,7 +2236,7 @@ canvas.addEventListener("pointerdown", (ev) => {
   if (S.tool === "brush" && !ev.ctrlKey && !placing) {
     const h = hit(ev);
     if (h) {
-      controls.enabled = false; painting = true; pushUndo();
+      controls.enabled = false; painting = true; paintBlocked = false; pushUndo();
       if (brushAt(h.face, h.point, ev.shiftKey ? 0 : S.active)) updateColors();
     }
   }
@@ -2247,7 +2258,7 @@ window.addEventListener("pointerup", (ev) => {
     if (still && ev.target === canvas && !placing && !platesView) openCtx(ev);
     return;
   }
-  if (painting) { painting = false; controls.enabled = true; dropEmptyParts(); afterEdit(paintedAcross() ? "Painting across a cut colors the faces but doesn't move the cut: each piece keeps its shape. To join two pieces, merge them." : undefined); }
+  if (painting) { painting = false; controls.enabled = true; dropEmptyParts(); afterEdit(paintBlocked ? PAINT_PIECE : paintedAcross() ? "Painting across a cut colors the faces but doesn't move the cut: each piece keeps its shape. To join two pieces, merge them." : undefined); }
   if (!down || ev.button !== 0) return;
   const moved = Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 4; down = null;
   if (moved || ev.target !== canvas) return;
@@ -2358,7 +2369,7 @@ function refreshUI() {
     setHTML(tr, html`<td><span class="sw" style="background:${p.color}"></span></td>
       <td class="nm">${p.name}</td>
       <td class="fcol" title="Filament slot"><span class="fil" style="background:${filColor(p.filament)}">${p.filament}</span></td>
-      <td class="n">${cnt[i].toLocaleString()}${p.seeds.length ? html` · ${p.seeds.length}●` : ""}</td>
+      <td class="n" title="${!cnt[i] && p.solid ? "Inside the model: no outside surface" : ""}">${!cnt[i] && p.solid ? "inside" : cnt[i].toLocaleString()}${p.seeds.length ? html` · ${p.seeds.length}●` : ""}</td>
       <td class="pins${pins[i]?.bad ? " bad" : ""}" title="${pins[i] ? html`${plural(pins[i].n, "connector")}${pins[i].bad ? html`, ${pins[i].bad} that ${pins[i].bad > 1 ? "don't" : "doesn't"} fit` : ""}` : ""}">${pins[i] ? html`${icon("pin")}${pins[i].n}` : ""}</td>
       <td><button class="eye" title="${p.visible ? "Hide" : "Show"}">${icon(p.visible ? "eye" : "eyeOff")}</button></td>`);
     tr.onclick = (ev) => {
@@ -2573,7 +2584,7 @@ function mergeSelected() {
   mergeSel.clear();
   if (!idx.length || S.active <= 0) return;
   const snap = snapshot();
-  if (!core.mergeSolids(S, [S.active, ...idx])) return status("Those pieces don't join into one closed part. Merge pieces that share a whole cut face.");
+  if (!core.mergeSolids(S, [S.active, ...idx])) return status("Those parts don't join into one closed part. Merge pieces that share a whole cut face, or a part that lies within one piece's cuts.");
   pushUndo(snap);
   const set = new Set(idx);
   for (let f = 0; f < S.nF; f++) if (set.has(S.labels[f])) S.labels[f] = S.active;
@@ -3011,7 +3022,7 @@ function showXfDims() {
   if (!S.G || !mesh || i <= 0) { info.hidden = true; return; }
   const b = partWorldBox(i), p = S.parts[i];
   const dims = isFinite(b[0]) ? `${(b[3]-b[0]).toFixed(1)} × ${(b[4]-b[1]).toFixed(1)} × ${(b[5]-b[2]).toFixed(1)} mm` : "no faces";
-  setHTML(info, html`Part name: ${p.name}<br>Size: ${dims}<br>Triangles: ${partCounts()[i].toLocaleString()}${S.printAs === "one" ? "" : html` · Filament ${p.filament}`}`);
+  setHTML(info, html`Part name: ${p.name}<br>Size: ${dims}<br>${!partCounts()[i] && p.solid ? "Inside the model (no outside surface)" : html`Triangles: ${partCounts()[i].toLocaleString()}`}${S.printAs === "one" ? "" : html` · Filament ${p.filament}`}`);
   info.hidden = false;
 }
 $("xfPanel").addEventListener("focusin", () => { if (S.G) xfSnap = snapshot(); });
@@ -3284,10 +3295,11 @@ function drawPartLinks() {
     let k = 0; while (lanes[k]?.some(([y1, y2]) => l.y1 <= y2 && y1 <= l.y2)) k++;
     (lanes[k] ||= []).push([l.y1, l.y2]); l.lane = k;
   }
-  const gut = Math.max(12, 8 + 4 * lanes.length), hi = new Set(linkHover > 0 ? [linkHover] : selected());
+  // lanes squeeze closer past 8 so the names keep their room (Split to fit can link a hundred pieces)
+  const gap = Math.min(4, 32 / Math.max(1, lanes.length)), gut = Math.max(12, 8 + gap * lanes.length), hi = new Set(linkHover > 0 ? [linkHover] : selected());
   wrap.style.setProperty("--gut", `${gut}px`);
   svg.setAttribute("width", gut); svg.setAttribute("height", wrap.offsetHeight);
-  setHTML(svg, html`${links.map((l) => { const x = gut - 5 - 4 * l.lane, xe = gut - 1;
+  setHTML(svg, html`${links.map((l) => { const x = gut - 5 - gap * l.lane, xe = gut - 1;
     return html`<path class="${l.bad ? "bad" : ""}${hi.has(l.a) || hi.has(l.b) ? " hi" : ""}" d="M${xe} ${l.y1}H${x}V${l.y2}H${xe}"/>`; })}`);
 }
 function refreshConnUI() {

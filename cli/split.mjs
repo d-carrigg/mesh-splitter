@@ -204,7 +204,7 @@ function merge(S, spec) {
     return i;
   });
   const [keep, ...rest] = [...new Set(idx)], gone = new Set(rest);
-  if (!core.mergeSolids(S, [keep, ...rest])) throw new Error(`--merge "${spec}": those pieces don't join into one closed part (merge pieces that share a whole cut face)`);
+  if (!core.mergeSolids(S, [keep, ...rest])) throw new Error(`--merge "${spec}": those parts don't join into one closed part (merge pieces that share a whole cut face, or a part that lies within one piece's cuts)`);
   for (let f = 0; f < S.nF; f++) if (gone.has(S.labels[f])) S.labels[f] = keep;
   for (const i of gone) { S.parts[i].seeds = []; delete S.parts[i].solid; }
   if (S.parts.some((p, j) => j !== keep && !gone.has(j) && p.name === name)) throw new Error(`--merge "${spec}": another part is already called "${name}"`);

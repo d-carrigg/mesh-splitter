@@ -122,13 +122,14 @@ export function checkedCut(S, i, pl, opts = {}) {
 // Gives part ids[0] the solid of parts ids joined into one, before their faces are relabeled. Two pieces of one solid
 // join into the region inside each cut of one that the other also lies inside, when that region holds exactly the two
 // of them and no other piece. Returns false when the parts can't make one closed piece that way: pieces that only touch
-// at an edge or make an L, or a piece and a part that isn't of its solid. Parts that aren't pieces always join.
+// at an edge or make an L, pieces of two cut parts, or a part that isn't a piece and reaches past the pieces' cuts.
+// Parts that aren't pieces always join each other.
 export function mergeSolids(S, ids) {
-  const sol = ids.map((j) => S.parts[j]?.solid);
-  if (!sol.some(Boolean)) return true;
-  if (!sol.every((q) => q && q.fam === sol[0].fam)) return false;
+  const pc = ids.filter((j) => S.parts[j]?.solid), plain = ids.filter((j) => !S.parts[j]?.solid), sol = pc.map((j) => S.parts[j].solid);
+  if (!pc.length) return true;
+  if (!sol.every((q) => q.fam === sol[0].fam)) return false;
   const fam = sol[0].fam, others = S.parts.map((_, j) => j).filter((j) => j > 0 && !ids.includes(j) && S.parts[j]?.solid?.fam === fam);
-  const cache = new Map(), vol = (hs) => { const v = solidPiece(S, ids[0], cache, { hs }); return v ? soupVolume(v) : 0; };
+  const cache = new Map(), vol = (hs) => { const v = solidPiece(S, pc[0], cache, { hs }); return v ? soupVolume(v) : 0; };
   const same = (g, h) => g.s === h.s && Math.abs(g.d - h.d) < 1e-6 && g.n.every((x, c) => Math.abs(x - h.n[c]) < 1e-9);
   const none = (hs, of) => vol(hs) <= Math.max(0.5, 1e-5 * of); // no material where hs all hold
   const within = (A, h) => none([...A.hs, { ...h, s: -h.s }], A.v); // A lies on h's kept side
@@ -148,6 +149,13 @@ export function mergeSolids(S, ids) {
     }
   }
   if (L.length > 1) return false;
+  // a part that isn't a piece (one painted beside it) joins when it lies inside the piece's cuts: its faces then go
+  // into the cut part's solid, in this piece only
+  const E = 10 * eps(S.pos);
+  for (const j of plain) {
+    const v = closedPart(S, j); if (!v) return false;
+    for (let k = 0; k < v.length; k += 3) for (const { n, d, s: g } of L[0].hs) if (g * (n[0] * v[k] + n[1] * v[k+1] + n[2] * v[k+2] - d) < -E) return false;
+  }
   if (L[0].hs.length) S.parts[ids[0]].solid = { fam, hs: L[0].hs }; else delete S.parts[ids[0]].solid; // the whole part again
   return true;
 }
@@ -435,7 +443,8 @@ function partPoints(S, i, M) {
 // flat cut face is found from its section outline.
 export function partFits(S, i, bed = X1_BED, M = null) {
   const v = partPoints(S, i, M); if (!v.length) return true;
-  for (const R of TURNS) if (fitsIn(footprint(v, R), bed)) return true;
+  // a pose it would tip over in (a slab standing on a thin edge) doesn't count: such a part is cut to lie flat
+  for (const R of TURNS) { const f = footprint(v, R); if (fitsIn(f, bed) && f.h <= 8 * Math.min(f.w, f.d)) return true; }
   return false;
 }
 // The smallest distance from the inside of an outline to its edge, roughly: 2 x area / length (exact for a circle).
