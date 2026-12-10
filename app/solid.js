@@ -263,13 +263,15 @@ function earClip(idx, X, Y, out) {
   for (let k = 0; k < m; k++) { const key = `${x[k]},${y[k]}`; if (seen.has(key)) { twice[k] = 1; twice[seen.get(key)] = 1; } else seen.set(key, k); }
   const G = Math.max(1, Math.ceil(Math.sqrt(m / 2))), gw = (x1 - x0) / G || 1, gh = (y1 - y0) / G || 1;
   const cx = (v) => Math.min(G - 1, Math.max(0, Math.floor((v - x0) / gw))), cy = (v) => Math.min(G - 1, Math.max(0, Math.floor((v - y0) / gh)));
-  const grid = Array.from({ length: G * G }, () => new Set()), inGrid = new Uint8Array(m);
+  const grid = Array.from({ length: G * G }, () => new Set()), inGrid = new Uint8Array(m); let nGrid = 0;
   const mark = (k) => {
-    const want = alive[k] && (twice[k] || cr(prev[k], k, next[k]) <= eps), g = cy(y[k]) * G + cx(x[k]);
-    if (want && !inGrid[k]) { grid[g].add(k); inGrid[k] = 1; } else if (!want && inGrid[k]) { grid[g].delete(k); inGrid[k] = 0; }
+    const want = alive[k] && (twice[k] || cr(prev[k], k, next[k]) <= Math.min(eps, 1e-9 * Math.hypot(x[prev[k]] - x[k], y[prev[k]] - y[k]) * Math.hypot(x[next[k]] - x[k], y[next[k]] - y[k]))), g = cy(y[k]) * G + cx(x[k]);
+    if (want && !inGrid[k]) { grid[g].add(k); inGrid[k] = 1; nGrid++; } else if (!want && inGrid[k]) { grid[g].delete(k); inGrid[k] = 0; nGrid--; }
   };
+  // only corners that aren't convex can lie in an ear (a fine curve's corners, nearly straight, are convex)
   for (let k = 0; k < m; k++) mark(k);
   const blocked = (a, b, c) => {
+    if (!nGrid) return false;
     const gx0 = cx(Math.min(x[a], x[b], x[c])), gx1 = cx(Math.max(x[a], x[b], x[c])), gy0 = cy(Math.min(y[a], y[b], y[c])), gy1 = cy(Math.max(y[a], y[b], y[c]));
     for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) for (const p of grid[gy * G + gx]) {
       // another pass through a corner: blocked if an edge leaves it into the triangle
