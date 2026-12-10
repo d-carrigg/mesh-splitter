@@ -21,7 +21,7 @@ When a part fits the bed no way (standing, lying down or turned), a bar at the t
 One click does four things:
 
 - It puts **Print as** on **Parts**, so each part prints on its own.
-- It cuts each part that's too big across its longest side, where it's narrowest (a neck or a waist) but still wide enough for a pin, and never closer than 15 mm to an end. A part that fits stays whole, so the model's own seams come first. A part too big both ways, like a wide slab or a big ring, gets cut both ways into even pieces. Every piece is solid, even the middle of a slab cut in nine, and the pieces add up to the whole part.
+- It cuts each part that's too big across its longest side, where it's narrowest (a neck or a waist) but still wide enough for a pin, and never closer than 15 mm to an end. A part that fits stays whole, so the model's own seams come first. A part too big both ways, like a wide slab or a big ring, gets cut both ways into even pieces. A part too big all three ways, like a big block, gets cut three ways. Every piece is solid, even the middle of a block cut in 27, which has no outside surface of its own, and the pieces add up to the whole part.
 - It adds connectors to every seam that has none ([how they're sized](editing-parts.md#connectors)). A flat cut gets dowels, since both pieces print lying on it.
 - It shows the pieces on plates.
 
@@ -39,7 +39,7 @@ When the model, put together, is too big for the bed, a switch at the bottom of 
 - Pieces go on from the biggest down, 6 mm apart and 5 mm from the bed's edges. They stay clear of the X1's purge corner, and of the prime tower when a plate has more than one filament.
 - Dowels are pieces of their own.
 
-No piece is ever left out. If one fits the bed no way, the switch counts it as too big. Exporting and **Send to Orca** then stop and name it, so you can cut it first. This happens to a block too big in all three directions. Its middle piece would have no outside surface, so the pieces around it stay too big.
+No piece is ever left out. If one fits the bed no way, the switch counts it as too big. Exporting and **Send to Orca** then stop and name it, so you can cut it first.
 
 The view is for looking. Editing switches back to **Model**.
 
@@ -55,6 +55,12 @@ Cut a part in two yourself, for example to make a piece smaller or to cut where 
 4. Click **Cut**.
 
 The pieces are called "*name* 1" and "*name* 2", and the cut gets connectors sized to it. A plane can run anywhere across the part, across its seams and earlier cuts too. A seam the plane runs across, where the part meets another part, loses its connector, and the status bar says so. To move a cut, **Undo** and cut again.
+
+Pieces of one cut part stay solid blocks when you edit them.
+
+- **Merge** joins pieces back into one when together they make one block, like two side by side. Pieces that only touch at an edge, or would make an L, don't merge, and the status bar says so.
+- **Delete** on a piece merges it into a neighbor piece, so no material goes missing. Its connectors go with it.
+- Painting faces across a cut colors them but doesn't move the cut. Each piece keeps its shape. To join two pieces, merge them.
 
 ## Printing the plates
 
