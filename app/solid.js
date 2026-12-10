@@ -4,7 +4,7 @@
 // A half-space is { n: [x, y, z] (unit), d, s: 1 | -1 }: the points p with s * (n·p - d) >= 0.
 import { weld, soupIndex } from "./mesh.js";
 
-const EPS = 1e-4; // mm: a point this close to a plane is on it
+const EPS0 = 1e-4; // mm: a point this close to a plane is on it, or more far out, where float32 steps are bigger
 
 // Clips closed triangle soup v (flat xyz) to half-space h and closes it over the plane. Returns a closed soup, or
 // null when nothing is left or the cut faces can't be made (the solid wasn't closed where the plane meets it).
@@ -13,6 +13,8 @@ const EPS = 1e-4; // mm: a point this close to a plane is on it
 // cut face's outlines and holes, each [[x, y, z], ...].
 export function clipSoup(v, h, opt = {}) {
   const w = weld(v, soupIndex(v)), P = Array.from(w.pos), T = w.tri, nV0 = P.length / 3;
+  let big = 0; for (const x of P) big = Math.max(big, Math.abs(x));
+  const EPS = Math.max(EPS0, big * 4.8e-7);
   const { n, d, s } = h, sd = new Float64Array(nV0);
   for (let i = 0; i < nV0; i++) { const x = s * (n[0] * P[3*i] + n[1] * P[3*i+1] + n[2] * P[3*i+2] - d); sd[i] = Math.abs(x) < EPS ? 0 : x; }
   let any = false, all = true;
@@ -130,7 +132,9 @@ export function capPlane(P, edges, N, extra = [], face = null) {
   const [u, v] = basis(N);
   if (face) for (const lp of loops) face.push(lp.map((i) => [P[3*i], P[3*i+1], P[3*i+2]]));
   loops.push(...extra);
-  const X = (i) => u[0] * P[3*i] + u[1] * P[3*i+1] + u[2] * P[3*i+2], Y = (i) => v[0] * P[3*i] + v[1] * P[3*i+1] + v[2] * P[3*i+2];
+  const XS = new Float64Array(P.length / 3), YS = new Float64Array(P.length / 3);
+  for (let i = 0; i < XS.length; i++) { XS[i] = u[0] * P[3*i] + u[1] * P[3*i+1] + u[2] * P[3*i+2]; YS[i] = v[0] * P[3*i] + v[1] * P[3*i+1] + v[2] * P[3*i+2]; }
+  const X = (i) => XS[i], Y = (i) => YS[i];
   const area = (lp) => { let a = 0; for (let k = 0; k < lp.length; k++) { const p = lp[k], q = lp[(k+1) % lp.length]; a += X(p) * Y(q) - X(q) * Y(p); } return a / 2; };
   const inside = (x, y, lp) => { let c = false; for (let k = 0, j = lp.length - 1; k < lp.length; j = k++) { const yi = Y(lp[k]), yj = Y(lp[j]); if ((yi > y) !== (yj > y) && x < ((X(lp[j]) - X(lp[k])) * (y - yi)) / (yj - yi) + X(lp[k])) c = !c; } return c; };
   const outer = [], holes = [];
@@ -155,55 +159,79 @@ export function capPlane(P, edges, N, extra = [], face = null) {
   return out;
 }
 
-// One outline with its holes joined in by a cut from each hole's rightmost point to a point of the outline it can see.
+// One outline with its holes joined in by a cut from each hole's rightmost point to the nearest point of the outline
+// it can see. The outline is a linked list (node -> vertex), so joining a hole costs one pass over the points.
 function bridge(outer, holes, X, Y) {
-  let poly = outer.slice();
+  const V = [...outer], nx = outer.map((_, k) => (k + 1) % outer.length);
   const hs = holes.map((h) => { let m = 0; for (let k = 1; k < h.length; k++) if (X(h[k]) > X(h[m])) m = k; return { h, m }; }).sort((a, b) => X(b.h[b.m]) - X(a.h[a.m]));
-  const cross = (a, b, c, d) => { // segments a-b and c-d cross (not at shared ends)
-    const o = (p, q, r) => (X(q) - X(p)) * (Y(r) - Y(p)) - (Y(q) - Y(p)) * (X(r) - X(p));
-    if (a === c || a === d || b === c || b === d) return false;
-    return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
-  };
-  const allEdges = () => { const e = []; for (const L of [poly, ...hs.map((x) => x.h)]) for (let k = 0; k < L.length; k++) e.push([L[k], L[(k+1) % L.length]]); return e; };
+  const o = (p, q, r) => (X(q) - X(p)) * (Y(r) - Y(p)) - (Y(q) - Y(p)) * (X(r) - X(p));
+  const cross = (a, b, c, d) => a !== c && a !== d && b !== c && b !== d && o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+  const E = [], pts = [...outer];
+  for (const L of [outer, ...holes]) for (let k = 0; k < L.length; k++) E.push(L[k], L[(k+1) % L.length]);
+  for (const { h } of hs) pts.push(...h);
   for (const { h, m } of hs) {
-    const p = h[m], E = allEdges();
-    const cand = poly.map((q, k) => ({ q, k, d: Math.hypot(X(q) - X(p), Y(q) - Y(p)) })).sort((a, b) => a.d - b.d);
+    const p = h[m], px = X(p), py = Y(p);
     // a cut that grazes another point (one in line with it, as holes in a row are) would pinch the outline there
-    const pts = [...poly, ...hs.flatMap((x) => x.h)];
-    const grazes = (q) => { const dx = X(q) - X(p), dy = Y(q) - Y(p), l2 = dx * dx + dy * dy || 1;
-      return pts.some((r) => { if (r === p || r === q || (X(r) === X(q) && Y(r) === Y(q))) return false; const t = ((X(r) - X(p)) * dx + (Y(r) - Y(p)) * dy) / l2; if (t <= 0 || t >= 1) return false; const ex = X(p) + t * dx - X(r), ey = Y(p) + t * dy - Y(r); return ex * ex + ey * ey < 1e-10 * l2; }); };
-    const pick = cand.find(({ q }) => !E.some(([a, b]) => cross(p, q, a, b)) && !grazes(q));
-    if (!pick) return null;
-    const ring = [...h.slice(m), ...h.slice(0, m), p];
-    poly = [...poly.slice(0, pick.k + 1), ...ring, ...poly.slice(pick.k)];
+    const grazes = (q) => { const dx = X(q) - px, dy = Y(q) - py, l2 = dx * dx + dy * dy || 1;
+      for (const r of pts) { if (r === p || r === q || (X(r) === X(q) && Y(r) === Y(q))) continue; const t = ((X(r) - px) * dx + (Y(r) - py) * dy) / l2; if (t <= 0 || t >= 1) continue; const ex = px + t * dx - X(r), ey = py + t * dy - Y(r); if (ex * ex + ey * ey < 1e-10 * l2) return true; }
+      return false; };
+    const ok = (k) => { const q = V[k]; for (let e = 0; e < E.length; e += 2) if (cross(p, q, E[e], E[e+1])) return false; return !grazes(q); };
+    const d = (k) => (X(V[k]) - px) ** 2 + (Y(V[k]) - py) ** 2;
+    let at = 0; for (let k = 1; k < V.length; k++) if (d(k) < d(at)) at = k;
+    if (!ok(at)) { at = V.map((_, k) => k).sort((a, b) => d(a) - d(b)).find(ok); if (at === undefined) return null; }
+    // at -> p, round the hole, back to p, back to (a copy of) at, then on as before
+    const after = nx[at], first = V.length, ring = [...h.slice(m), ...h.slice(0, m), p, V[at]];
+    ring.forEach((v, j) => { V.push(v); nx.push(j + 1 < ring.length ? first + j + 1 : after); });
+    nx[at] = first; E.push(p, V[at]);
   }
+  const poly = []; let k = 0; do { poly.push(V[k]); k = nx[k]; } while (k !== 0 && poly.length <= V.length);
   return poly;
 }
 
 // Ear clipping of polygon idx (CCW in X, Y; a bridged one repeats points). Pushes index triples; false when stuck.
+// Only a corner that isn't convex (or a repeated point) can lie in an ear, so those are kept in a grid to look up.
 function earClip(idx, X, Y, out) {
-  idx = idx.slice();
-  const cr = (a, b, c) => (X(b) - X(a)) * (Y(c) - Y(a)) - (Y(b) - Y(a)) * (X(c) - X(a));
-  let size = 0; for (const i of idx) size = Math.max(size, Math.abs(X(i) - X(idx[0])), Math.abs(Y(i) - Y(idx[0])));
+  const m = idx.length, x = idx.map(X), y = idx.map(Y);
+  let size = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let k = 0; k < m; k++) { size = Math.max(size, Math.abs(x[k] - x[0]), Math.abs(y[k] - y[0])); x0 = Math.min(x0, x[k]); y0 = Math.min(y0, y[k]); x1 = Math.max(x1, x[k]); y1 = Math.max(y1, y[k]); }
   const eps = 1e-12 * size * size;
-  const same = (p, q) => p === q || (X(p) === X(q) && Y(p) === Y(q));
-  const inTri = (a, b, c, p) => !same(p, a) && !same(p, b) && !same(p, c) && cr(a, b, p) >= -eps && cr(b, c, p) >= -eps && cr(c, a, p) >= -eps;
-  while (idx.length > 3) {
-    let cut = false;
-    for (let q = 0; q < idx.length; q++) {
-      const a = idx[(q + idx.length - 1) % idx.length], b = idx[q], c = idx[(q + 1) % idx.length];
-      if (cr(a, b, c) <= eps || idx.some((p) => inTri(a, b, c, p))) continue;
-      out.push([a, b, c]); idx.splice(q, 1); cut = true; break;
+  const prev = new Int32Array(m), next = new Int32Array(m), alive = new Uint8Array(m).fill(1);
+  for (let k = 0; k < m; k++) { prev[k] = (k + m - 1) % m; next[k] = (k + 1) % m; }
+  const cr = (a, b, c) => (x[b] - x[a]) * (y[c] - y[a]) - (y[b] - y[a]) * (x[c] - x[a]);
+  const same = (p, q) => idx[p] === idx[q] || (x[p] === x[q] && y[p] === y[q]);
+  const seen = new Map(), twice = new Uint8Array(m);
+  for (let k = 0; k < m; k++) { const key = `${x[k]},${y[k]}`; if (seen.has(key)) { twice[k] = 1; twice[seen.get(key)] = 1; } else seen.set(key, k); }
+  const G = Math.max(1, Math.ceil(Math.sqrt(m / 2))), gw = (x1 - x0) / G || 1, gh = (y1 - y0) / G || 1;
+  const cx = (v) => Math.min(G - 1, Math.max(0, Math.floor((v - x0) / gw))), cy = (v) => Math.min(G - 1, Math.max(0, Math.floor((v - y0) / gh)));
+  const grid = Array.from({ length: G * G }, () => new Set()), inGrid = new Uint8Array(m);
+  const mark = (k) => {
+    const want = alive[k] && (twice[k] || cr(prev[k], k, next[k]) <= eps), g = cy(y[k]) * G + cx(x[k]);
+    if (want && !inGrid[k]) { grid[g].add(k); inGrid[k] = 1; } else if (!want && inGrid[k]) { grid[g].delete(k); inGrid[k] = 0; }
+  };
+  for (let k = 0; k < m; k++) mark(k);
+  const blocked = (a, b, c) => {
+    const gx0 = cx(Math.min(x[a], x[b], x[c])), gx1 = cx(Math.max(x[a], x[b], x[c])), gy0 = cy(Math.min(y[a], y[b], y[c])), gy1 = cy(Math.max(y[a], y[b], y[c]));
+    for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) for (const p of grid[gy * G + gx]) {
+      if (same(p, a) || same(p, b) || same(p, c)) continue;
+      if (cr(a, b, p) >= -eps && cr(b, c, p) >= -eps && cr(c, a, p) >= -eps) return true;
     }
+    return false;
+  };
+  const clip = (b) => { const a = prev[b], c = next[b]; next[a] = c; prev[c] = a; alive[b] = 0; mark(b); mark(a); mark(c); return a; };
+  let left = m, b = 0, miss = 0;
+  while (left > 3) {
+    const a = prev[b], c = next[b];
+    if (cr(a, b, c) > eps && !blocked(a, b, c)) { out.push([idx[a], idx[b], idx[c]]); b = clip(b); left--; miss = 0; continue; }
+    b = c; if (++miss <= left) continue;
     // with no ear left but points in line, a flat triangle over one keeps the faces joined edge to edge
-    if (!cut) for (let q = 0; q < idx.length; q++) {
-      const a = idx[(q + idx.length - 1) % idx.length], b = idx[q], c = idx[(q + 1) % idx.length];
-      if (Math.abs(cr(a, b, c)) > eps) continue;
-      if (!same(a, c)) out.push([a, b, c]);
-      idx.splice(q, 1); cut = true; break;
-    }
-    if (!cut) return false;
+    let flat = -1;
+    for (let k = b, n = 0; n < left; n++, k = next[k]) if (Math.abs(cr(prev[k], k, next[k])) <= eps) { flat = k; break; }
+    if (flat < 0) return false;
+    if (!same(prev[flat], next[flat])) out.push([idx[prev[flat]], idx[flat], idx[next[flat]]]);
+    b = clip(flat); left--; miss = 0;
   }
-  if (idx.length === 3) { if (cr(idx[0], idx[1], idx[2]) < -eps) return false; out.push([idx[0], idx[1], idx[2]]); }
+  const a = prev[b], c = next[b];
+  if (cr(a, b, c) < -eps) return false;
+  out.push([idx[a], idx[b], idx[c]]);
   return true;
 }

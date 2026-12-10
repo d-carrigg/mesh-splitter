@@ -129,7 +129,7 @@ export function main(argv) {
     for (const i of r.left) console.error(`Warning: ${S.parts[i].name} still doesn't fit the bed: cut it with --cut`);
   }
 
-  const cnt = core.partCounts(S), used = S.parts.map((p, i) => [p, i]).filter(([, i]) => cnt[i] > 0);
+  const cnt = core.partCounts(S), used = S.parts.map((p, i) => [p, i]).filter(([p, i]) => cnt[i] > 0 || (i > 0 && p.solid));
   const auto = !o.seeds && !o.session;
   if (nFil) used.forEach(([p], j) => { p.filament = (j % nFil) + 1; });
   else if (auto && o.merge?.length) used.forEach(([p], j) => { p.filament = Math.min(j + 2, 16); }); // no gaps left by merged parts
@@ -206,7 +206,7 @@ function merge(S, spec) {
   const [keep, ...rest] = [...new Set(idx)], gone = new Set(rest);
   if (!core.mergeSolids(S, [keep, ...rest])) throw new Error(`--merge "${spec}": those pieces don't join into one closed part (merge pieces that share a whole cut face)`);
   for (let f = 0; f < S.nF; f++) if (gone.has(S.labels[f])) S.labels[f] = keep;
-  for (const i of gone) S.parts[i].seeds = [];
+  for (const i of gone) { S.parts[i].seeds = []; delete S.parts[i].solid; }
   if (S.parts.some((p, j) => j !== keep && !gone.has(j) && p.name === name)) throw new Error(`--merge "${spec}": another part is already called "${name}"`);
   S.parts[keep].name = name;
   if (gone.has(S.active)) S.active = keep;

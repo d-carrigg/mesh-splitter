@@ -17,7 +17,7 @@ export function newPart(S, o = {}) {
 export function dropEmptyParts(S) {
   const cnt = new Int32Array(S.parts.length);
   for (let f = 0; f < S.nF; f++) cnt[S.labels[f]]++;
-  const keep = S.parts.map((p, i) => i === 0 || cnt[i] > 0 || p.seeds.length > 0 || i === S.active);
+  const keep = S.parts.map((p, i) => i === 0 || cnt[i] > 0 || p.seeds.length > 0 || i === S.active || !!p.solid); // a piece inside the model has no faces
   if (keep.every(Boolean)) return;
   const remap = new Int32Array(S.parts.length); let j = 0;
   S.parts.forEach((p, i) => { remap[i] = keep[i] ? j++ : 0; });

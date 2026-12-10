@@ -175,4 +175,17 @@ test("a ring cut both ways and a 3 x 3 grid come apart into closed pieces that a
   for (const i of [4, 5, 6]) assert.ok(core.checkedCut(slab, i, { n: [0, 1, 0], d: 200 }) > 0);
   assert.equal(slab.parts.length - 1, 9);
   assert.ok(Math.abs(solidOK(slab) - 300 * 300 * 20) < 1);
+  // two pieces side by side merge into one closed piece; two that only meet at a corner don't
+  assert.equal(core.mergeSolids(slab, [1, 9]), false);
+  const right = slab.parts.findIndex((q, j) => j > 0 && j !== 2 && q.solid.hs.length === slab.parts[2].solid.hs.length && core.mergeSolids(slab, [2, j]));
+  for (let f = 0; f < slab.nF; f++) if (slab.labels[f] === right) slab.labels[f] = 2;
+  delete slab.parts[right].solid; core.dropEmptyParts(slab);
+  assert.equal(slab.parts.length - 1, 8);
+  assert.ok(Math.abs(solidOK(slab) - 300 * 300 * 20) < 1);
+  // a block too big all three ways: Split to fit makes 27 pieces, the middle one inside with no faces of its own
+  const cube = part(Float32Array.from(F.flatMap((t) => t.flatMap((k) => p[k].map((x) => x * 2))).map((x, k) => (k % 3 === 2 ? x * 15 : x))), "Block");
+  assert.equal(core.splitToFit(cube).left.length, 0);
+  assert.equal(cube.parts.length - 1, 27);
+  assert.equal(core.partCounts(cube).filter((n, j) => j > 0 && n === 0).length, 1);
+  assert.ok(Math.abs(solidOK(cube) - 600 * 600 * 600) < 10);
 });

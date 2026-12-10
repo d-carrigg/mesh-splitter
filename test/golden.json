@@ -177,7 +177,7 @@
    "rocket_plates.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "6b851f09670d0ebd",
+    "3D/3dmodel.model": "679c5e59c4f6e95e",
     "Metadata/model_settings.config": "cc87ef88db71e432",
     "Metadata/project_settings.config": "6336f2f17e1fcb8b"
    },
@@ -190,7 +190,7 @@
    "rocket_cut.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "9ba5bd2fbb24cf75",
+    "3D/3dmodel.model": "293aa7726cf7b2e9",
     "Metadata/model_settings.config": "f931b9fdfd0950dd"
    }
   }
@@ -201,7 +201,7 @@
    "rocket_cut_long.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "ba615e7609079aa4",
+    "3D/3dmodel.model": "a06b34494a984704",
     "Metadata/model_settings.config": "9317fbf4eec6a19e"
    }
   }
@@ -212,7 +212,7 @@
    "robot_cut.3mf": {
     "_rels/.rels": "465f67e7a55f044d",
     "[Content_Types].xml": "e1c3af6da2b2500c",
-    "3D/3dmodel.model": "c32b7210a010923f",
+    "3D/3dmodel.model": "fc6c283cdaa9461f",
     "Metadata/model_settings.config": "d2f257ab31942b5b"
    }
   }

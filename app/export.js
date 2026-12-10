@@ -225,9 +225,15 @@ export function meshOf(S, inSet) {
         const lst = nextOf.get(a); if (!lst || !lst.length) break;
         const b = lst.pop(); loop.push([a, b]); a = b;
       } while (a !== start && guard++ < 1e7);
-      if (loop.length < 3) continue;
-      loops++; loopList.push(loop);
-      capLoop(S.pos, loop, caps, labOf);
+      // a loop through one corner twice (two patches touching at a point) is capped as the simple loops it's made of
+      const stack = [], at = new Map();
+      for (const e of loop) {
+        if (at.has(e[0])) { const sub = stack.splice(at.get(e[0])); for (const [u] of sub) at.delete(u); if (sub.length >= 3) { loops++; loopList.push(sub); capLoop(S.pos, sub, caps, labOf); } }
+        at.set(e[0], stack.length); stack.push(e);
+      }
+      if (stack.length < 3) continue;
+      loops++; loopList.push(stack);
+      capLoop(S.pos, stack, caps, labOf);
     }
   }
   return { verts: verts.concat(caps), loops, loopList, triLab, nFaceVerts: verts.length };
@@ -269,9 +275,13 @@ export function seamArcs(S) {
 // to a negative volume, else { key: loopKey of the rim, tris: triangle soup closing part i, original coordinates }.
 const POCKET_T = 1.0;
 export const loopKey = (lp) => { let m = Infinity; for (const [a] of lp) m = Math.min(m, a); return `${m}|${lp.length}`; };
-export function soupVolume(v) {
-  let s = 0;
-  for (let i = 0; i < v.length; i += 9) s += v[i] * (v[i+4] * v[i+8] - v[i+5] * v[i+7]) - v[i+1] * (v[i+3] * v[i+8] - v[i+5] * v[i+6]) + v[i+2] * (v[i+3] * v[i+7] - v[i+4] * v[i+6]);
+export function soupVolume(v) { // about the first point, so a model far from the origin doesn't lose precision
+  if (!v?.length) return 0;
+  const [ox, oy, oz] = [v[0], v[1], v[2]]; let s = 0;
+  for (let i = 0; i < v.length; i += 9) {
+    const ax = v[i] - ox, ay = v[i+1] - oy, az = v[i+2] - oz, bx = v[i+3] - ox, by = v[i+4] - oy, bz = v[i+5] - oz, cx = v[i+6] - ox, cy = v[i+7] - oy, cz = v[i+8] - oz;
+    s += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx);
+  }
   return s / 6;
 }
 export function pocketShell(S, i, m = meshOf(S, (l) => l === i)) {
@@ -296,20 +306,22 @@ export const reverseSoup = (v) => { const r = Float32Array.from(v); for (let i =
 // Closed triangle soup of part i in its original place: its faces, a fan cap over each cut, and the recess skin
 // (pocketShell) on a rim it shares with a recess part. pockets: optional Map part -> pocketShell result (a cache).
 export function closedPart(S, i, pockets = new Map()) {
-  return solidPiece(S, i, pockets) || closedSet(S, (l) => l === i, i, pockets);
+  const v = solidPiece(S, i, pockets); if (!v) return closedSet(S, (l) => l === i, i, pockets);
+  const isl = strayShell(S, i, pockets); if (!isl) return v;
+  const out = new Float32Array(v.length + isl.length); out.set(v); out.set(isl, v.length); return out;
 }
 // A piece made by plane cuts (part.solid = { fam, hs }): its family's whole solid (the parts that share fam, closed
-// as one) clipped by its half-spaces hs. null when the part isn't one, or its faces no longer lie in its half-spaces
-// (repainted or merged since), so closedPart caps its own loops instead. cache: reused across calls (the family
-// solids). opt.base: the family's solid to clip (the app's, with its connectors); opt.tubes: Map hs index ->
-// connectors in that cut face (clipSoup's tubes); opt.face: k, to return the outlines of cut face k (clipSoup's face)
-// instead of the solid; opt.hs: other half-spaces in place of the piece's own (for the face two pieces share).
+// as one) clipped by its half-spaces hs. A piece can lie wholly inside the model (the middle of a block cut in 27)
+// and have no faces of its own. null when the part isn't a piece. cache: reused across calls (the family solids).
+// opt.base: the family's solid to clip (the app's, with its connectors); opt.tubes: Map hs index -> connectors in
+// that cut face (clipSoup's tubes); opt.face: k, to return the outlines of cut face k (clipSoup's face) instead of the
+// solid; opt.hs: other half-spaces in place of the piece's own (for the face two pieces share, or a test cut).
 export function solidPiece(S, i, cache = new Map(), opt = {}) {
   const sp = S.parts[i]?.solid; if (!isSolidPiece(S, i)) return null;
   const key = `solid:${sp.fam}`;
   let v = opt.base;
   if (!v) {
-    if (!cache.has(key)) cache.set(key, closedSet(S, (l) => S.parts[l]?.solid?.fam === sp.fam && l > 0, -1, cache));
+    if (!cache.has(key)) { const T = solidView(S); cache.set(key, closedSet(T, (l) => T.parts[l]?.solid?.fam === sp.fam && l > 0, -1, cache)); }
     v = cache.get(key);
   }
   const hs = opt.hs || sp.hs, face = opt.face !== undefined ? [] : null, order = hs.map((_, k) => k);
@@ -317,20 +329,24 @@ export function solidPiece(S, i, cache = new Map(), opt = {}) {
   for (const k of order) { if (!v) return null; v = clipSoup(v, hs[k], { tubes: opt.tubes?.get(k), face: k === opt.face ? face : null }); }
   return face || v;
 }
-// Whether part i is a piece made by plane cuts, and every piece of its family still lies on the kept side of its own
-// cuts. One repainted or merged piece makes the whole family cap its loops again, so no two pieces overlap.
-export function isSolidPiece(S, i) {
-  const sp = S.parts[i]?.solid; if (!sp?.hs?.length) return false;
-  const tol = 1e-3; let any = false;
+export const isSolidPiece = (S, i) => i > 0 && !!S.parts[i]?.solid?.hs?.length;
+// S as the pieces' solids see it. A piece's face that lies outside its own cuts (painted onto a neighbor) gets a label
+// past the parts, parts.length + its piece, so the family's solid leaves that patch out, capped over like any painted
+// part, and the patch is a shell of the piece it was painted to (strayShell).
+export function solidView(S) {
+  const nP = S.parts.length, tol = 1e-3; let L = null;
   for (let f = 0; f < S.nF; f++) {
-    const l = S.labels[f], q = S.parts[l]?.solid; if (q?.fam !== sp.fam || l <= 0) continue;
-    if (l === i) any = true;
-    for (let c = 0; c < 3; c++) {
-      const v = S.tri[3*f+c];
-      for (const { n, d, s } of q.hs) if (s * (n[0] * S.pos[3*v] + n[1] * S.pos[3*v+1] + n[2] * S.pos[3*v+2] - d) < -tol) return false;
-    }
+    const l = S.labels[f], q = S.parts[l]?.solid; if (l <= 0 || !q?.hs) continue;
+    let out = false;
+    for (let c = 0; c < 3 && !out; c++) { const v = S.tri[3*f+c]; for (const { n, d, s } of q.hs) if (s * (n[0] * S.pos[3*v] + n[1] * S.pos[3*v+1] + n[2] * S.pos[3*v+2] - d) < -tol) { out = true; break; } }
+    if (out) { if (!L) L = Int32Array.from(S.labels); L[f] = nP + l; }
   }
-  return any;
+  return L ? { ...S, labels: L } : S;
+}
+// The faces painted onto piece i from a neighbor piece, closed over (as closedSet closes a painted patch), or null.
+export function strayShell(S, i, cache = new Map()) {
+  const T = solidView(S), x = S.parts.length + i; if (T === S || !T.labels.includes(x)) return null;
+  return closedSet(T, (l) => l === x, -1, cache);
 }
 export function closedSet(S, inSet, i = -1, pockets = new Map()) {
   const m = meshOf(S, inSet); if (!m) return null;

@@ -12,7 +12,8 @@ export const X1_BED = { w: 256, d: 256, h: 250, exclude: [[0, 0, 18, 28]] };
 export const EDGE = 5; // mm kept clear at the bed's edges (brim, skirt)
 export const GAP = 6; // mm between pieces on a plate
 export const TOWER = [10, 215, 80, 256]; // prime tower area on a multi-filament plate (OrcaSlicer's default spot)
-const EPS = 1e-4; // mm: a vertex this close to a cut plane is on it
+const EPS = 1e-4; // mm: a vertex this close to a cut plane is on it, or more far out, where float32 steps are bigger
+export const eps = (P) => { let m = 0; for (let k = 0; k < P.length; k++) m = Math.max(m, Math.abs(P[k])); return Math.max(EPS, m * 4.8e-7); };
 
 const dot = (n, P, v) => n[0] * P[3*v] + n[1] * P[3*v+1] + n[2] * P[3*v+2];
 
@@ -23,10 +24,13 @@ const dot = (n, P, v) => n[0] * P[3*v] + n[1] * P[3*v+1] + n[2] * P[3*v+2];
 // on one of the sides. S.pos, S.tri, S.G, S.labels and the parts' seed faces are replaced.
 export function planeCut(S, i, pl, opts = {}) {
   const { n, d } = pl, P = S.pos, T = S.tri, nV = S.nV, nF = S.nF;
-  const sd = new Float64Array(nV);
-  for (let v = 0; v < nV; v++) { const s = dot(n, P, v) - d; sd[v] = Math.abs(s) < EPS ? 0 : s; }
+  const sd = new Float64Array(nV), E = eps(P);
+  for (let v = 0; v < nV; v++) { const s = dot(n, P, v) - d; sd[v] = Math.abs(s) < E ? 0 : s; }
   let plus = 0, minus = 0;
-  for (let f = 0; f < nF; f++) if (S.labels[f] === i) for (let c = 0; c < 3; c++) { const s = sd[T[3*f+c]]; if (s > 0) plus = 1; else if (s < 0) minus = 1; }
+  if (S.parts[i]?.solid) { // a piece's solid, not its faces: a piece inside the model has none on one side or either
+    const hs = S.parts[i].solid.hs, has = (s) => { const v = solidPiece(S, i, opts.cache, { hs: [...hs, { n, d, s }] }); return v && soupVolume(v) > 1e-3 ? 1 : 0; };
+    plus = has(1); minus = has(-1);
+  } else for (let f = 0; f < nF; f++) if (S.labels[f] === i) for (let c = 0; c < 3; c++) { const s = sd[T[3*f+c]]; if (s > 0) plus = 1; else if (s < 0) minus = 1; }
   if (!plus || !minus) return -1;
   const pos = Array.from(P), tri = [], lab = [], par = [], side = [], at = new Map();
   const cutAt = (a, b) => { // the vertex where edge a-b meets the plane
@@ -80,19 +84,29 @@ export function checkedCut(S, i, pl, opts = {}) {
   const near = new Set(), nV = S.nV, lab = new Map();
   for (let f = 0; f < S.nF; f++) for (let c = 0; c < 3; c++) lab.set(S.tri[3*f+c] * nV + S.tri[3*f+(c+1)%3], S.labels[f]);
   for (let f = 0; f < S.nF; f++) if (S.labels[f] === i) for (let c = 0; c < 3; c++) { const o = lab.get(S.tri[3*f+(c+1)%3] * nV + S.tri[3*f+c]); if (o > 0 && o !== i) near.add(o); }
-  const vol = (ids) => ids.reduce((t, j) => { const v = closedPart(S, j); return t + (v ? soupVolume(v) : 0); }, 0);
+  // each piece's solid, worked out once for the mesh before the cut and once after (memo is reset by the cut)
+  let memo = new Map(), cache = new Map();
+  const solid = (j) => { if (!memo.has(j)) memo.set(j, closedPart(S, j, cache)); return memo.get(j); };
+  const vol = (ids) => ids.reduce((t, j) => { const v = solid(j); return t + (v ? soupVolume(v) : 0); }, 0);
   const save = { pos: S.pos, tri: S.tri, labels: S.labels, G: S.G, nV: S.nV, nF: S.nF, parts: JSON.parse(JSON.stringify(S.parts)) };
   const v0 = vol([i, ...near]);
   const whole = (j) => {
-    const v = closedPart(S, j); if (!v || soupVolume(v) <= 0) return false;
+    const v = solid(j); if (!v || soupVolume(v) <= 0) return false;
     const w = weld(v, soupIndex(v)), e = new Map();
     for (let f = 0; f < w.tri.length; f += 3) for (let c = 0; c < 3; c++) { const a = w.tri[f+c], b = w.tri[f+(c+1)%3]; if (a !== b) { const key = a * 1e7 + b; e.set(key, (e.get(key) || 0) + 1); } }
     for (const [key, n] of e) { const a = Math.floor(key / 1e7), b = key - a * 1e7; if ((e.get(b * 1e7 + a) || 0) !== n || n > 1) return false; }
     return true;
   };
-  // the plane splits the triangles of the pieces next to it too, so those that were closed must stay closed
-  const keep = [...near].filter((j) => S.parts[j]?.solid && whole(j));
-  const k = planeCut(S, i, pl, opts); if (k < 0) return k;
+  // the plane splits the triangles it crosses in every part, so the pieces that were closed must stay closed
+  const crossed = new Set(near), e = eps(S.pos);
+  for (let f = 0; f < S.nF; f++) {
+    let lo = false, hi = false;
+    for (let c = 0; c < 3; c++) { const x = dot(pl.n, S.pos, S.tri[3*f+c]) - pl.d; if (x < -e) lo = true; else if (x > e) hi = true; }
+    if (lo && hi && S.labels[f] !== i) crossed.add(S.labels[f]);
+  }
+  const keep = [...crossed].filter((j) => j > 0 && S.parts[j]?.solid && whole(j));
+  const k = planeCut(S, i, pl, { ...opts, cache }); if (k < 0) return k;
+  memo = new Map(); cache = new Map();
   const v1 = vol([i, k, ...near]);
   if (Math.abs(v1 - v0) <= Math.max(1, 1e-4 * Math.abs(v0)) && [i, k, ...keep].every(whole)) return k;
   Object.assign(S, save);
@@ -173,8 +187,9 @@ function flatRun(P, vs) {
 // Where plane pl crosses the faces of part i (labels): its outlines as closed loops of points, the way the + side's
 // cut face runs, with each loop's area (signed, + for an outline, - for a hole) and length.
 export function section(S, i, pl) {
+  if (S.parts?.[i]?.solid) return solidSection(S, i, pl);
   const { n, d } = pl, P = S.pos, T = S.tri, nV = S.nV, segs = new Map(), pts = new Map();
-  const sd = (v) => { const s = dot(n, P, v) - d; return Math.abs(s) < EPS ? 0 : s; };
+  const E = eps(P), sd = (v) => { const s = dot(n, P, v) - d; return Math.abs(s) < E ? 0 : s; };
   const key = (a, b) => (sd(a) === 0 ? `v${a}` : sd(b) === 0 ? `v${b}` : `e${Math.min(a, b) * nV + Math.max(a, b)}`);
   const pt = (k, a, b) => {
     if (!pts.has(k)) { const sa = sd(a), sb = sd(b), t = sa === sb ? 0 : sa / (sa - sb); pts.set(k, [0, 1, 2].map((c) => P[3*a+c] + t * (P[3*b+c] - P[3*a+c]))); }
@@ -238,6 +253,20 @@ export function section(S, i, pl) {
     loops.push({ pts: L, area: -A, len });
   }
   return loops;
+}
+// A piece's solid, welded, remembered while the mesh and its cuts stay the same: { pos, tri } or null.
+const solidMemo = new WeakMap();
+function pieceSolid(S, i) {
+  let m = solidMemo.get(S.pos); const key = `${S.nF}|${JSON.stringify(S.parts.map((p) => p.solid || 0))}`;
+  if (!m || m.key !== key) { m = { key, cache: new Map(), v: new Map() }; solidMemo.set(S.pos, m); }
+  if (!m.v.has(i)) { const v = closedPart(S, i, m.cache); m.v.set(i, v && weld(v, soupIndex(v))); }
+  return m.v.get(i);
+}
+const solidPoints = (S, i) => Array.from(pieceSolid(S, i)?.pos || []);
+// A piece's section: where the plane crosses its solid (cut faces and all), as section finds it on its faces.
+function solidSection(S, i, pl) {
+  const w = pieceSolid(S, i); if (!w) return [];
+  return section({ pos: w.pos, tri: w.tri, nV: w.pos.length / 3, nF: w.tri.length / 3, labels: new Int32Array(w.tri.length / 3).fill(1), parts: [] }, 1, pl);
 }
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -329,17 +358,50 @@ export function flatFaces(v) {
   return out.sort((a, b) => b.area - a.area);
 }
 
-// How piece v (closed soup, world coordinates) goes on the bed: on its largest flat face that fits, else as it is,
-// else turned onto a side; null when it fits no way. { R, w, d, h, lo, face (the face it lies on, or null) }.
+// How piece v (closed soup, world coordinates) goes on the bed: the way that fits and needs the least support (the
+// area facing down steeper than 45° off the bed), on a flat face (largest first), as it is, or turned onto a side. A
+// slab lies on its big face; a ring's quarter lies as the ring did, not up on its small cut end.
+// { R, w, d, h, lo, face (the face it lies on, or null) }, or null when it fits no way.
 export function layFlat(v, bed = X1_BED) {
-  for (const f of flatFaces(v)) { const fp = footprint(v, downR(f.n)); if (fitsIn(fp, bed)) return { ...fp, face: f }; }
-  for (const R of TURNS) { const fp = footprint(v, R); if (fitsIn(fp, bed)) return { ...fp, face: null }; }
-  return null;
+  const ways = [...flatFaces(v).map((f) => ({ R: downR(f.n), face: f })), ...TURNS.map((R) => ({ R, face: null }))];
+  let best = null;
+  for (const w of ways) {
+    const fp = footprint(v, w.R); if (!fitsIn(fp, bed)) continue;
+    const sup = support(v, w.R);
+    if (!best || sup < best.sup * 0.9 - 1) best = { ...fp, face: w.face, sup };
+  }
+  if (!best) return null;
+  delete best.sup; return best;
+}
+// Area (mm²) of v turned by R that faces down more steeply than 45° and isn't on the bed, in patches too wide to
+// bridge (a connector's hole, 10 mm across or less, bridges and needs none).
+const BRIDGE = 12; // mm
+function support(v, R) {
+  const p = []; let zlo = Infinity;
+  for (let k = 0; k < v.length; k += 3) { const q = rot(R, v[k], v[k+1], v[k+2]); p.push(q); zlo = Math.min(zlo, q[2]); }
+  const down = [], up = new Map(), key = (q) => `${Math.round(q[0] * 1e3)},${Math.round(q[1] * 1e3)},${Math.round(q[2] * 1e3)}`;
+  const find = (x) => { while (up.get(x) !== x) { up.set(x, up.get(up.get(x))); x = up.get(x); } return x; };
+  for (let t = 0; t < p.length; t += 3) {
+    const [a, b, c] = [p[t], p[t+1], p[t+2]], n = cross(sub(b, a), sub(c, a)), A = Math.hypot(...n) / 2;
+    if (A < 1e-9 || n[2] / (2 * A) >= -0.7071 || Math.max(a[2], b[2], c[2]) <= zlo + 0.2) continue;
+    const ks = [a, b, c].map(key); for (const k of ks) if (!up.has(k)) up.set(k, k);
+    up.set(find(ks[1]), find(ks[0])); up.set(find(ks[2]), find(ks[0]));
+    down.push({ k: ks[0], A, pts: [a, b, c] });
+  }
+  const box = new Map();
+  for (const d of down) { const r = find(d.k), g = box.get(r) || { A: 0, x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity }; g.A += d.A; for (const q of d.pts) { g.x0 = Math.min(g.x0, q[0]); g.x1 = Math.max(g.x1, q[0]); g.y0 = Math.min(g.y0, q[1]); g.y1 = Math.max(g.y1, q[1]); } box.set(r, g); }
+  let a = 0; for (const g of box.values()) if (Math.min(g.x1 - g.x0, g.y1 - g.y0) > BRIDGE) a += g.A;
+  return a;
 }
 
 // ---------------------------------------------------------------- Split to fit
 // Points (flat xyz) of part i, after its transform M (a function (x, y, z) -> [x, y, z], or null).
 function partPoints(S, i, M) {
+  if (S.parts?.[i]?.solid) { // a piece's solid has its cut faces, which its own faces may not reach
+    const v = solidPoints(S, i), out = [];
+    for (let k = 0; k < v.length; k += 3) out.push(...(M ? M(v[k], v[k+1], v[k+2]) : [v[k], v[k+1], v[k+2]]));
+    return out;
+  }
   const seen = new Uint8Array(S.nV), out = [];
   for (let f = 0; f < S.nF; f++) if (S.labels[f] === i) for (let c = 0; c < 3; c++) {
     const v = S.tri[3*f+c]; if (seen[v]) continue; seen[v] = 1;
@@ -372,8 +434,8 @@ export function splitToFit(S, bed = X1_BED, opts = {}) {
   for (let i = 1; i < S.parts.length; i++) if (!partFits(S, i, bed, M(i))) todo.push({ i, base: S.parts[i].name, pieces: [i] });
   for (const job of todo) {
     // cut until every piece fits: a piece still too big (in another direction too) is cut again
-    const queue = [job.i]; let guard = 0;
-    while (queue.length && guard++ < 48) {
+    const queue = [job.i]; let guard = 0; // a piece popped that fits costs a turn too
+    while (queue.length && guard++ < 1000) {
       const cur = queue.shift();
       if (partFits(S, cur, bed, M(cur))) continue;
       let c = null, k = -1;
@@ -407,7 +469,8 @@ function bestCuts(S, i, bed, reach, M) {
     if (t1 < t0) return [];
     const step = Math.max(1, (t1 - t0) / 80), cand = [];
     for (let t = t0; t <= t1 + 1e-9; t += step) {
-      const loops = section(S, i, { n, d: t }); if (!loops.length) continue;
+      const loops = section(S, i, { n, d: t });
+      if (!loops.length) { cand.push({ t, len: 0, cross: false }); continue; } // between shells: a cut with no face at all
       const big = loops.reduce((m, l) => (Math.abs(l.area) > Math.abs(m.area) ? l : m)), outs = loops.filter((l) => Math.sign(l.area) === Math.sign(big.area));
       if (outs.some((l) => inRadius(l) < PIN_ROOM)) continue;
       cand.push({ t, len: loops.reduce((s, l) => s + l.len, 0), cross: crossesSeam(S, i, { n, d: t }, sv) });
