@@ -306,13 +306,12 @@ export const reverseSoup = (v) => { const r = Float32Array.from(v); for (let i =
 // Closed triangle soup of part i in its original place: its faces, a fan cap over each cut, and the recess skin
 // (pocketShell) on a rim it shares with a recess part. pockets: optional Map part -> pocketShell result (a cache).
 export function closedPart(S, i, pockets = new Map()) {
-  const v = solidPiece(S, i, pockets); if (!v) return closedSet(S, (l) => l === i, i, pockets);
-  const isl = strayShell(S, i, pockets); if (!isl) return v;
-  const out = new Float32Array(v.length + isl.length); out.set(v); out.set(isl, v.length); return out;
+  return solidPiece(S, i, pockets) || closedSet(S, (l) => l === i, i, pockets);
 }
 // A piece made by plane cuts (part.solid = { fam, hs }): its family's whole solid (the parts that share fam, closed
 // as one) clipped by its half-spaces hs. A piece can lie wholly inside the model (the middle of a block cut in 27)
-// and have no faces of its own. null when the part isn't a piece. cache: reused across calls (the family solids).
+// and have no faces of its own. Its faces only color it: painting them onto a neighbor piece doesn't move the cut.
+// null when the part isn't a piece. cache: reused across calls (the family solids).
 // opt.base: the family's solid to clip (the app's, with its connectors); opt.tubes: Map hs index -> connectors in
 // that cut face (clipSoup's tubes); opt.face: k, to return the outlines of cut face k (clipSoup's face) instead of the
 // solid; opt.hs: other half-spaces in place of the piece's own (for the face two pieces share, or a test cut).
@@ -321,33 +320,23 @@ export function solidPiece(S, i, cache = new Map(), opt = {}) {
   const key = `solid:${sp.fam}`;
   let v = opt.base;
   if (!v) {
-    if (!cache.has(key)) { const T = solidView(S); cache.set(key, closedSet(T, (l) => T.parts[l]?.solid?.fam === sp.fam && l > 0, -1, cache)); }
+    if (!cache.has(key)) cache.set(key, closedSet(S, (l) => S.parts[l]?.solid?.fam === sp.fam && l > 0, -1, cache));
     v = cache.get(key);
   }
   const hs = opt.hs || sp.hs, face = opt.face !== undefined ? [] : null, order = hs.map((_, k) => k);
   if (face) order.push(...order.splice(opt.face, 1)); // the face's own plane last, so it's the whole face
-  for (const k of order) { if (!v) return null; v = clipSoup(v, hs[k], { tubes: opt.tubes?.get(k), face: k === opt.face ? face : null }); }
-  return face || v;
+  // plain clips are kept by the half-spaces so far: a test cut then clips its piece once, not every plane again
+  const plain = !opt.base && !opt.tubes && !face, at = (k) => `${key}:${JSON.stringify(hs.slice(0, k))}`;
+  let from = 0;
+  if (plain) for (let k = hs.length; k > 0; k--) if (cache.has(at(k))) { v = cache.get(at(k)); from = k; break; }
+  for (const k of order.slice(from)) {
+    if (!v) return null;
+    v = clipSoup(v, hs[k], { tubes: opt.tubes?.get(k), face: k === opt.face ? face : null });
+    if (plain) cache.set(at(k + 1), v);
+  }
+  return face || (plain && v ? Float32Array.from(v) : v); // a copy: callers may move it
 }
 export const isSolidPiece = (S, i) => i > 0 && !!S.parts[i]?.solid?.hs?.length;
-// S as the pieces' solids see it. A piece's face that lies outside its own cuts (painted onto a neighbor) gets a label
-// past the parts, parts.length + its piece, so the family's solid leaves that patch out, capped over like any painted
-// part, and the patch is a shell of the piece it was painted to (strayShell).
-export function solidView(S) {
-  const nP = S.parts.length, tol = 1e-3; let L = null;
-  for (let f = 0; f < S.nF; f++) {
-    const l = S.labels[f], q = S.parts[l]?.solid; if (l <= 0 || !q?.hs) continue;
-    let out = false;
-    for (let c = 0; c < 3 && !out; c++) { const v = S.tri[3*f+c]; for (const { n, d, s } of q.hs) if (s * (n[0] * S.pos[3*v] + n[1] * S.pos[3*v+1] + n[2] * S.pos[3*v+2] - d) < -tol) { out = true; break; } }
-    if (out) { if (!L) L = Int32Array.from(S.labels); L[f] = nP + l; }
-  }
-  return L ? { ...S, labels: L } : S;
-}
-// The faces painted onto piece i from a neighbor piece, closed over (as closedSet closes a painted patch), or null.
-export function strayShell(S, i, cache = new Map()) {
-  const T = solidView(S), x = S.parts.length + i; if (T === S || !T.labels.includes(x)) return null;
-  return closedSet(T, (l) => l === x, -1, cache);
-}
 export function closedSet(S, inSet, i = -1, pockets = new Map()) {
   const m = meshOf(S, inSet); if (!m) return null;
   const pk = (l) => { if (l <= 0) return null; if (!pockets.has(l)) pockets.set(l, pocketShell(S, l)); return pockets.get(l); };

@@ -256,6 +256,8 @@ function deletePart(i) {
     const into = S.parts.findIndex((p, j) => j > 0 && j !== i && p.solid?.fam === fam && core.mergeSolids(S, [j, i]));
     if (into < 0) return status(`${S.parts[i].name} joins no other piece in one closed part, so it stays. Merge it into a piece it shares a whole cut face with.`);
     pushUndo(snap);
+    const g = S.parts[i].uid, u = g ? uidOf(into) : null, to = (x) => (x === g ? u : x); // its connectors go with it
+    if (g) S.conns = (S.conns || []).map((c) => ({ ...c, a: to(c.a), b: to(c.b), peg: c.peg && to(c.peg) })).filter((c) => c.a !== c.b);
     for (let f = 0; f < S.nF; f++) if (S.labels[f] === i) S.labels[f] = into;
     for (let f = 0; f < S.nF; f++) { const l = S.labels[f]; if (l > i) S.labels[f] = l - 1; }
     const [p] = S.parts.splice(i, 1); S.active = into > i ? into - 1 : into;
@@ -434,6 +436,13 @@ function partBox(i) {
   for (let f = 0; f < S.nF; f++) if (S.labels[f] === i) for (let c = 0; c < 3; c++) {
     const v = S.tri[3*f+c]; for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], S.pos[3*v+k]); b[k+3] = Math.max(b[k+3], S.pos[3*v+k]); }
   }
+  return isFinite(b[0]) ? b : solidBox(i, null) || b;
+}
+// Box of piece i's solid (for a piece with no faces), after matrix M, or null.
+function solidBox(i, M) {
+  const v = S.parts[i]?.solid && solidSoup(i, false); if (!v) return null;
+  const b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity], t = new V3();
+  for (let o = 0; o < v.length; o += 3) { t.fromArray(v, o); if (M) t.applyMatrix4(M); for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], t.getComponent(k)); b[k+3] = Math.max(b[k+3], t.getComponent(k)); } }
   return b;
 }
 function ensureXf(i) {
@@ -502,7 +511,7 @@ function findHits(opts = {}) {
     }
     return G.get(i);
   };
-  const ids = S.parts.map((p, i) => i).filter((i) => i > 0 && S.parts[i].visible !== false && (cnt[i] > 0 || hasRep(S.parts[i])));
+  const ids = S.parts.map((p, i) => i).filter((i) => i > 0 && S.parts[i].visible !== false && partThere(i, cnt));
   const out = [], I = new THREE.Matrix4();
   for (const a of ids) for (const b of ids) {
     if (b <= a || (!ch.has(a) && !ch.has(b)) || nb.has(a + "|" + b) || (only && !only.has(a) && !only.has(b))) continue;
@@ -1276,7 +1285,7 @@ function trimResult(i) {
     };
     let R = brush(A), cut = 0;
     S.parts.forEach((q, j) => {
-      if (j === i || j === 0 || q.visible === false || (!cnt[j] && !hasRep(q))) return;
+      if (j === i || j === 0 || q.visible === false || !partThere(j, cnt)) return;
       const B = partSoup(j, true); if (!B?.length || !worldBox(B).intersectsBox(box)) return;
       try { R = ev.evaluate(R, brush(B), SUBTRACTION); cut++; } catch (e) { console.warn(`trim ${q.name}:`, e); }
     });
@@ -1526,13 +1535,21 @@ function seams() {
   if (seamCache.key !== key) {
     // curved seams from where the parts' faces meet; a plane cut's seams are the faces its pieces' solids share, one
     // per outline, so a piece inside the model (no faces of its own) has its seams too
-    const list = S.G ? core.seamArcs(S).filter((s) => !planeSeam(s)) : [], n = new Map();
+    const list = S.G ? core.seamArcs(S).filter((s) => famOf(s.a) === null || famOf(s.a) !== famOf(s.b)) : [], n = new Map();
     if (S.G) list.push(...pieceSeams());
     for (const s of list) { const k = `${s.a}|${s.b}`; n.set(k, (n.get(k) || 0) + 1); s.at = n.get(k); s.fits = new Map(); }
     for (const s of list) s.of = n.get(`${s.a}|${s.b}`);
     seamCache = { key, list };
   }
   return seamCache.list;
+}
+// Whether some piece's faces lie past one of its cuts (painted there from a neighbor piece).
+function paintedAcross() {
+  for (let f = 0; f < S.nF; f++) {
+    const q = S.parts[S.labels[f]]?.solid; if (!q) continue;
+    for (let c = 0; c < 3; c++) { const v = S.tri[3*f+c]; for (const { n, d, s } of q.hs) if (s * (n[0] * S.pos[3*v] + n[1] * S.pos[3*v+1] + n[2] * S.pos[3*v+2] - d) < -1e-3) return true; }
+  }
+  return false;
 }
 // Seams between pieces of one solid: { a, b, plane: { ka, kb, j }, closed, edges: [], pts (outline, mesh coordinates) }
 // for each outline j of the face pieces a and b share on the plane of a's cut ka (b's cut kb).
@@ -1558,15 +1575,6 @@ function famOf(i) {
   solidCache(); const k = `ok:${i}`;
   if (!solidMemo.base.has(k)) solidMemo.base.set(k, core.isSolidPiece(S, i));
   return solidMemo.base.get(k) ? S.parts[i].solid.fam : null;
-}
-// Seam s is where two pieces of one part meet on a plane they were cut along: { ka, kb } (that plane's index in each
-// piece's solid.hs), else null.
-function planeSeam(s) {
-  const fa = famOf(s.a); if (fa === null || famOf(s.b) !== fa) return null;
-  const A = S.parts[s.a].solid.hs, B = S.parts[s.b].solid.hs, same = samePlane;
-  const [u] = s.edges[0], on = (h) => Math.abs(h.n[0] * S.pos[3*u] + h.n[1] * S.pos[3*u+1] + h.n[2] * S.pos[3*u+2] - h.d) < 1e-3;
-  for (let ka = 0; ka < A.length; ka++) { if (!on(A[ka])) continue; const kb = B.findIndex((g) => same(A[ka], g)); if (kb >= 0) return { ka, kb }; }
-  return null;
 }
 const seamName = (s, from = -1) => { const o = from === s.a ? s.b : from === s.b ? s.a : -1, t = o > 0 ? S.parts[o].name : `${S.parts[s.a].name} and ${S.parts[s.b].name}`; return s.of > 1 ? `${t} (${s.at})` : t; };
 // Which points of part l's boundary loop lp its surface joins by an edge: (i, j) => bool, i and j indexes into lp.
@@ -2239,7 +2247,7 @@ window.addEventListener("pointerup", (ev) => {
     if (still && ev.target === canvas && !placing && !platesView) openCtx(ev);
     return;
   }
-  if (painting) { painting = false; controls.enabled = true; dropEmptyParts(); afterEdit(); }
+  if (painting) { painting = false; controls.enabled = true; dropEmptyParts(); afterEdit(paintedAcross() ? "Painting across a cut colors the faces but doesn't move the cut: each piece keeps its shape. To join two pieces, merge them." : undefined); }
   if (!down || ev.button !== 0) return;
   const moved = Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 4; down = null;
   if (moved || ev.target !== canvas) return;
@@ -2955,7 +2963,7 @@ function partWorldBox(i) {
   const P = mesh.geometry.getAttribute("position").array, b = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
   for (let f = 0; f < S.nF; f++) if (S.labels[f] === i) for (let o = 9 * f; o < 9 * f + 9; o += 3)
     for (let k = 0; k < 3; k++) { b[k] = Math.min(b[k], P[o+k]); b[k+3] = Math.max(b[k+3], P[o+k]); }
-  return b;
+  return isFinite(b[0]) ? b : solidBox(i, xfMatrix(S.parts[i])) || b;
 }
 function refreshXfPanel() {
   const i = S.active, p = S.parts[i], ok = !!S.G && i > 0 && !!p;
@@ -3829,7 +3837,7 @@ function exportPainted3MF() {
   if (!S.G) return;
   download(`${S.name}_painted.3mf`, buildPainted3MF(true), "model/3mf");
   const ch = changedParts();
-  const fils = [...new Set(S.parts.filter((_, i) => partThere(i)).map((p) => p.filament))].sort((a, b) => a - b);
+  const cnt = partCounts(), fils = [...new Set(S.parts.filter((_, i) => cnt[i] > 0).map((p) => p.filament))].sort((a, b) => a - b);
   status(`Painted 3MF written. Uses filament slot(s) ${fils.join(", ")}; the slicer project needs at least ${Math.max(...fils)} filaments.` +
     (ch.size ? " Rebuilt from moved/replaced parts (overlaps fuse in the slicer); original 3MF settings not carried over." :
       S.source.type === "3mf" && S.tri !== S.mesh0[1] ? " Mesh rewritten for the smoothed boundaries; original 3MF settings not carried over." : "") + connLeftOut());
@@ -4174,11 +4182,7 @@ function partSoup(i, raw = false, nbTris = null) {
   const p = S.parts[i];
   if (!raw && trimOn(i)) { const t = trimResult(i); if (t) return t.pos; }
   if (hasRep(p)) { const M = repMatrix(i); return M ? xformSoup(REPS.get(p.rep.id).pos, M) : null; }
-  const so = solidSoup(i, connOn && !raw, xfMatrix(p));
-  if (so) { // with the faces painted onto it from a neighbor piece
-    const isl = core.strayShell(S, i, solidCache()); if (!isl) return so;
-    const M = xfMatrix(p), v = M ? xformSoup(isl, M) : isl, out = new Float32Array(so.length + v.length); out.set(so); out.set(v, so.length); return out;
-  }
+  const so = solidSoup(i, connOn && !raw, xfMatrix(p)); if (so) return so;
   const m = partMesh(i); if (!m) return null;
   const M = xfMatrix(p), faces = Float32Array.from(m.verts.slice(0, m.nFaceVerts)), ctx = fillCtx();
   const body = M ? healSoup(i, faces, xformSoup(faces, M)) : Float32Array.from(faces);
@@ -4209,7 +4213,7 @@ function solidSoup(i, conn, M = null) {
   if (famOf(i) === null) return null;
   const fam = S.parts[i].solid.fam, cache = solidCache(), bk = `${fam}|${conn ? connKeyOf() : ""}`;
   if (!solidMemo.base.has(bk)) {
-    const mem = famMembers(fam), m = core.meshOf(core.solidView(S), (l) => mem.has(l)); if (!m) return null;
+    const mem = famMembers(fam), m = core.meshOf(S, (l) => mem.has(l)); if (!m) return null;
     const ctx = fillCtx(), mat = ctx.mat, wpos = ctx.wpos;
     ctx.mat = (l) => (mem.has(l) ? null : mat(l)); // the family in its own place
     ctx.wpos = (l, v, out = new THREE.Vector3()) => (mem.has(l) ? out.set(S.pos[3*v], S.pos[3*v+1], S.pos[3*v+2]) : wpos(l, v, out));

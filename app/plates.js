@@ -114,25 +114,35 @@ export function checkedCut(S, i, pl, opts = {}) {
 }
 
 // Gives part ids[0] the solid of parts ids joined into one, before their faces are relabeled. Two pieces of one solid
-// join into the piece inside the cuts they share when that holds just the two of them (same volume). Returns false
-// when the pieces can't join that way (they only touch at an edge, or make an L), so they can't be one closed part.
+// join into the region inside each cut of one that the other also lies inside, when that region holds exactly the two
+// of them and no other piece. Returns false when the parts can't make one closed piece that way: pieces that only touch
+// at an edge or make an L, or a piece and a part that isn't of its solid. Parts that aren't pieces always join.
 export function mergeSolids(S, ids) {
   const sol = ids.map((j) => S.parts[j]?.solid);
   if (!sol.some(Boolean)) return true;
-  if (!sol.every((q) => q && q.fam === sol[0].fam)) { delete S.parts[ids[0]].solid; return true; }
-  const cache = new Map(), vol = (hs) => { const v = solidPiece(S, ids[0], cache, { hs }); return v ? soupVolume(v) : NaN; };
+  if (!sol.every((q) => q && q.fam === sol[0].fam)) return false;
+  const fam = sol[0].fam, others = S.parts.map((_, j) => j).filter((j) => j > 0 && !ids.includes(j) && S.parts[j]?.solid?.fam === fam);
+  const cache = new Map(), vol = (hs) => { const v = solidPiece(S, ids[0], cache, { hs }); return v ? soupVolume(v) : 0; };
   const same = (g, h) => g.s === h.s && Math.abs(g.d - h.d) < 1e-6 && g.n.every((x, c) => Math.abs(x - h.n[c]) < 1e-9);
+  const none = (hs, of) => vol(hs) <= Math.max(0.5, 1e-5 * of); // no material where hs all hold
+  const within = (A, h) => none([...A.hs, { ...h, s: -h.s }], A.v); // A lies on h's kept side
   let L = sol.map((q) => ({ hs: q.hs, v: vol(q.hs) }));
+  const fits = (hs, want) => Math.abs(vol(hs) - want) <= Math.max(1, 1e-5 * want) && !others.some((j) => { const o = S.parts[j].solid.hs; return !none([...o, ...hs], vol(o)); });
+  if (L.length > 2) { // all at once (a 3 x 3 grid merged in an order whose pairs make no rectangle)
+    const hs = []; for (const A of L) for (const h of A.hs) if (!hs.some((g) => same(g, h)) && L.every((B) => B === A || within(B, h))) hs.push(h);
+    if (fits(hs, L.reduce((t, A) => t + A.v, 0))) L = [{ hs, v: 0 }];
+  }
   for (let joined = true; joined && L.length > 1;) {
     joined = false;
     for (let a = 0; a < L.length && !joined; a++) for (let b = a + 1; b < L.length && !joined; b++) {
-      const hs = L[a].hs.filter((g) => L[b].hs.some((h) => same(g, h))), v = vol(hs), want = L[a].v + L[b].v;
-      if (!(Math.abs(v - want) <= Math.max(1, 1e-4 * want))) continue;
-      L = [...L.filter((_, j) => j !== a && j !== b), { hs, v }]; joined = true;
+      const A = L[a], B = L[b], hs = [...A.hs.filter((h) => within(B, h))];
+      for (const h of B.hs) if (within(A, h) && !hs.some((g) => same(g, h))) hs.push(h);
+      if (!fits(hs, A.v + B.v)) continue;
+      L = [...L.filter((_, j) => j !== a && j !== b), { hs, v: A.v + B.v }]; joined = true;
     }
   }
   if (L.length > 1) return false;
-  S.parts[ids[0]].solid = { fam: sol[0].fam, hs: L[0].hs };
+  if (L[0].hs.length) S.parts[ids[0]].solid = { fam, hs: L[0].hs }; else delete S.parts[ids[0]].solid; // the whole part again
   return true;
 }
 
@@ -257,7 +267,8 @@ export function section(S, i, pl) {
 // A piece's solid, welded, remembered while the mesh and its cuts stay the same: { pos, tri } or null.
 const solidMemo = new WeakMap();
 function pieceSolid(S, i) {
-  let m = solidMemo.get(S.pos); const key = `${S.nF}|${JSON.stringify(S.parts.map((p) => p.solid || 0))}`;
+  let h = 0; for (let f = 0; f < S.nF; f++) h = (h * 31 + S.labels[f]) | 0;
+  let m = solidMemo.get(S.pos); const key = `${S.nF}|${h}|${JSON.stringify(S.parts.map((p) => p.solid || 0))}`;
   if (!m || m.key !== key) { m = { key, cache: new Map(), v: new Map() }; solidMemo.set(S.pos, m); }
   if (!m.v.has(i)) { const v = closedPart(S, i, m.cache); m.v.set(i, v && weld(v, soupIndex(v))); }
   return m.v.get(i);
@@ -367,11 +378,15 @@ export function layFlat(v, bed = X1_BED) {
   let best = null;
   for (const w of ways) {
     const fp = footprint(v, w.R); if (!fitsIn(fp, bed)) continue;
-    const sup = support(v, w.R);
-    if (!best || sup < best.sup * 0.9 - 1) best = { ...fp, face: w.face, sup };
+    // a piece standing tall on a small base can tip: count that like support over its base
+    const tall = Math.max(0, fp.h / Math.min(fp.w, fp.d) - 2) * fp.w * fp.d;
+    if (best && tall >= best.score * 0.9 - 1) continue;
+    const score = support(v, w.R) + tall;
+    if (!best || score < best.score * 0.9 - 1) best = { ...fp, face: w.face, score };
+    if (best.score === 0) break; // nothing to support, flat on its biggest face
   }
   if (!best) return null;
-  delete best.sup; return best;
+  delete best.score; return best;
 }
 // Area (mm²) of v turned by R that faces down more steeply than 45° and isn't on the bed, in patches too wide to
 // bridge (a connector's hole, 10 mm across or less, bridges and needs none).
