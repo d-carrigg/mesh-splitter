@@ -189,3 +189,25 @@ test("a ring cut both ways and a 3 x 3 grid come apart into closed pieces that a
   assert.equal(core.partCounts(cube).filter((n, j) => j > 0 && n === 0).length, 1);
   assert.ok(Math.abs(solidOK(cube) - 600 * 600 * 600) < 10);
 });
+
+test("a cut face whose holes touch each other or the outline at a corner fills exactly", async () => {
+  const { capPlane } = await import("../app/solid.js");
+  // random sets of grid cells: their outlines touch diagonally, where cells meet at one corner
+  let s = 1; const R = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff), n = 8;
+  for (let t = 0; t < 200; t++) {
+    const on = Array.from({ length: n }, () => Array.from({ length: n }, () => R() < 0.55));
+    const has = (x, y) => x >= 0 && y >= 0 && x < n && y < n && on[x][y], id = (x, y) => y * (n + 1) + x, P = [], E = [];
+    for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) P.push(x * 1.7 + 0.13, y * 1.3 - 0.4, 2);
+    let cells = 0;
+    for (let x = 0; x < n; x++) for (let y = 0; y < n; y++) if (on[x][y]) { cells++;
+      if (!has(x, y - 1)) E.push([id(x, y), id(x + 1, y)]); if (!has(x + 1, y)) E.push([id(x + 1, y), id(x + 1, y + 1)]);
+      if (!has(x, y + 1)) E.push([id(x + 1, y + 1), id(x, y + 1)]); if (!has(x - 1, y)) E.push([id(x, y + 1), id(x, y)]); }
+    const out = capPlane(P, E, [0, 0, 1]);
+    assert.ok(out, `trial ${t} filled`);
+    let A = 0; const c = new Map(), add = (a, b) => c.set(`${a},${b}`, (c.get(`${a},${b}`) || 0) + 1);
+    for (const [a, b, d] of out) { A += ((P[3*b] - P[3*a]) * (P[3*d+1] - P[3*a+1]) - (P[3*b+1] - P[3*a+1]) * (P[3*d] - P[3*a])) / 2; add(a, b); add(b, d); add(d, a); }
+    for (const [a, b] of E) add(b, a);
+    assert.ok(Math.abs(A - cells * 1.7 * 1.3) < 1e-6, `trial ${t} area`);
+    for (const [k, m] of c) { const [a, b] = k.split(","); assert.equal(c.get(`${b},${a}`) || 0, m, `trial ${t} edge ${k} paired`); }
+  }
+});

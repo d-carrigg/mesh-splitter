@@ -114,13 +114,23 @@ export function capPlane(P, edges, N, extra = [], face = null) {
   if (!edges.length) return [];
   const next = new Map();
   for (const [a, b] of edges) { if (!next.has(a)) next.set(a, []); next.get(a).push(b); }
+  const [u, v] = basis(N);
+  const XS = new Float64Array(P.length / 3), YS = new Float64Array(P.length / 3);
+  for (let i = 0; i < XS.length; i++) { XS[i] = u[0] * P[3*i] + u[1] * P[3*i+1] + u[2] * P[3*i+2]; YS[i] = v[0] * P[3*i] + v[1] * P[3*i+1] + v[2] * P[3*i+2]; }
+  const X = (i) => XS[i], Y = (i) => YS[i];
+  // where the face touches itself (a point two loops share), turn as far left as possible: each loop stays simple
+  const take = (p, a, l) => {
+    if (l.length < 2) return l.pop();
+    const dx = X(a) - X(p), dy = Y(a) - Y(p), turn = (b) => Math.atan2(dx * (Y(b) - Y(a)) - dy * (X(b) - X(a)), dx * (X(b) - X(a)) + dy * (Y(b) - Y(a)));
+    let k = 0; for (let j = 1; j < l.length; j++) if (turn(l[j]) > turn(l[k])) k = j;
+    return l.splice(k, 1)[0]; };
   const loops = [];
   for (const [start] of next) {
     while (next.get(start)?.length) {
-      const lp = [start], pos = new Map([[start, 0]]); let a = start, guard = 0;
+      const lp = [start], pos = new Map([[start, 0]]); let a = start, prev = start, guard = 0;
       for (;;) {
         const l = next.get(a); if (!l?.length) return null;
-        a = l.pop(); if (a === start) break;
+        const b = take(prev, a, l); prev = a; a = b; if (a === start) break;
         // a corner the cut face touches twice (a frame cut through its inside corner): split off the loop it closed
         if (pos.has(a)) { const j = pos.get(a), sub = lp.splice(j + 1); for (const x of sub) pos.delete(x); sub.unshift(a); if (sub.length >= 3) loops.push(sub); }
         else { pos.set(a, lp.length); lp.push(a); }
@@ -129,12 +139,8 @@ export function capPlane(P, edges, N, extra = [], face = null) {
       if (lp.length >= 3) loops.push(lp);
     }
   }
-  const [u, v] = basis(N);
   if (face) for (const lp of loops) face.push(lp.map((i) => [P[3*i], P[3*i+1], P[3*i+2]]));
   loops.push(...extra);
-  const XS = new Float64Array(P.length / 3), YS = new Float64Array(P.length / 3);
-  for (let i = 0; i < XS.length; i++) { XS[i] = u[0] * P[3*i] + u[1] * P[3*i+1] + u[2] * P[3*i+2]; YS[i] = v[0] * P[3*i] + v[1] * P[3*i+1] + v[2] * P[3*i+2]; }
-  const X = (i) => XS[i], Y = (i) => YS[i];
   const area = (lp) => { let a = 0; for (let k = 0; k < lp.length; k++) { const p = lp[k], q = lp[(k+1) % lp.length]; a += X(p) * Y(q) - X(q) * Y(p); } return a / 2; };
   const inside = (x, y, lp) => { let c = false; for (let k = 0, j = lp.length - 1; k < lp.length; j = k++) { const yi = Y(lp[k]), yj = Y(lp[j]); if ((yi > y) !== (yj > y) && x < ((X(lp[j]) - X(lp[k])) * (y - yi)) / (yj - yi) + X(lp[k])) c = !c; } return c; };
   const outer = [], holes = [];
@@ -148,7 +154,8 @@ export function capPlane(P, edges, N, extra = [], face = null) {
   outer.sort((p, q) => p.a - q.a);
   const groups = outer.map((o) => ({ lp: o.lp, holes: [] }));
   for (const hl of holes) {
-    const p = hl.lp[0], g = groups.find((o) => inside(X(p), Y(p), o.lp));
+    // the smallest outline round most of its points (one may lie on the outline, where a hole touches it)
+    const g = groups.find((o) => 2 * hl.lp.filter((p) => inside(X(p), Y(p), o.lp)).length > hl.lp.length);
     if (!g) return null;
     g.holes.push(hl.lp);
   }
@@ -160,29 +167,66 @@ export function capPlane(P, edges, N, extra = [], face = null) {
 }
 
 // One outline with its holes joined in by a cut from each hole's rightmost point to the nearest point of the outline
-// it can see. The outline is a linked list (node -> vertex), so joining a hole costs one pass over the points.
+// it can see. The outline is a linked list (node -> vertex), so joining a hole costs one pass over the points. Points,
+// nodes and edges sit in a grid, so finding the nearest visible point looks only near the hole.
 function bridge(outer, holes, X, Y) {
-  const V = [...outer], nx = outer.map((_, k) => (k + 1) % outer.length);
+  const V = [...outer], nx = outer.map((_, k) => (k + 1) % outer.length), pv = outer.map((_, k) => (k + outer.length - 1) % outer.length);
   const hs = holes.map((h) => { let m = 0; for (let k = 1; k < h.length; k++) if (X(h[k]) > X(h[m])) m = k; return { h, m }; }).sort((a, b) => X(b.h[b.m]) - X(a.h[a.m]));
   const o = (p, q, r) => (X(q) - X(p)) * (Y(r) - Y(p)) - (Y(q) - Y(p)) * (X(r) - X(p));
   const cross = (a, b, c, d) => a !== c && a !== d && b !== c && b !== d && o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
-  const E = [], pts = [...outer];
-  for (const L of [outer, ...holes]) for (let k = 0; k < L.length; k++) E.push(L[k], L[(k+1) % L.length]);
-  for (const { h } of hs) pts.push(...h);
+  const pts = [...outer]; for (const { h } of hs) pts.push(...h);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const r of pts) { x0 = Math.min(x0, X(r)); y0 = Math.min(y0, Y(r)); x1 = Math.max(x1, X(r)); y1 = Math.max(y1, Y(r)); }
+  const c = Math.max(x1 - x0, y1 - y0, 1e-9) / Math.max(1, Math.ceil(Math.sqrt(pts.length / 2)));
+  const nc = Math.floor(Math.max(x1 - x0, y1 - y0) / c) + 1;
+  const cx = (x) => Math.min(nc - 1, Math.max(0, Math.floor((x - x0) / c))), cy = (y) => Math.min(nc - 1, Math.max(0, Math.floor((y - y0) / c)));
+  const grid = () => new Map(), put = (g, key, v) => { let l = g.get(key); if (!l) g.set(key, (l = [])); l.push(v); };
+  // the cells a segment passes through, with their neighbors
+  const along = (a, b, f) => {
+    const n = Math.ceil(Math.hypot(X(b) - X(a), Y(b) - Y(a)) / (c / 2)) + 1, seen = new Set();
+    for (let t = 0; t <= n; t++) { const i = cx(X(a) + (X(b) - X(a)) * t / n), j = cy(Y(a) + (Y(b) - Y(a)) * t / n);
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= nc || jj >= nc) continue; const key = ii * nc + jj; if (!seen.has(key)) { seen.add(key); f(key); } } } };
+  const EG = grid(), PG = grid(), NG = grid(), E = [];
+  const addEdge = (a, b) => { const e = E.length; E.push(a, b); along(a, b, (key) => put(EG, key, e)); };
+  for (const L of [outer, ...holes]) for (let k = 0; k < L.length; k++) addEdge(L[k], L[(k+1) % L.length]);
+  for (const r of pts) put(PG, cx(X(r)) * nc + cy(Y(r)), r);
+  const addNode = (k) => put(NG, cx(X(V[k])) * nc + cy(Y(V[k])), k);
+  V.forEach((_, k) => addNode(k));
+  const node = new Map(); outer.forEach((v, k) => node.set(v, [k]));
+  const join = (at, ring) => {
+    const after = nx[at], first = V.length;
+    ring.forEach((v, r) => { V.push(v); nx.push(r + 1 < ring.length ? first + r + 1 : after); pv.push(r ? first + r - 1 : at); addNode(first + r);
+      if (!node.has(v)) node.set(v, []); node.get(v).push(first + r); });
+    pv[after] = first + ring.length - 1; nx[at] = first; };
+  // w lies inside the corner the outline makes at node k (a point the outline passes more than once has one per pass)
+  const ang = (k, w) => Math.atan2(Y(w) - Y(V[k]), X(w) - X(V[k]));
+  const wedge = (k, w) => { const t = (a) => (a - ang(k, V[nx[k]]) + 4 * Math.PI) % (2 * Math.PI); return t(ang(k, w)) <= t(ang(k, V[pv[k]])) + 1e-12; };
   for (const { h, m } of hs) {
+    // a hole that touches the outline (or a hole already joined) at a shared point is spliced in there, no cut needed
+    const j = h.findIndex((v) => node.has(v));
+    if (j >= 0) { const w = h[(j + 1) % h.length], ks = node.get(h[j]); join(ks.find((k) => wedge(k, w)) ?? ks[0], [...h.slice(j + 1), ...h.slice(0, j), h[j]]); continue; }
     const p = h[m], px = X(p), py = Y(p);
     // a cut that grazes another point (one in line with it, as holes in a row are) would pinch the outline there
-    const grazes = (q) => { const dx = X(q) - px, dy = Y(q) - py, l2 = dx * dx + dy * dy || 1;
-      for (const r of pts) { if (r === p || r === q || (X(r) === X(q) && Y(r) === Y(q))) continue; const t = ((X(r) - px) * dx + (Y(r) - py) * dy) / l2; if (t <= 0 || t >= 1) continue; const ex = px + t * dx - X(r), ey = py + t * dy - Y(r); if (ex * ex + ey * ey < 1e-10 * l2) return true; }
-      return false; };
-    const ok = (k) => { const q = V[k]; for (let e = 0; e < E.length; e += 2) if (cross(p, q, E[e], E[e+1])) return false; return !grazes(q); };
+    const grazes = (q) => { const dx = X(q) - px, dy = Y(q) - py, l2 = dx * dx + dy * dy || 1; let hit = false;
+      along(p, q, (key) => { if (!hit) for (const r of PG.get(key) || []) { if (r === p || r === q || (X(r) === X(q) && Y(r) === Y(q))) continue; const t = ((X(r) - px) * dx + (Y(r) - py) * dy) / l2; if (t <= 0 || t >= 1) continue; const ex = px + t * dx - X(r), ey = py + t * dy - Y(r); if (ex * ex + ey * ey < 1e-10 * l2) { hit = true; break; } } });
+      return hit; };
+    const ok = (k) => { const q = V[k]; let bad = false, seen = new Set();
+      along(p, q, (key) => { if (!bad) for (const e of EG.get(key) || []) { if (seen.has(e)) continue; seen.add(e); if (cross(p, q, E[e], E[e+1])) { bad = true; break; } } });
+      return !bad && (V[k] === p || wedge(k, p)) && !grazes(q); };
     const d = (k) => (X(V[k]) - px) ** 2 + (Y(V[k]) - py) ** 2;
-    let at = 0; for (let k = 1; k < V.length; k++) if (d(k) < d(at)) at = k;
-    if (!ok(at)) { at = V.map((_, k) => k).sort((a, b) => d(a) - d(b)).find(ok); if (at === undefined) return null; }
+    // nodes ring by ring out from p: a node is tried once no unseen node can be nearer
+    const pi = cx(px), pj = cy(py); let at = -1; const wait = [];
+    for (let r = 0; at < 0; r++) {
+      const last = r > nc;
+      if (!last) for (let i = pi - r; i <= pi + r; i++) for (let jj = pj - r; jj <= pj + r; jj++) {
+        if (Math.max(Math.abs(i - pi), Math.abs(jj - pj)) !== r || i < 0 || jj < 0 || i >= nc || jj >= nc) continue;
+        for (const k of NG.get(i * nc + jj) || []) wait.push([d(k), k]); }
+      wait.sort((a, b) => b[0] - a[0]);
+      while (wait.length && (last || wait[wait.length - 1][0] <= (r * c) ** 2)) { const [, k] = wait.pop(); if (ok(k)) { at = k; break; } }
+      if (last && at < 0) return null;
+    }
     // at -> p, round the hole, back to p, back to (a copy of) at, then on as before
-    const after = nx[at], first = V.length, ring = [...h.slice(m), ...h.slice(0, m), p, V[at]];
-    ring.forEach((v, j) => { V.push(v); nx.push(j + 1 < ring.length ? first + j + 1 : after); });
-    nx[at] = first; E.push(p, V[at]);
+    const q = V[at]; join(at, [...h.slice(m), ...h.slice(0, m), p, q]); addEdge(p, q);
   }
   const poly = []; let k = 0; do { poly.push(V[k]); k = nx[k]; } while (k !== 0 && poly.length <= V.length);
   return poly;
@@ -190,6 +234,22 @@ function bridge(outer, holes, X, Y) {
 
 // Ear clipping of polygon idx (CCW in X, Y; a bridged one repeats points). Pushes index triples; false when stuck.
 // Only a corner that isn't convex (or a repeated point) can lie in an ear, so those are kept in a grid to look up.
+// Stuck with the outline passing one point twice (where holes and outline touch): cut it into the two loops that
+// point closes and clip each on its own.
+function split(b, left, idx, prev, next, same, cr, X, Y, out) {
+  const ring = []; for (let k = b, n = 0; n < left; n++, k = next[k]) ring.push(k);
+  const area = (L) => { let a = 0; for (let i = 0; i < L.length; i++) { const p = L[i], q = L[(i + 1) % L.length]; a += X(idx[p]) * Y(idx[q]) - X(idx[q]) * Y(idx[p]); } return a; };
+  for (let i = 0; i < ring.length; i++) for (let j = i + 2; j < ring.length; j++) {
+    if (!same(ring[i], ring[j]) || (i === 0 && j === ring.length - 1)) continue;
+    const L1 = ring.slice(i, j), L2 = [...ring.slice(j), ...ring.slice(0, i)];
+    if (L1.length < 3 || L2.length < 3 || area(L1) <= 0 || area(L2) <= 0) continue;
+    const mark = out.length;
+    if (earClip(L1.map((k) => idx[k]), X, Y, out) && earClip(L2.map((k) => idx[k]), X, Y, out)) return true;
+    out.length = mark;
+  }
+  return false;
+}
+
 function earClip(idx, X, Y, out) {
   const m = idx.length, x = idx.map(X), y = idx.map(Y);
   let size = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -212,25 +272,41 @@ function earClip(idx, X, Y, out) {
   const blocked = (a, b, c) => {
     const gx0 = cx(Math.min(x[a], x[b], x[c])), gx1 = cx(Math.max(x[a], x[b], x[c])), gy0 = cy(Math.min(y[a], y[b], y[c])), gy1 = cy(Math.max(y[a], y[b], y[c]));
     for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) for (const p of grid[gy * G + gx]) {
-      if (same(p, a) || same(p, b) || same(p, c)) continue;
+      // another pass through a corner: blocked if an edge leaves it into the triangle
+      if (same(p, a) || same(p, b) || same(p, c)) {
+        if (p === a || p === b || p === c) continue;
+        const [X0, Y0, Z0] = same(p, a) ? [a, b, c] : same(p, b) ? [b, c, a] : [c, a, b];
+        for (const q of [prev[p], next[p]]) if (!same(q, Y0) && !same(q, Z0) && cr(X0, Y0, q) > eps && cr(X0, q, Z0) > eps) return true;
+        continue;
+      }
       if (cr(a, b, p) >= -eps && cr(b, c, p) >= -eps && cr(c, a, p) >= -eps) return true;
     }
     return false;
   };
   const clip = (b) => { const a = prev[b], c = next[b]; next[a] = c; prev[c] = a; alive[b] = 0; mark(b); mark(a); mark(c); return a; };
   let left = m, b = 0, miss = 0;
+  // a spike out and back to the same point (left where an ear met another pass through a corner) has no area: drop it
+  const tidy = (k) => {
+    while (left > 2 && alive[k]) {
+      if (idx[prev[k]] === idx[next[k]]) { k = clip(k); left--; }
+      else if (idx[k] === idx[next[k]]) { clip(next[k]); left--; }
+      else break;
+    }
+    return k; };
   while (left > 3) {
     const a = prev[b], c = next[b];
-    if (cr(a, b, c) > eps && !blocked(a, b, c)) { out.push([idx[a], idx[b], idx[c]]); b = clip(b); left--; miss = 0; continue; }
+    if (cr(a, b, c) > eps && !blocked(a, b, c)) { out.push([idx[a], idx[b], idx[c]]); b = clip(b); left--; tidy(next[b]); b = tidy(b); miss = 0; continue; }
     b = c; if (++miss <= left) continue;
     // with no ear left but points in line, a flat triangle over one keeps the faces joined edge to edge
     let flat = -1;
     for (let k = b, n = 0; n < left; n++, k = next[k]) if (Math.abs(cr(prev[k], k, next[k])) <= eps) { flat = k; break; }
-    if (flat < 0) return false;
+    if (flat < 0) return split(b, left, idx, prev, next, same, cr, X, Y, out);
     if (!same(prev[flat], next[flat])) out.push([idx[prev[flat]], idx[flat], idx[next[flat]]]);
     b = clip(flat); left--; miss = 0;
   }
+  if (left < 3) return true;
   const a = prev[b], c = next[b];
+  if (idx[a] === idx[b] || idx[b] === idx[c] || idx[a] === idx[c]) return true;
   if (cr(a, b, c) < -eps) return false;
   out.push([idx[a], idx[b], idx[c]]);
   return true;
