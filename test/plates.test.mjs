@@ -211,3 +211,23 @@ test("a cut face whose holes touch each other or the outline at a corner fills e
     for (const [k, m] of c) { const [a, b] = k.split(","); assert.equal(c.get(`${b},${a}`) || 0, m, `trial ${t} edge ${k} paired`); }
   }
 });
+
+test("a big mesh cuts without crashing, and Split to fit gets past planes that can't be cut", () => {
+  const snow = core.parseSTL(fs.readFileSync(new URL("../examples/snowman/snowman.stl", import.meta.url)));
+  const T = core.newSplit("snowman", { pos: snow, tri: core.soupIndex(snow), source: { type: "stl" } });
+  T.labels.fill(1); T.parts.push(core.newPart(T, { name: "Snowman" }));
+  assert.ok(T.nF > 40000);
+  assert.ok(core.checkedCut(T, 1, { n: [0, 0, 1], d: (T.G.bbox[2] + T.G.bbox[5]) / 2 }) > 1);
+  // a 600 mm rocket painted in two halves with a wavy seam along its length: many planes across a piece fold over
+  const soup = core.parseSTL(fs.readFileSync(new URL("../examples/rocket/rocket.stl", import.meta.url)));
+  let z0 = Infinity, z1 = -Infinity; for (let k = 2; k < soup.length; k += 3) { z0 = Math.min(z0, soup[k]); z1 = Math.max(z1, soup[k]); }
+  for (let k = 0; k < soup.length; k++) soup[k] *= k % 3 === 2 ? 600 / (z1 - z0) : 2.5;
+  const R = core.newSplit("rocket", { pos: soup, tri: core.soupIndex(soup), source: { type: "stl" } });
+  R.labels.fill(1); R.parts.push(core.newPart(R, { name: "Left" }), core.newPart(R, { name: "Right" }));
+  for (let f = 0; f < R.nF; f++) { const c = [0, 1, 2].map((ax) => [0, 1, 2].reduce((s, e) => s + R.pos[3*R.tri[3*f+e]+ax], 0) / 3); if (c[0] > 10 * Math.sin(c[2] / 15)) R.labels[f] = 2; }
+  const before = [1, 2].reduce((t, j) => t + core.soupVolume(core.closedPart(R, j)), 0);
+  const r = splitToFit(R);
+  assert.deepEqual(r.left, []);
+  let after = 0; for (let j = 1; j < R.parts.length; j++) after += core.soupVolume(core.closedPart(R, j));
+  assert.ok(Math.abs(after - before) < 1e-6 * before);
+});

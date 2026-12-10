@@ -20,8 +20,9 @@ const dot = (n, P, v) => n[0] * P[3*v] + n[1] * P[3*v+1] + n[2] * P[3*v+2];
 // ---------------------------------------------------------------- plane cut
 // Cuts part i of split S along plane pl: every triangle the plane crosses is split along it (in every part, so the
 // mesh stays closed with no T-junctions), and the part's faces on the + side go to a new part. The surface is
-// unchanged: only vertices on the plane are added. Returns the new part's index, or -1 when nothing of part i lies
-// on one of the sides. S.pos, S.tri, S.G, S.labels and the parts' seed faces are replaced.
+// unchanged: only vertices on the plane are added. Returns the new part's index, -1 when nothing of part i lies
+// on one of the sides, or -2 when a piece's side can't be made. S.pos, S.tri, S.G, S.labels and the parts' seed
+// faces are replaced.
 export function planeCut(S, i, pl, opts = {}) {
   const { n, d } = pl, P = S.pos, T = S.tri, nV = S.nV, nF = S.nF;
   const sd = new Float64Array(nV), E = eps(P);
@@ -30,6 +31,8 @@ export function planeCut(S, i, pl, opts = {}) {
   if (S.parts[i]?.solid) { // a piece's solid, not its faces: a piece inside the model has none on one side or either
     const hs = S.parts[i].solid.hs, has = (s) => { const v = solidPiece(S, i, opts.cache, { hs: [...hs, { n, d, s }] }); return v && soupVolume(v) > 1e-3 ? 1 : 0; };
     plus = has(1); minus = has(-1);
+    // the plane runs through the piece but a side can't be made (its solid folds over where a curved seam is capped)
+    if (!plus || !minus) { const p = partPoints(S, i, null); let lo = false, hi = false; for (let k = 0; k < p.length; k += 3) { const x = n[0] * p[k] + n[1] * p[k+1] + n[2] * p[k+2] - d; if (x < -E) lo = true; else if (x > E) hi = true; } if (lo && hi) return -2; }
   } else for (let f = 0; f < nF; f++) if (S.labels[f] === i) for (let c = 0; c < 3; c++) { const s = sd[T[3*f+c]]; if (s > 0) plus = 1; else if (s < 0) minus = 1; }
   if (!plus || !minus) return -1;
   const pos = Array.from(P), tri = [], lab = [], par = [], side = [], at = new Map();
@@ -105,10 +108,13 @@ export function checkedCut(S, i, pl, opts = {}) {
     if (lo && hi && S.labels[f] !== i) crossed.add(S.labels[f]);
   }
   const keep = [...crossed].filter((j) => j > 0 && S.parts[j]?.solid && whole(j));
-  const k = planeCut(S, i, pl, { ...opts, cache }); if (k < 0) return k;
-  memo = new Map(); cache = new Map();
-  const v1 = vol([i, k, ...near]);
-  if (Math.abs(v1 - v0) <= Math.max(1, 1e-4 * Math.abs(v0)) && [i, k, ...keep].every(whole)) return k;
+  let k;
+  try {
+    k = planeCut(S, i, pl, { ...opts, cache }); if (k < 0) return k;
+    memo = new Map(); cache = new Map();
+    const v1 = vol([i, k, ...near]);
+    if (Math.abs(v1 - v0) <= Math.max(1, 1e-4 * Math.abs(v0)) && [i, k, ...keep].every(whole)) return k;
+  } catch (err) { Object.assign(S, save); throw err; } // never leave the model half cut
   Object.assign(S, save);
   return -2;
 }
@@ -246,7 +252,7 @@ export function section(S, i, pl) {
       const e = L[L.length - 1]; let bi = -1, bd = d2(e, L[0]);
       runs.forEach((r, j) => { const d = d2(e, r[0]); if (d < bd) { bd = d; bi = j; } });
       if (bi < 0) break;
-      L.push(...runs.splice(bi, 1)[0]);
+      for (const x of runs.splice(bi, 1)[0]) L.push(x);
     }
     rings.push(L);
   }
@@ -454,7 +460,10 @@ export function splitToFit(S, bed = X1_BED, opts = {}) {
       const cur = queue.shift();
       if (partFits(S, cur, bed, M(cur))) continue;
       let c = null, k = -1;
-      for (const cand of bestCuts(S, cur, bed, reach, M(cur))) { k = checkedCut(S, cur, cand.plane); if (k >= 0) { c = cand; break; } if (k === -1) break; }
+      for (const more of [false, true]) {
+        for (const cand of bestCuts(S, cur, bed, reach, M(cur), more)) { k = checkedCut(S, cur, cand.plane); if (k >= 0) { c = cand; break; } }
+        if (k >= 0) break;
+      }
       if (k < 0) { left.push(cur); continue; }
       cuts.push({ part: cur, piece: k, plane: c.plane });
       job.pieces.push(k); queue.push(cur, k);
@@ -470,7 +479,7 @@ export function splitToFit(S, bed = X1_BED, opts = {}) {
 }
 // Planes that cut the first piece off part i: across its longest axis, where the piece below fits the bed and
 // enough length is left for the rest, at the shortest outline with room for a pin, best first.
-function bestCuts(S, i, bed, reach, M) {
+function bestCuts(S, i, bed, reach, M, more = false) {
   const v = partPoints(S, i, null); if (!v.length) return [];
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let k = 0; k < v.length; k += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], v[k+c]); hi[c] = Math.max(hi[c], v[k+c]); }
@@ -479,11 +488,14 @@ function bestCuts(S, i, bed, reach, M) {
   const plans = axes.map((ax) => {
     const L = hi[ax] - lo[ax]; if (L < 2 * MIN_PIECE) return [];
     const pieces = Math.max(2, Math.ceil(L / reach)), n = [0, 0, 0]; n[ax] = 1;
-    // the first cut leaves at most (pieces - 1) x reach for the rest, and no piece thinner than MIN_PIECE
+    // the first cut leaves at most (pieces - 1) x reach for the rest, and no piece thinner than MIN_PIECE. more: the
+    // planes past that, which leave one piece more, for when none of those can be cut
     const t0 = Math.max(lo[ax] + MIN_PIECE, hi[ax] - (pieces - 1) * reach), t1 = Math.min(hi[ax] - MIN_PIECE, lo[ax] + reach);
     if (t1 < t0) return [];
-    const step = Math.max(1, (t1 - t0) / 80), cand = [];
-    for (let t = t0; t <= t1 + 1e-9; t += step) {
+    const w0 = Math.max(lo[ax] + MIN_PIECE, hi[ax] - pieces * reach), cand = [], ts = [];
+    if (!more) for (let t = t0, step = Math.max(1, (t1 - t0) / 80); t <= t1 + 1e-9; t += step) ts.push(t);
+    else for (let t = t0 - 5, step = Math.max(5, (t0 - w0) / 40); t >= w0 - 1e-9; t -= step) ts.push(t);
+    for (const t of ts) {
       const loops = section(S, i, { n, d: t });
       if (!loops.length) { cand.push({ t, len: 0, cross: false }); continue; } // between shells: a cut with no face at all
       const big = loops.reduce((m, l) => (Math.abs(l.area) > Math.abs(m.area) ? l : m)), outs = loops.filter((l) => Math.sign(l.area) === Math.sign(big.area));
@@ -493,7 +505,10 @@ function bestCuts(S, i, bed, reach, M) {
     // shortest outline first (a neck, a waist); among about equal ones (a box, a slab), the one nearest equal pieces
     const even = lo[ax] + L / pieces, score = (c) => c.len * (1 + (0.3 * Math.abs(c.t - even)) / L);
     // planes clear of the part's curved seams first, since a cut across one splits that seam and loses its connector
-    return cand.sort((a, b) => a.cross - b.cross || score(a) - score(b)).slice(0, 40).map((c) => ({ ...c, ax, n }));
+    // spread along the part, since planes close together fail together (where a piece's solid can't be cut)
+    const kept = [];
+    for (const c of cand.sort((a, b) => a.cross - b.cross || score(a) - score(b))) if (kept.length < 12 && kept.every((o) => Math.abs(o.t - c.t) > L / 25)) kept.push(c);
+    return kept.map((c) => ({ ...c, ax, n }));
   });
   // best: the piece below fits the bed; else (too big in two directions) it fits across this direction, which is one
   // that's too long, and is cut again across another. A few of each, in order, for checkedCut to try.

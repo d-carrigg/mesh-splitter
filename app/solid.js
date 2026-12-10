@@ -65,9 +65,9 @@ export function clipSoup(v, h, opt = {}) {
     if (r !== i) one.set(i, r); else { const k = key(...g); if (!cell.has(k)) cell.set(k, []); cell.get(k).push(i); }
   }
   if (one.size) {
-    const kept = [];
-    for (let f = 0; f < tri.length; f += 3) { const [a, b, c] = [0, 1, 2].map((e) => one.get(tri[f+e]) ?? tri[f+e]); if (a !== b && b !== c && a !== c) kept.push(a, b, c); }
-    tri.length = 0; tri.push(...kept);
+    let o = 0;
+    for (let f = 0; f < tri.length; f += 3) { const [a, b, c] = [0, 1, 2].map((e) => one.get(tri[f+e]) ?? tri[f+e]); if (a !== b && b !== c && a !== c) { tri[o++] = a; tri[o++] = b; tri[o++] = c; } }
+    tri.length = o;
   }
   // the edges left open lie on the plane, and flat faces facing -s·n close them
   const cnt = new Map();
