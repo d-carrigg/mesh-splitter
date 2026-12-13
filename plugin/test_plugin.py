@@ -4,6 +4,7 @@ import base64
 import json
 import importlib.util
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -364,17 +365,27 @@ class BuildTests(unittest.TestCase):
                             "--page-out", str(Path(d) / "not" / "made" / "yet" / "page.html")],
                            check=True, capture_output=True)
             z = zipfile.ZipFile(out)
-            info = "mesh_splitter_any-9.9.9.dist-info/"
+            info = "mesh_splitter-9.9.9.dist-info/"
             self.assertEqual(sorted(z.namelist()), sorted([
                 "mesh_splitter_any/__init__.py", "mesh_splitter_any/page.html", "mesh_splitter_any/native.py",
                 "mesh_splitter_any/handoff.py", "mesh_splitter_any/project3mf.py", "mesh_splitter_any/savedialog.py",
                 *[f"mesh_splitter_any/examples/{n}.{x}" for n in __import__("build").EXAMPLES for x in ("msx", "png")],
                 info + "METADATA", info + "WHEEL", info + "top_level.txt", info + "RECORD", info + "LICENSE"]))
             meta = z.read(info + "METADATA").decode()
-            for line in ("Name: Mesh Splitter", "Version: 9.9.9", "Author: d-carrigg", "License: MIT", "Requires-Dist: numpy"):
+            for line in ("Name: Mesh-Splitter\n", "Version: 9.9.9", "Author: d-carrigg", "License: MIT", "Requires-Dist: numpy"):
                 self.assertIn(line, meta)
             self.assertIn("Tag: py3-none-any", z.read(info + "WHEEL").decode())
             self.assertIn("Copyright (c) 2026 Darin Carrigg", z.read(info + "LICENSE").decode())
+            # OrcaSlicer 2.6 installs the wheel with uv like this (docs/HLSD/python-plugin-wheel-installation.md),
+            # under a file name made from METADATA. uv refuses invalid metadata, so the plugin then never activates.
+            wheel = Path(d) / "uv" / "Mesh_Splitter-9.9.9-py3-none-any.whl"
+            wheel.parent.mkdir()
+            shutil.copy(out, wheel)
+            uv = subprocess.run(["uv", "--no-config", "pip", "install", "--python", sys.executable, "--no-python-downloads",
+                                 "--no-deps", "--no-index", "--no-cache", "--link-mode", "copy",
+                                 "--target", str(Path(d) / "uv" / "target"), str(wheel)], capture_output=True, text=True)
+            self.assertEqual(uv.returncode, 0, uv.stderr)
+            self.assertTrue((Path(d) / "uv" / "target" / "mesh_splitter_any" / "page.html").is_file())
             z.extractall(d)
             fake_orca.install([])
             sys.path.insert(0, d)  # OrcaSlicer imports the package by name (top_level.txt)
@@ -400,9 +411,9 @@ class BuildTests(unittest.TestCase):
             subprocess.run([sys.executable, str(HERE / "build.py"), "--version", "9.9.9", "--out", str(Path(d) / "x.whl")],
                            check=True, capture_output=True, env=env)
             z = zipfile.ZipFile(Path(d) / "x.whl")
-            info = "mesh_splitter_copy_any-9.9.9.dist-info/"
+            info = "mesh_splitter_unofficial_copy-9.9.9.dist-info/"
             self.assertEqual(z.read(info + "top_level.txt").decode(), "mesh_splitter_copy_any\n")
-            self.assertIn("Name: Mesh Splitter (unofficial copy)\n", z.read(info + "METADATA").decode())
+            self.assertIn("Name: Mesh-Splitter-unofficial-copy\n", z.read(info + "METADATA").decode())
             html = z.read("mesh_splitter_copy_any/page.html").decode()
             self.assertNotIn("Official build by", html)
             self.assertIn("Unofficial copy.", html)
