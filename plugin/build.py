@@ -214,6 +214,10 @@ def write_wheel(out, src, page, version, package):
         sys.exit("plugin.py: script header not found")
     header, code = m.group(1), src[m.end():]
     deps = json.loads(re.search(r"^# dependencies = (\[.*\])$", header, re.M).group(1))
+    # Name is the package name. OrcaSlicer 2.6 installs the wheel with uv, which refuses a Name with a space or a
+    # .dist-info folder named differently from Name. An OrcaCloud listing may read the package to import from Name or
+    # from the .dist-info folder, so all three agree. OrcaSlicer shows Name for a local install and the listing's name
+    # for an OrcaCloud install.
     info = f"{package}-{version}.dist-info/"
     if sorted(SUBMODULE_RE.findall(code)) != IMPORTED:
         sys.exit(f"plugin.py: expected `import <name>  # noqa: E402` for each of {IMPORTED}")
@@ -224,7 +228,7 @@ def write_wheel(out, src, page, version, package):
            for m in SUBMODULES},
         f"{package}/page.html": page,
         info + "METADATA": "Metadata-Version: 2.1\n"
-                           f"Name: {header_field(header, 'name')}\nVersion: {version}\n"
+                           f"Name: {package}\nVersion: {version}\n"
                            f"Summary: {header_field(header, 'description')}\nAuthor: {header_field(header, 'author')}\n"
                            "License: MIT\nLicense-File: LICENSE\nRequires-Python: >=3.12\n" + "".join(f"Requires-Dist: {d}\n" for d in deps),
         info + "WHEEL": "Wheel-Version: 1.0\nGenerator: mesh-splitter plugin/build.py\nRoot-Is-Purelib: true\n"
