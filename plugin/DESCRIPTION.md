@@ -6,7 +6,7 @@ Split one solid mesh into separate, color-coded parts to edit it, color it, or p
 
 > **New in 0.3.22:** models bigger than your bed now [split to fit](https://d-carrigg.github.io/mesh-splitter/features/split-to-fit/) across plates, with a new Cut tool. Three new open-source [example models](https://d-carrigg.github.io/mesh-splitter/examples/) (a snowman, an excavator and a desk lamp) open from a live home screen, ready to split. Every cut piece is now solid, so grids and rings split cleanly.
 >
-> **Try it free in your browser:** [splitmesh.carrigg.dev](https://splitmesh.carrigg.dev). No account, no cookies, and your model never leaves your computer.
+> **Use it free in your browser:** [splitmesh.carrigg.dev](https://splitmesh.carrigg.dev). No account, no cookies, and your model never leaves your computer.
 
 For the example photo, I made the eyes 1 part, then replaced them with a flipped version to change where the figure looked. See more in the [Examples](https://d-carrigg.github.io/mesh-splitter/examples/).
 
