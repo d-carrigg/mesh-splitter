@@ -438,6 +438,14 @@ export function plateOrigin(k, n, bed) { // PartPlateList::compute_shape_positio
   const root = Math.sqrt(Math.max(1, n)), cols = Math.round(root) + (root > Math.round(root) ? 1 : 0);
   return [(k % cols) * bed.w * (1 + PLATE_GAP), -Math.floor(k / cols) * bed.d * (1 + PLATE_GAP)];
 }
+// The settings with the bed the pieces were laid out for: OrcaSlicer places each plate from printable_area, so a
+// layout for another bed size lands on the wrong plates unless the project says that size.
+function bedSettings(settings, bed) {
+  const r = (x0, y0, x1, y1) => [`${x0}x${y0}`, `${x1}x${y0}`, `${x1}x${y1}`, `${x0}x${y1}`];
+  const ex = bed.exclude?.[0];
+  return { ...settings, printable_area: r(0, 0, bed.w, bed.d), bed_exclude_area: ex ? r(...ex) : ["0x0"],
+    ...(bed.h ? { printable_height: String(bed.h) } : {}) };
+}
 // Project settings (settings: a full OrcaSlicer config with one filament, keys: its per-filament settings) for
 // filament slots 1..top, each filament in colors[slot] when given.
 export function withFilaments(settings, keys, top, colors = {}) {
@@ -487,6 +495,6 @@ ${items.join("\n")}
     "3D/3dmodel.model": strToU8(model),
     "Metadata/model_settings.config": strToU8(config),
   };
-  if (opts.settings) files["Metadata/project_settings.config"] = strToU8(JSON.stringify(opts.settings, null, 4));
+  if (opts.settings) files["Metadata/project_settings.config"] = strToU8(JSON.stringify(bedSettings(opts.settings, bed), null, 4));
   return { out: zipSync(files, { level: 6 }), plates: n };
 }
