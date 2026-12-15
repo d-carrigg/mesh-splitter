@@ -357,7 +357,7 @@ const fitsIn = (f, bed) => {
 
 // Flat faces of a closed triangle soup v that it can lie on: groups of coplanar triangles whose plane has the whole
 // piece on one side. [{ n (outward), area }], largest first.
-export function flatFaces(v) {
+export function flatFaces(v, small = false) {
   const groups = new Map();
   let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let k = 0; k < v.length; k += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], v[k+c]); hi[c] = Math.max(hi[c], v[k+c]); }
@@ -374,7 +374,7 @@ export function flatFaces(v) {
   }
   const out = [];
   for (const g of groups.values()) {
-    if (g.area < Math.max(25, total * 0.01)) continue; // under 5 x 5 mm, or 1% of the surface: not something to stand on
+    if (!small && g.area < Math.max(25, total * 0.01)) continue; // under 5 x 5 mm, or 1% of the surface: not something to stand on
     const n = norm(g.n), off = g.off / g.area;
     let ok = true;
     for (let k = 0; k < v.length && ok; k += 3) if (n[0] * v[k] + n[1] * v[k+1] + n[2] * v[k+2] > off + tol * 5) ok = false;
@@ -388,10 +388,19 @@ export function flatFaces(v) {
 // slab lies on its big face; a ring's quarter lies as the ring did, not up on its small cut end.
 // { R, w, d, h, lo, face (the face it lies on, or null) }, or null when it fits no way.
 export function layFlat(v, bed = X1_BED) {
-  const ways = [...flatFaces(v).map((f) => ({ R: downR(f.n), face: f })), ...TURNS.map((R) => ({ R, face: null }))];
+  // On a flat face when one fits: the plain turns may rest on an edge or a point, and OrcaSlicer won't print a piece
+  // whose first layer is empty.
+  // With no face to stand on, any side of its hull or a quarter turn whose first layer covers enough to print.
+  const flat = flatFaces(v).map((f) => ({ R: downR(f.n), face: f }));
+  const sides = [...flatFaces(v, true).map((f) => ({ R: downR(f.n), face: null })), ...TURNS.map((R) => ({ R, face: null }))];
+  return layBest(v, bed, flat) || layBest(v, bed, sides, FIRST_LAYER) || layBest(v, bed, sides);
+}
+const FIRST_LAYER = 10; // mm²: the least a piece's first layer (half a 0.2 mm layer up) must cover to print
+function layBest(v, bed, ways, minFirst = 0) {
   let best = null;
   for (const w of ways) {
     const fp = footprint(v, w.R); if (!fitsIn(fp, bed)) continue;
+    if (minFirst && firstLayer(v, w.R) < minFirst) continue;
     // a piece standing tall on a small base can tip: count that like support over its base
     const tall = Math.max(0, fp.h / Math.min(fp.w, fp.d) - 2) * fp.w * fp.d;
     if (best && tall >= best.score * 0.9 - 1) continue;
@@ -401,6 +410,25 @@ export function layFlat(v, bed = X1_BED) {
   }
   if (!best) return null;
   delete best.score; return best;
+}
+// Area (mm²) of closed v turned by R, cut 0.1 mm above its lowest point: the sum over the cut's edges, each one run
+// counterclockwise (seen from above) around the outside, from its triangle's outward normal.
+function firstLayer(v, R, h = 0.1) {
+  const p = []; let zlo = Infinity;
+  for (let k = 0; k < v.length; k += 3) { const q = rot(R, v[k], v[k+1], v[k+2]); p.push(q); zlo = Math.min(zlo, q[2]); }
+  const z = zlo + h; let a = 0;
+  for (let t = 0; t < p.length; t += 3) {
+    const tri = [p[t], p[t+1], p[t+2]], hit = [];
+    for (let e = 0; e < 3; e++) {
+      const A = tri[e], B = tri[(e + 1) % 3];
+      if ((A[2] < z) !== (B[2] < z)) { const s = (z - A[2]) / (B[2] - A[2]); hit.push([A[0] + s * (B[0] - A[0]), A[1] + s * (B[1] - A[1])]); }
+    }
+    if (hit.length !== 2) continue;
+    const n = cross(sub(tri[1], tri[0]), sub(tri[2], tri[0]));
+    let [P, Q] = hit; if ((Q[0] - P[0]) * -n[1] + (Q[1] - P[1]) * n[0] < 0) [P, Q] = [Q, P];
+    a += (P[0] * Q[1] - Q[0] * P[1]) / 2;
+  }
+  return a;
 }
 // Area (mm²) of v turned by R that faces down more steeply than 45° and isn't on the bed, in patches too wide to
 // bridge (a connector's hole, 10 mm across or less, bridges and needs none).
