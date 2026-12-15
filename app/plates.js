@@ -12,6 +12,8 @@ export const X1_BED = { w: 256, d: 256, h: 250, exclude: [[0, 0, 18, 28]] };
 export const EDGE = 5; // mm kept clear at the bed's edges (brim, skirt)
 export const GAP = 6; // mm between pieces on a plate
 export const TOWER = [10, 215, 80, 256]; // prime tower area on a multi-filament plate (OrcaSlicer's default spot)
+// The same spot on any bed: its back left corner (plates3MF puts the tower there for a bed other than the X1's)
+const towerOf = (bed) => [TOWER[0], bed.d - (256 - TOWER[1]), TOWER[2], bed.d];
 const EPS = 1e-4; // mm: a vertex this close to a cut plane is on it, or more far out, where float32 steps are bigger
 export const eps = (P) => { let m = 0; for (let k = 0; k < P.length; k++) m = Math.max(m, Math.abs(P[k])); return Math.max(EPS, m * 4.8e-7); };
 
@@ -567,22 +569,23 @@ function bestCuts(S, i, bed, reach, M, more = false) {
 // left: [pieces that fit no way] }. A piece's printed points are R·p + t.
 export function packPlates(pieces, bed = X1_BED) {
   const lay = pieces.map((p, k) => ({ k, f: layFlat(p.v, bed), fil: p.filament }));
+  const tower = towerOf(bed);
   const left = lay.filter((x) => !x.f).map((x) => x.k);
   const todo = lay.filter((x) => x.f).sort((a, b) => b.f.w * b.f.d - a.f.w * a.f.d);
   const plates = [];
   const hits = (x0, y0, w, d, [a, b, c, e]) => x0 < c + GAP && x0 + w > a - GAP && y0 < e + GAP && y0 + d > b - GAP;
   const free = (pl, x0, y0, w, d, fils) => {
     if (x0 < EDGE || y0 < EDGE || x0 + w > bed.w - EDGE || y0 + d > bed.d - EDGE) return false;
-    const boxes = [...(bed.exclude || []), ...(fils.size > 1 ? [TOWER] : [])];
+    const boxes = [...(bed.exclude || []), ...(fils.size > 1 ? [tower] : [])];
     for (const B of boxes) if (hits(x0, y0, w, d, B)) return false;
     // a second filament brings the prime tower: the pieces already there must be clear of it too
-    if (fils.size > 1 && pl.some((o) => hits(o.x, o.y, o.w, o.d, TOWER))) return false;
+    if (fils.size > 1 && pl.some((o) => hits(o.x, o.y, o.w, o.d, tower))) return false;
     for (const o of pl) if (x0 < o.x + o.w + GAP && x0 + w + GAP > o.x && y0 < o.y + o.d + GAP && y0 + d + GAP > o.y) return false;
     return true;
   };
   const spots = (pl) => { // candidate corners: every pairing of the edges' and placed pieces' x and y, lowest first
     const xs = new Set([EDGE]), ys = new Set([EDGE]);
-    for (const [, , c, e] of [...(bed.exclude || []), TOWER]) { xs.add(c + GAP); ys.add(e + GAP); }
+    for (const [, , c, e] of [...(bed.exclude || []), tower]) { xs.add(c + GAP); ys.add(e + GAP); }
     for (const o of pl) { xs.add(o.x); xs.add(o.x + o.w + GAP); ys.add(o.y); ys.add(o.y + o.d + GAP); }
     const s = []; for (const y of ys) for (const x of xs) s.push([x, y]);
     return s.sort((p, q) => p[1] - q[1] || p[0] - q[0]);
