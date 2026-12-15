@@ -1,8 +1,12 @@
-![Splitting a curling-stone figure, picking the eyes as a part, and replacing them with a flipped version](../docs/demo.gif)
+![Splitting a curling-stone figure, picking the eyes as a part, and replacing them with a flipped version](../docs/demo.webp)
 
 Split one solid mesh into separate, color-coded parts to edit it, color it, or print it in several filaments, right inside OrcaSlicer. Scale, rotate, or completely replace sections of the mesh for easy customization of single or multi-material prints. If you have ever been asked to print a part and customize "just this one thing," you may like this plugin.
 
 **Docs:** [Splitting](https://d-carrigg.github.io/mesh-splitter/features/splitting/) · [Editing parts](https://d-carrigg.github.io/mesh-splitter/features/editing-parts/) · [Move, rotate, scale and heal](https://d-carrigg.github.io/mesh-splitter/features/transforms/) · [Exporting](https://d-carrigg.github.io/mesh-splitter/features/exporting/) · [How it works](https://d-carrigg.github.io/mesh-splitter/how-it-works/)
+
+> **New in 0.3.22:** models bigger than your bed now [split to fit](https://d-carrigg.github.io/mesh-splitter/features/split-to-fit/) across plates, with a new Cut tool. Three new open-source [example models](https://d-carrigg.github.io/mesh-splitter/examples/) (a snowman, an excavator and a desk lamp) open from a live home screen, ready to split. Every cut piece is now solid, so grids and rings split cleanly.
+>
+> **Use it free in your browser:** [splitmesh.carrigg.dev](https://splitmesh.carrigg.dev). No account, no cookies, and your model never leaves your computer.
 
 For the example photo, I made the eyes 1 part, then replaced them with a flipped version to change where the figure looked. See more in the [Examples](https://d-carrigg.github.io/mesh-splitter/examples/).
 
@@ -15,7 +19,7 @@ For the example photo, I made the eyes 1 part, then replaced them with a flipped
 - **Connectors:** the Connectors tool puts a peg and matching hole (or a separate dowel) where parts touch, on every part or the ones you select, like the connectors in OrcaSlicer's Cut tool. Click a part to change its connectors.
 - **Send to Orca:** the edited model goes back on the plate: next to the original, in its place, or filling the plate. **Print as** picks one part on the original's filament, one painted part, or separate parts on their own filaments. Painted 3MF, merged STL and per-part STLs are also available.
 
-![Mesh Splitter features on the curling figure: seeds, auto split, posing an arm, turning the handle, heal joint, trim overlap, filaments, connectors, Send to Orca and exports](../docs/supercut.gif)
+![Mesh Splitter features on the curling figure: seeds, auto split, posing an arm, turning the handle, heal joint, trim overlap, filaments, connectors, Send to Orca and exports](../docs/supercut.webp)
 
 ## How to use
 
