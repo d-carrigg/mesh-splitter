@@ -4133,7 +4133,8 @@ function drawPlates(fresh = false) {
     controls.target.copy(c); camera.position.copy(c).add(new V3(0, -0.5, 0.866).multiplyScalar(dist));
     camera.near = d / 1000; camera.far = d * 20; camera.updateProjectionMatrix(); controls.update(); render();
   }
-  if (P.left.length) status(`${P.left.map((k) => P.pieces[k].name).join(", ")} fit${P.left.length > 1 ? "" : "s"} no plate: cut ${P.left.length > 1 ? "them" : "it"} with the Cut tool`);
+  if (P.crowded.length) status(`${P.crowded.map((k) => P.pieces[k].name).join(", ")} fit${P.crowded.length > 1 ? "" : "s"} the bed but not beside the prime tower that ${P.tower} filaments need: give the parts fewer filaments`);
+  else if (P.left.length) status(`${P.left.map((k) => P.pieces[k].name).join(", ")} fit${P.left.length > 1 ? "" : "s"} no plate: cut ${P.left.length > 1 ? "them" : "it"} with the Cut tool`);
 }
 // The Split to fit bar, the Model / Plates switch and the export button's label, after every change.
 function syncPlatesUI() {

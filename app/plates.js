@@ -11,9 +11,11 @@ import { weld, soupIndex } from "./mesh.js";
 export const X1_BED = { w: 256, d: 256, h: 250, exclude: [[0, 0, 18, 28]] };
 export const EDGE = 5; // mm kept clear at the bed's edges (brim, skirt)
 export const GAP = 6; // mm between pieces on a plate
-export const TOWER = [10, 215, 80, 256]; // prime tower area on a multi-filament plate (OrcaSlicer's default spot)
-// The same spot on any bed: its back left corner (plates3MF puts the tower there for a bed other than the X1's)
-const towerOf = (bed) => [TOWER[0], bed.d - (256 - TOWER[1]), TOWER[2], bed.d];
+// The prime tower's area in a project with k filaments. OrcaSlicer 2.5.2 puts a square tower in the bed's back left
+// corner, 25 mm from the back, on every plate once the project has two filaments. Its side grows with the filaments:
+// 20 mm at 2 and 69 mm at 12. Sizing it for the whole project's filaments, not one plate's, keeps every plate clear when
+// OrcaSlicer slices them all at once: a size per plate made the excavator's first plate conflict with its tower.
+const towerOf = (bed, k) => { const side = 30 + 3.5 * Math.max(2, k); return [10, bed.d - side - 25, 20 + side, bed.d]; };
 const EPS = 1e-4; // mm: a vertex this close to a cut plane is on it, or more far out, where float32 steps are bigger
 export const eps = (P) => { let m = 0; for (let k = 0; k < P.length; k++) m = Math.max(m, Math.abs(P[k])); return Math.max(EPS, m * 4.8e-7); };
 
@@ -359,7 +361,7 @@ const fitsIn = (f, bed) => {
 
 // Flat faces of a closed triangle soup v that it can lie on: groups of coplanar triangles whose plane has the whole
 // piece on one side. [{ n (outward), area }], largest first.
-export function flatFaces(v, small = false) {
+export function flatFaces(v) {
   const groups = new Map();
   let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let k = 0; k < v.length; k += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], v[k+c]); hi[c] = Math.max(hi[c], v[k+c]); }
@@ -376,7 +378,7 @@ export function flatFaces(v, small = false) {
   }
   const out = [];
   for (const g of groups.values()) {
-    if (!small && g.area < Math.max(25, total * 0.01)) continue; // under 5 x 5 mm, or 1% of the surface: not something to stand on
+    if (g.area < Math.max(25, total * 0.01)) continue; // under 5 x 5 mm, or 1% of the surface: not something to stand on
     const n = norm(g.n), off = g.off / g.area;
     let ok = true;
     for (let k = 0; k < v.length && ok; k += 3) if (n[0] * v[k] + n[1] * v[k+1] + n[2] * v[k+2] > off + tol * 5) ok = false;
@@ -390,14 +392,34 @@ export function flatFaces(v, small = false) {
 // slab lies on its big face; a ring's quarter lies as the ring did, not up on its small cut end.
 // { R, w, d, h, lo, face (the face it lies on, or null) }, or null when it fits no way.
 export function layFlat(v, bed = X1_BED) {
-  // On a flat face when one fits: the plain turns may rest on an edge or a point, and OrcaSlicer won't print a piece
-  // whose first layer is empty.
-  // With no face to stand on, any side of its hull or a quarter turn whose first layer covers enough to print.
-  const flat = flatFaces(v).map((f) => ({ R: downR(f.n), face: f }));
-  const sides = [...flatFaces(v, true).map((f) => ({ R: downR(f.n), face: null })), ...TURNS.map((R) => ({ R, face: null }))];
-  return layBest(v, bed, flat) || layBest(v, bed, sides, FIRST_LAYER) || layBest(v, bed, sides);
+  // On a flat face when one fits. Otherwise on a side of its hull or a quarter turn whose first layer covers enough
+  // to print: OrcaSlicer won't slice a piece that rests on an edge or a point.
+  const flat = layBest(v, bed, flatFaces(v).map((f) => ({ R: downR(f.n), face: f })));
+  if (flat) return flat;
+  const sides = [...sideDirs(v).map((n) => ({ R: downR(n), face: null })), ...TURNS.map((R) => ({ R, face: null }))];
+  return layBest(v, bed, sides, FIRST_LAYER) || layWidest(v, bed, sides);
+}
+// The directions the most surface of v faces, in 10° bins, largest first: the sides a round piece can rest on.
+function sideDirs(v, most = 32) {
+  const bins = new Map();
+  for (let k = 0; k < v.length; k += 9) {
+    const n = cross([v[k+3] - v[k], v[k+4] - v[k+1], v[k+5] - v[k+2]], [v[k+6] - v[k], v[k+7] - v[k+1], v[k+8] - v[k+2]]);
+    const A = Math.hypot(...n); if (A < 1e-9) continue;
+    const key = n.map((x) => Math.round((x / A) * 6)).join("|"), b = bins.get(key) || [0, 0, 0];
+    for (let j = 0; j < 3; j++) b[j] += n[j]; bins.set(key, b);
+  }
+  return [...bins.values()].sort((a, b) => Math.hypot(...b) - Math.hypot(...a)).slice(0, most).map(norm);
 }
 const FIRST_LAYER = 10; // mm²: the least a piece's first layer (half a 0.2 mm layer up) must cover to print
+// No way covers FIRST_LAYER: the one whose first layer covers the most.
+function layWidest(v, bed, ways) {
+  let best = null, most = -Infinity;
+  for (const w of ways) {
+    const fp = footprint(v, w.R); if (!fitsIn(fp, bed)) continue;
+    const a = firstLayer(v, w.R); if (a > most) { most = a; best = { ...fp, face: w.face }; }
+  }
+  return best;
+}
 function layBest(v, bed, ways, minFirst = 0) {
   let best = null;
   for (const w of ways) {
@@ -564,28 +586,26 @@ function bestCuts(S, i, bed, reach, M, more = false) {
 // ---------------------------------------------------------------- plates
 // Packs pieces onto plates. pieces: [{ v (closed soup, world), filament }]. Each lies on its largest flat face (layFlat)
 // and goes on the first plate with room, biggest first (shelves along X, then rows along Y), GAP apart and EDGE from the
-// bed's edges, clear of its excluded areas, and of the prime tower when the plate's pieces use more than one filament.
+// bed's edges, clear of its excluded areas, and of the prime tower when the pieces use more than one filament.
 // Returns { plates: [[{ k (piece index), R, t: [x, y, z] (bed coordinates of the turned piece's min corner shift) }]],
-// left: [pieces that fit no way] }. A piece's printed points are R·p + t.
+// left: [pieces that fit no way], crowded, tower }. A piece's printed points are R·p + t.
 export function packPlates(pieces, bed = X1_BED) {
   const lay = pieces.map((p, k) => ({ k, f: layFlat(p.v, bed), fil: p.filament }));
-  const tower = towerOf(bed);
+  const nf = new Set(pieces.map((p) => p.filament)).size;
+  const keepOut = [...(bed.exclude || []), ...(nf > 1 ? [towerOf(bed, nf)] : [])];
   const left = lay.filter((x) => !x.f).map((x) => x.k);
   const todo = lay.filter((x) => x.f).sort((a, b) => b.f.w * b.f.d - a.f.w * a.f.d);
-  const plates = [];
+  const plates = [], crowded = [];
   const hits = (x0, y0, w, d, [a, b, c, e]) => x0 < c + GAP && x0 + w > a - GAP && y0 < e + GAP && y0 + d > b - GAP;
-  const free = (pl, x0, y0, w, d, fils) => {
+  const free = (pl, x0, y0, w, d) => {
     if (x0 < EDGE || y0 < EDGE || x0 + w > bed.w - EDGE || y0 + d > bed.d - EDGE) return false;
-    const boxes = [...(bed.exclude || []), ...(fils.size > 1 ? [tower] : [])];
-    for (const B of boxes) if (hits(x0, y0, w, d, B)) return false;
-    // a second filament brings the prime tower: the pieces already there must be clear of it too
-    if (fils.size > 1 && pl.some((o) => hits(o.x, o.y, o.w, o.d, tower))) return false;
+    for (const B of keepOut) if (hits(x0, y0, w, d, B)) return false;
     for (const o of pl) if (x0 < o.x + o.w + GAP && x0 + w + GAP > o.x && y0 < o.y + o.d + GAP && y0 + d + GAP > o.y) return false;
     return true;
   };
   const spots = (pl) => { // candidate corners: every pairing of the edges' and placed pieces' x and y, lowest first
     const xs = new Set([EDGE]), ys = new Set([EDGE]);
-    for (const [, , c, e] of [...(bed.exclude || []), tower]) { xs.add(c + GAP); ys.add(e + GAP); }
+    for (const [, , c, e] of keepOut) { xs.add(c + GAP); ys.add(e + GAP); }
     for (const o of pl) { xs.add(o.x); xs.add(o.x + o.w + GAP); ys.add(o.y); ys.add(o.y + o.d + GAP); }
     const s = []; for (const y of ys) for (const x of xs) s.push([x, y]);
     return s.sort((p, q) => p[1] - q[1] || p[0] - q[0]);
@@ -593,10 +613,9 @@ export function packPlates(pieces, bed = X1_BED) {
   for (const it of todo) {
     let put = false;
     for (const pl of plates) {
-      const fils = new Set([...pl.map((o) => o.fil), it.fil]);
       for (const [x, y] of spots(pl)) {
         for (const [w, d, turn] of [[it.f.w, it.f.d, false], [it.f.d, it.f.w, true]]) {
-          if (!free(pl, x, y, w, d, fils)) continue;
+          if (!free(pl, x, y, w, d)) continue;
           pl.push({ ...it, x, y, w, d, turn }); put = true; break;
         }
         if (put) break;
@@ -604,10 +623,10 @@ export function packPlates(pieces, bed = X1_BED) {
       if (put) break;
     }
     if (!put) {
-      const pl = [], fils = new Set([it.fil]);
-      const s = spots(pl).find(([x, y]) => free(pl, x, y, it.f.w, it.f.d, fils)) || spots(pl).find(([x, y]) => free(pl, x, y, it.f.d, it.f.w, fils));
-      if (!s) { left.push(it.k); continue; }
-      const turn = !free(pl, s[0], s[1], it.f.w, it.f.d, fils);
+      const pl = [];
+      const s = spots(pl).find(([x, y]) => free(pl, x, y, it.f.w, it.f.d)) || spots(pl).find(([x, y]) => free(pl, x, y, it.f.d, it.f.w));
+      if (!s) { left.push(it.k); if (nf > 1) crowded.push(it.k); continue; }
+      const turn = !free(pl, s[0], s[1], it.f.w, it.f.d);
       pl.push({ ...it, x: s[0], y: s[1], w: turn ? it.f.d : it.f.w, d: turn ? it.f.w : it.f.d, turn });
       plates.push(pl);
     }
@@ -620,6 +639,8 @@ export function packPlates(pieces, bed = X1_BED) {
       return { k: o.k, R, t: [o.x - lo[0], o.y - lo[1], -lo[2]], face: o.f.face };
     })),
     left,
+    crowded, // of left: pieces that fit the bed, but not beside the prime tower that `tower` filaments need
+    tower: nf > 1 ? nf : 0,
   };
 }
 // Piece v placed: R·p + t for each point.
