@@ -129,9 +129,15 @@ function loadRaw(name, raw) {
   syncSliders();
   lastActive = -1;
   setPrintAs(initialPrintAs(), false);
-  if (S.parts.length > 2) { // already split (an OrcaSlicer object with several parts, a multi-part 3MF): keep its parts
-    dropEmptyParts(); refreshUI(); updateColors();
-    status(`Loaded ${S.parts.length - 1} parts${S.capsRemoved ? ", joined at their cuts" : ""}`);
+  S.loadedSplit = null;
+  if (S.parts.length > 2) { // already split (an OrcaSlicer object with several parts, a multi-part 3MF): keep its parts,
+    // unless they are still the ones the last session on this file started from: then that session's edits come back
+    dropEmptyParts();
+    S.loadedSplit = String(fullHash());
+    if (!restoreAutosave(S.loadedSplit)) {
+      refreshUI(); updateColors();
+      status(`Loaded ${S.parts.length - 1} parts${S.capsRemoved ? ", joined at their cuts" : ""}`);
+    }
   } else if (!restoreAutosave() && S.nF >= 200) { autoSplit(0, true); S.hist = { past: [], future: [] }; refreshUI(); }
   const fixes = [S.refined && `split long edges (+${S.refined.toLocaleString()} faces) so creases show`, S.flipped && `turned ${S.flipped} inside-out shell${S.flipped > 1 ? "s" : ""} right side out`].filter(Boolean);
   if (fixes.length) status(`${$("status").textContent} · On open: ${fixes.join("; ")}`);
@@ -4350,10 +4356,21 @@ function loadSession(txt) {
   afterEdit("Session loaded");
 }
 const autosaveKey = () => `meshsplit:${S.name}:${S.mesh0[1].length / 3}`;
-function autosave() { try { localStorage.setItem(autosaveKey(), encodeSession()); } catch {} }
-function restoreAutosave() {
+// A file that opens already split also keeps which split it opened with (S.loadedSplit), so its session comes back
+// only while the file still has that split (OrcaSlicer may have changed the object's parts since).
+function autosave() {
+  try {
+    localStorage.setItem(autosaveKey(), encodeSession());
+    if (S.loadedSplit) localStorage.setItem(`${autosaveKey()}:from`, S.loadedSplit); else localStorage.removeItem(`${autosaveKey()}:from`);
+  } catch {}
+}
+function restoreAutosave(split = null) {
   let txt = null;
-  try { txt = localStorage.getItem(autosaveKey()) || (S.coarse && localStorage.getItem(`meshsplit:${S.name}:${S.coarse.faces}`)); } catch {}
+  try {
+    txt = localStorage.getItem(autosaveKey()) || (S.coarse && localStorage.getItem(`meshsplit:${S.name}:${S.coarse.faces}`));
+    const from = localStorage.getItem(`${autosaveKey()}:from`);
+    if (split && from && from !== split) txt = null; // saved before 0.3.22 (no :from): restore, as 0.3.21 did
+  } catch {}
   if (!txt) return false;
   try { applySession(txt); afterEdit(`Restored your last session on ${S.name}. Auto split (A) starts over.`); return true; } catch (e) { console.warn("autosave ignored:", e.message); return false; }
 }
