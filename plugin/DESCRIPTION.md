@@ -1,8 +1,12 @@
+> **New in 0.3.22:** models bigger than your bed now [split to fit](https://d-carrigg.github.io/mesh-splitter/features/split-to-fit/) across plates, with a new Cut tool. A live home screen opens with examples ready to split, and every cut piece is solid, so grids and rings split cleanly.
+
 ![Splitting a curling-stone figure, picking the eyes as a part, and replacing them with a flipped version](../docs/demo.gif)
 
 Split one solid mesh into separate, color-coded parts to edit it, color it, or print it in several filaments, right inside OrcaSlicer. Scale, rotate, or completely replace sections of the mesh for easy customization of single or multi-material prints. If you have ever been asked to print a part and customize "just this one thing," you may like this plugin.
 
 **Docs:** [Splitting](https://d-carrigg.github.io/mesh-splitter/features/splitting/) · [Editing parts](https://d-carrigg.github.io/mesh-splitter/features/editing-parts/) · [Move, rotate, scale and heal](https://d-carrigg.github.io/mesh-splitter/features/transforms/) · [Exporting](https://d-carrigg.github.io/mesh-splitter/features/exporting/) · [How it works](https://d-carrigg.github.io/mesh-splitter/how-it-works/)
+
+**Try it free in your browser:** [splitmesh.carrigg.dev](https://splitmesh.carrigg.dev). No account, no cookies, and your model never leaves your computer.
 
 For the example photo, I made the eyes 1 part, then replaced them with a flipped version to change where the figure looked. See more in the [Examples](https://d-carrigg.github.io/mesh-splitter/examples/).
 
