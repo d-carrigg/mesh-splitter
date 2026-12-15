@@ -4356,12 +4356,13 @@ function loadSession(txt) {
   afterEdit("Session loaded");
 }
 const autosaveKey = () => `meshsplit:${S.name}:${S.mesh0[1].length / 3}`;
-// A file that opens already split also keeps which split it opened with (S.loadedSplit), so its session comes back
-// only while the file still has that split (OrcaSlicer may have changed the object's parts since).
+// Each session also keeps which split its file opened with (S.loadedSplit, or "whole" for a file that opened as one
+// part). A file that opens already split gets that session back only while it still has that split. OrcaSlicer may
+// have changed the object's parts since, and a session on the same mesh opened whole must not replace them.
 function autosave() {
   try {
     localStorage.setItem(autosaveKey(), encodeSession());
-    if (S.loadedSplit) localStorage.setItem(`${autosaveKey()}:from`, S.loadedSplit); else localStorage.removeItem(`${autosaveKey()}:from`);
+    localStorage.setItem(`${autosaveKey()}:from`, S.loadedSplit || "whole");
   } catch {}
 }
 function restoreAutosave(split = null) {
@@ -4369,7 +4370,7 @@ function restoreAutosave(split = null) {
   try {
     txt = localStorage.getItem(autosaveKey()) || (S.coarse && localStorage.getItem(`meshsplit:${S.name}:${S.coarse.faces}`));
     const from = localStorage.getItem(`${autosaveKey()}:from`);
-    if (split && from && from !== split) txt = null; // saved before 0.3.22 (no :from): restore, as 0.3.21 did
+    if (split && from !== null && from !== split) txt = null; // a session saved before 0.3.22 has no :from and comes back, as in 0.3.21
   } catch {}
   if (!txt) return false;
   try { applySession(txt); afterEdit(`Restored your last session on ${S.name}. Auto split (A) starts over.`); return true; } catch (e) { console.warn("autosave ignored:", e.message); return false; }
