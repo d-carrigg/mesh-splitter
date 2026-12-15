@@ -356,6 +356,26 @@ class RegistrationTests(unittest.TestCase):
         self.assertEqual(page.posted[-1]["cmd"], "objects")
 
 
+    def test_window_keeps_files_in_the_plugin_folder(self):
+        # OrcaSlicer answers storage() only inside a plugin callback; the window's messages arrive outside one
+        p = load_plugin([fake_orca.FakeObject("cube", [fake_orca.FakeVolume(TET_V, TET_F)])])
+        p.page_html = lambda: "<html></html>"
+        p._storage.clear()
+        import orca
+        store, inside = tempfile.mkdtemp(), [False]
+        self.addCleanup(shutil.rmtree, store, True)
+
+        def storage():
+            if not inside[0]:
+                raise RuntimeError("no current plugin")
+            return store
+        orca.host.plugin.storage = storage
+        inside[0] = True
+        p.OpenMeshSplitter().execute()
+        inside[0] = False
+        self.assertEqual(p.storage_dir(), store)
+
+
 class BuildTests(unittest.TestCase):
     def test_build_writes_plain_wheel_with_self_contained_page(self):
         with tempfile.TemporaryDirectory() as d:

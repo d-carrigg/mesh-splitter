@@ -588,6 +588,7 @@ class OpenMeshSplitter(orca.script.ScriptPluginCapabilityBase):
         return "Open Mesh Splitter window"
 
     def execute(self):
+        storage_dir()  # remember the plugin's data folder now: the window's messages run outside a plugin callback
         w = OpenMeshSplitter.window
         if w is not None and w.is_open():
             return orca.ExecutionResult.skipped("Mesh Splitter window is already open")
