@@ -35,7 +35,7 @@ Cut and print on plates (after merges):
   --cut "PART:AXIS=MM"  cut a part in two along a plane across X, Y or Z at MM (mesh coordinates), the app's Cut
                         tool: --cut "Body:z=120". The pieces are "PART 1" (below) and "PART 2". Any number of times
   --fit-plate [MM]      Split to fit: cut each part too big for an MM bed (default 256, a Bambu Lab X1 / P1) where
-                        it's narrowest, lay the pieces flat and pack them on plates. Writes a plates 3MF
+                        it's narrowest, lay the pieces flat and pack them on plates. Writes MESH_plates.3mf, or the --plates FILE
   --plates FILE         plates 3MF: each part (piece) on its own, laid flat and packed on plates, with OrcaSlicer's
                         Bambu Lab X1 Carbon / Generic PLA settings, so OrcaSlicer and Bambu Studio open it as a
                         project with the plates as laid out. Connectors aren't added on the command line yet
@@ -144,7 +144,6 @@ export function main(argv) {
   const base = path.join(path.dirname(file), S.name);
   const fit = o["fit-plate"] !== undefined;
   write(o.out ?? (outs || fit ? null : `${base}_parts.3mf`), () => core.parts3MF(S.name, soups(S, used)).out, log);
-  write(o.plates ?? (fit && !outs ? `${base}_plates.3mf` : null), () => plates(S, used, bed, log, fit), log);
   write(o.painted, () => core.painted3MF(S.name, S, (f) => S.parts[S.labels[f]].filament, S.tri === S.mesh0[1] ? S.source : null), log);
   write(o.merged, () => core.stlBinary(concat(soups(S, used).map((p) => p.soup))), log);
   write(o["save-session"], () => core.encodeSession(S, S.reps), log);
@@ -156,12 +155,14 @@ export function main(argv) {
       write(path.join(o.stl, `${nm}.stl`), () => core.stlBinary(p.soup), log);
     }
   }
+  // last: a piece that fits no plate stops here, after the other outputs are written
+  write(o.plates ?? (fit ? `${base}_plates.3mf` : null), () => plates(S, used, bed, log, fit), log);
 }
 
 // --cut "PART:AXIS=MM": the Cut tool. PART 1 is the piece below the plane, PART 2 the piece above.
 const CUT_BAD = "this cut can't leave both pieces solid here (it runs where a seam or an earlier cut meets it). Move it, or cut across another axis";
 function cut(S, spec, log) {
-  const m = spec.match(/^(.+):\s*([xyzXYZ])\s*=\s*(-?[\d.]+)$/);
+  const m = spec.match(/^(.+):\s*([xyzXYZ])\s*=\s*(-?(?:\d+\.?\d*|\.\d+))$/);
   if (!m) throw new Error(`--cut "${spec}": expected PART:AXIS=MM, such as "Body:z=120"`);
   const i = S.parts.findIndex((p, j) => j > 0 && p.name === m[1].trim());
   if (i < 0) throw new Error(`--cut "${spec}": no part named "${m[1].trim()}" (parts: ${S.parts.slice(1).map((p) => p.name).join(", ")})`);
