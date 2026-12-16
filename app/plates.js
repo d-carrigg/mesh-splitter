@@ -614,9 +614,11 @@ function bestCuts(S, i, bed, reach, M, more = false) {
 export function packPlates(pieces, bed = X1_BED) {
   // a piece of separate solids (two parts merged into one, a cut through a U) lays each one on the bed by itself:
   // laid as one, the solid above floats, and OrcaSlicer won't slice it
-  const lay = pieces.flatMap((p, k) => solids(p.v).map((v) => ({ k, v, f: layFlat(v, bed), fil: p.filament })));
+  // each lies the way that fits beside the prime tower when there is one, else the way that fits the bed (and then
+  // it's crowded)
   const nf = new Set(pieces.map((p) => p.filament)).size;
-  const keepOut = [...(bed.exclude || []), ...(nf > 1 ? [towerOf(bed, nf)] : [])];
+  const keepOut = [...(bed.exclude || []), ...(nf > 1 ? [towerOf(bed, nf)] : [])], tb = { ...bed, exclude: keepOut };
+  const lay = pieces.flatMap((p, k) => solids(p.v).map((v) => ({ k, v, f: layFlat(v, tb) || (nf > 1 ? layFlat(v, bed) : null), fil: p.filament })));
   const left = [...new Set(lay.filter((x) => !x.f).map((x) => x.k))];
   const todo = lay.filter((x) => x.f).sort((a, b) => b.f.w * b.f.d - a.f.w * a.f.d);
   const plates = [], crowded = [];
