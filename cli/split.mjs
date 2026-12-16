@@ -124,8 +124,7 @@ export function main(argv) {
       const k = S.parts.length; S.parts.push(core.newPart(S, { name: S.parts.length > 1 ? "Rest" : S.name }));
       for (let f = 0; f < S.nF; f++) if (S.labels[f] === 0) S.labels[f] = k;
     }
-    const cnt0 = core.partCounts(S), had = S.parts.filter((p, i) => i > 0 && cnt0[i] > 0);
-    const r = core.splitToFit(S, core.towerBed(bed, nFil || new Set(had.map((p) => p.filament)).size));
+    const r = core.splitToFit(S, bed);
     log(`Split to fit a ${bedW} mm bed: ${r.cuts.length} cut${r.cuts.length === 1 ? "" : "s"}`);
     for (const i of r.left) console.error(`Warning: ${S.parts[i].name} still doesn't fit the bed: cut it with --cut`);
   }
@@ -177,7 +176,6 @@ function cut(S, spec, log) {
 // The plates 3MF: each part on its own, laid flat and packed on plates (core.packPlates), with OrcaSlicer's X1C settings.
 function plates(S, used, bed, log, fit) {
   const pieces = soups(S, used), P = core.packPlates(pieces.map((p) => ({ v: p.soup, filament: p.filament })), bed);
-  if (P.crowded.length) throw new Error(`--plates: ${P.crowded.map((k) => pieces[k].name).join(", ")} fit${P.crowded.length > 1 ? "" : "s"} the bed but not beside the prime tower that ${P.tower} filaments need: use fewer with --filaments, or a bigger bed`);
   if (P.left.length) throw new Error(`--plates: ${P.left.map((k) => pieces[k].name).join(", ")} fit${P.left.length > 1 ? "" : "s"} no plate: cut ${P.left.length > 1 ? "them" : "it"} with --cut${fit ? "" : ", or use --fit-plate"}`);
   const list = [];
   P.plates.forEach((pl, k) => pl.forEach((q) => list.push({ name: pieces[q.k].name, filament: pieces[q.k].filament, soup: core.placeSoup(q.v, q.R, q.t), plate: k })));

@@ -11,13 +11,16 @@ import { weld, soupIndex } from "./mesh.js";
 export const X1_BED = { w: 256, d: 256, h: 250, exclude: [[0, 0, 18, 28]] };
 export const EDGE = 5; // mm kept clear at the bed's edges (brim, skirt)
 export const GAP = 6; // mm between pieces on a plate
-// OrcaSlicer 2.5.2 prints the prime tower in the back left corner of every plate once the project has two filaments.
-// Its side grows with the filament count.
-const towerOf = (bed, k) => { const side = 30 + 3.5 * Math.max(2, k); return [10, bed.d - side - 25, 20 + side, bed.d]; };
-export function towerBed(bed, k) {
-  if (k < 2) return bed;
-  const b = { ...bed, exclude: [...(bed.exclude || []), towerOf(bed, k)] };
-  return fitsIn({ w: 20, d: 20, h: 1 }, b) ? b : bed;
+// OrcaSlicer prints a prime tower on each plate that uses two or more filaments, sized for that plate's filaments:
+// a square at x 15 whose back edge is 18.4 mm from the bed's back (or whose front is 36 mm from it, if that is
+// further back). Side in mm, brim included, by filament count, as OrcaSlicer 2.5.2 and the 2.6 nightly size it.
+const TOWER_SIDE = [0, 0, 26.16, 34.16, 40.66, 45.66, 51.16, 55.66, 58.66, 62.16, 66.91, 68.66, 72.16, 74.91, 77.66, 81.29, 84.91];
+// The area a plate's prime tower takes, for a plate with k filaments: none below two, the whole bed when the tower
+// doesn't fit it (OrcaSlicer refuses that plate).
+function towerOf(bed, k) {
+  if (k < 2) return null;
+  const s = TOWER_SIDE[k] ?? TOWER_SIDE[16] + 3.6 * (k - 16);
+  return 15 + s > bed.w ? [0, 0, bed.w, bed.d] : [15, Math.max(0, Math.min(bed.d - 36, bed.d - 18.43 - s)), 15 + s, bed.d];
 }
 const EPS = 1e-4; // mm: a vertex this close to a cut plane is on it, or more far out, where float32 steps are bigger
 export const eps = (P) => { let m = 0; for (let k = 0; k < P.length; k++) m = Math.max(m, Math.abs(P[k])); return Math.max(EPS, m * 4.8e-7); };
@@ -600,62 +603,53 @@ function bestCuts(S, i, bed, reach, M, more = false) {
 
 // ---------------------------------------------------------------- plates
 export function packPlates(pieces, bed = X1_BED) {
-  const nf = new Set(pieces.map((p) => p.filament)).size;
-  const keepOut = [...(bed.exclude || []), ...(nf > 1 ? [towerOf(bed, nf)] : [])], tb = { ...bed, exclude: keepOut };
   // OrcaSlicer won't slice an object with a floating solid, so each separate solid lies on the bed by itself.
   const lay = pieces.flatMap((p, k) => solids(p.v).map((v) => {
-    let f = layFlat(v, tb), e = EDGE;
-    if (!f && (f = layFlat(v, { ...tb, edge: 0 }))) e = 0;
-    return { k, v, f: f || (nf > 1 ? layFlat(v, { ...bed, edge: 0 }) : null), e, fil: p.filament };
+    let f = layFlat(v, bed), e = EDGE;
+    if (!f && (f = layFlat(v, { ...bed, edge: 0 }))) e = 0;
+    return { k, v, f, e, fil: p.filament };
   }));
   const left = [...new Set(lay.filter((x) => !x.f).map((x) => x.k))];
   const todo = lay.filter((x) => x.f).sort((a, b) => b.f.w * b.f.d - a.f.w * a.f.d);
-  const plates = [], crowded = [];
+  const plates = [];
   const hits = (x0, y0, w, d, [a, b, c, e]) => x0 < c + GAP && x0 + w > a - GAP && y0 < e + GAP && y0 + d > b - GAP;
-  const free = (pl, x0, y0, w, d, E = EDGE) => {
+  const free = (pl, keep, x0, y0, w, d, E) => {
     if (x0 < E || y0 < E || x0 + w > bed.w - E + 1e-6 || y0 + d > bed.d - E + 1e-6) return false;
-    for (const B of keepOut) if (hits(x0, y0, w, d, B)) return false;
-    for (const o of pl) if (x0 < o.x + o.w + GAP && x0 + w + GAP > o.x && y0 < o.y + o.d + GAP && y0 + d + GAP > o.y) return false;
+    for (const B of keep) if (hits(x0, y0, w, d, B)) return false;
+    for (const o of pl.items) if (x0 < o.x + o.w + GAP && x0 + w + GAP > o.x && y0 < o.y + o.d + GAP && y0 + d + GAP > o.y) return false;
     return true;
   };
-  const spots = (pl) => { // candidate corners: every pairing of the edges' and placed pieces' x and y, lowest first
+  const place = (pl, it) => { // the first free corner on plate pl, with the tower its filaments then bring
+    const fils = new Set([...pl.fils, it.fil]), tower = towerOf(bed, fils.size);
+    const keep = [...(bed.exclude || []), ...(tower ? [tower] : [])];
+    if (tower && pl.items.some((o) => hits(o.x, o.y, o.w, o.d, tower))) return null;
     const xs = new Set([EDGE, 0]), ys = new Set([EDGE, 0]);
-    for (const [, , c, e] of keepOut) { xs.add(c + GAP); ys.add(e + GAP); }
-    for (const o of pl) { xs.add(o.x); xs.add(o.x + o.w + GAP); ys.add(o.y); ys.add(o.y + o.d + GAP); }
-    const s = []; for (const y of ys) for (const x of xs) s.push([x, y]);
-    return s.sort((p, q) => p[1] - q[1] || p[0] - q[0]);
+    for (const [, , c, e] of keep) { xs.add(c + GAP); ys.add(e + GAP); }
+    for (const o of pl.items) { xs.add(o.x); xs.add(o.x + o.w + GAP); ys.add(o.y); ys.add(o.y + o.d + GAP); }
+    const spots = []; for (const y of ys) for (const x of xs) spots.push([x, y]);
+    spots.sort((p, q) => p[1] - q[1] || p[0] - q[0]);
+    for (const [x, y] of spots) for (const [w, d, turn] of [[it.f.w, it.f.d, false], [it.f.d, it.f.w, true]]) {
+      if (free(pl, keep, x, y, w, d, it.e)) return { ...it, x, y, w, d, turn, fils };
+    }
+    return null;
   };
   for (const it of todo) {
-    let put = false;
-    for (const pl of plates) {
-      for (const [x, y] of spots(pl)) {
-        for (const [w, d, turn] of [[it.f.w, it.f.d, false], [it.f.d, it.f.w, true]]) {
-          if (!free(pl, x, y, w, d, it.e)) continue;
-          pl.push({ ...it, x, y, w, d, turn }); put = true; break;
-        }
-        if (put) break;
-      }
-      if (put) break;
-    }
-    if (!put) {
-      const pl = [];
-      const s = spots(pl).find(([x, y]) => free(pl, x, y, it.f.w, it.f.d, it.e)) || spots(pl).find(([x, y]) => free(pl, x, y, it.f.d, it.f.w, it.e));
-      if (!s) { if (!left.includes(it.k)) left.push(it.k); if (nf > 1 && !crowded.includes(it.k)) crowded.push(it.k); continue; }
-      const turn = !free(pl, s[0], s[1], it.f.w, it.f.d, it.e);
-      pl.push({ ...it, x: s[0], y: s[1], w: turn ? it.f.d : it.f.w, d: turn ? it.f.w : it.f.d, turn });
-      plates.push(pl);
-    }
+    // plates that already print its filament first, so fewer plates need a tower or a bigger one
+    const order = [...plates].sort((a, b) => b.fils.has(it.fil) - a.fils.has(it.fil));
+    let pl = null, q = null;
+    for (const p of order) if ((q = place(p, it))) { pl = p; break; }
+    if (!q) { pl = { items: [], fils: new Set() }; q = place(pl, it); plates.push(pl); }
+    if (!q) { plates.pop(); if (!left.includes(it.k)) left.push(it.k); continue; }
+    pl.items.push(q); pl.fils = q.fils;
   }
   return {
-    plates: plates.map((pl) => pl.map((o) => {
+    plates: plates.map((pl) => pl.items.map((o) => {
       const R = o.turn ? mulR([0, -1, 0, 1, 0, 0, 0, 0, 1], o.f.R) : o.f.R;
       let lo = [Infinity, Infinity, Infinity]; const v = o.v;
       for (let k = 0; k < v.length; k += 3) { const p = rot(R, v[k], v[k+1], v[k+2]); for (let c = 0; c < 3; c++) lo[c] = Math.min(lo[c], p[c]); }
       return { k: o.k, v, R, t: [o.x - lo[0], o.y - lo[1], -lo[2]], face: o.f.face };
     })),
     left,
-    crowded,
-    tower: nf > 1 ? nf : 0,
   };
 }
 const MIN_SOLID = 1; // mm³
