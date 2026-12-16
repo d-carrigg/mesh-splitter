@@ -4355,6 +4355,7 @@ function applySession(txt) {
   if (d.mesh) setMesh(d.mesh.pos, d.mesh.tri);
   else if (S.tri !== S.mesh0[1]) setMesh(...S.mesh0);
   for (const r of d.reps) if (!REPS.has(r.id)) addRep(r.name, r.pos, r.id);
+  if (PRINT_AS[d.printAs] && d.printAs !== S.printAs) setPrintAs(d.printAs); // a session saved before 0.3.22 keeps the current one
 }
 function saveSession() { if (S.G) download(`${S.name}.split.json`, encodeSession(), "application/json"); }
 function loadSession(txt) {
