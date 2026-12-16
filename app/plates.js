@@ -16,6 +16,13 @@ export const GAP = 6; // mm between pieces on a plate
 // 20 mm at 2 and 69 mm at 12. Sizing it for the whole project's filaments, not one plate's, keeps every plate clear when
 // OrcaSlicer slices them all at once: a size per plate made the excavator's first plate conflict with its tower.
 const towerOf = (bed, k) => { const side = 30 + 3.5 * Math.max(2, k); return [10, bed.d - side - 25, 20 + side, bed.d]; };
+// The bed with the prime tower's corner kept out, for a project with k filaments: Split to fit cuts pieces to fit
+// beside it. The bed itself when k is 1, or when the tower leaves no room (a 64 mm bed): then packPlates says so.
+export function towerBed(bed, k) {
+  if (k < 2) return bed;
+  const b = { ...bed, exclude: [...(bed.exclude || []), towerOf(bed, k)] };
+  return fitsIn({ w: 20, d: 20, h: 1 }, b) ? b : bed;
+}
 const EPS = 1e-4; // mm: a vertex this close to a cut plane is on it, or more far out, where float32 steps are bigger
 export const eps = (P) => { let m = 0; for (let k = 0; k < P.length; k++) m = Math.max(m, Math.abs(P[k])); return Math.max(EPS, m * 4.8e-7); };
 

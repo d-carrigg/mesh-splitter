@@ -3915,6 +3915,12 @@ const exportMain = () => (platesOn() ? exportPlates3MF : { one: exportOne3MF, pa
 // The bed every piece must fit: an X1 / P1 (256 mm, the default) or the size typed in the Split to fit bar.
 let bedW = 256; try { bedW = Math.min(1000, Math.max(50, +localStorage.getItem("meshsplit:bed") || 256)); } catch {}
 const theBed = () => (bedW === 256 ? core.X1_BED : { ...core.X1_BED, w: bedW, d: bedW, exclude: [] });
+// The bed a part must fit, with room kept for the prime tower its filaments bring when it prints as separate parts.
+function fitBed() {
+  const cnt = partCounts(), fils = new Set(S.parts.filter((p, i) => i > 0 && cnt[i] > 0).map((p) => p.filament));
+  if (cnt[0]) fils.add(S.parts.length > 1 ? 0 : 1); // unassigned faces print as one more part, in a filament of its own
+  return core.towerBed(theBed(), S.printAs === "one" ? 1 : fils.size);
+}
 // Part i's transform as a function (x, y, z) -> [x, y, z], or null.
 function xfFn(i) {
   const M = i > 0 ? xfMatrix(S.parts[i]) : null; if (!M) return null;
@@ -3924,11 +3930,11 @@ let fitCache = { key: "" };
 // big: parts that fit the bed no way; whole: whether the model, put together, fits it.
 function fitState() {
   if (!S.G) return { big: [], whole: true };
-  const key = `${S.nF}|${fullHash()}|${bedW}|${S.parts.map((p) => JSON.stringify(p.xf || 0) + hasRep(p)).join()}`;
+  const key = `${S.nF}|${fullHash()}|${bedW}|${S.printAs}|${S.parts.map((p) => JSON.stringify(p.xf || 0) + hasRep(p) + p.filament).join()}`;
   if (fitCache.key !== key) {
-    const cnt = partCounts(), bed = theBed();
+    const cnt = partCounts(), bed = fitBed();
     const big = S.parts.map((_, i) => i).filter((i) => i > 0 && partThere(i, cnt) && !hasRep(S.parts[i]) && !core.partFits(S, i, bed, xfFn(i)));
-    const whole = !big.length && core.partFits({ pos: S.pos, tri: S.tri, nV: S.nV, nF: S.nF, labels: new Int32Array(S.nF) }, 0, bed);
+    const whole = !big.length && core.partFits({ pos: S.pos, tri: S.tri, nV: S.nV, nF: S.nF, labels: new Int32Array(S.nF) }, 0, theBed());
     fitCache = { key, big, whole };
   }
   return fitCache;
@@ -3947,7 +3953,7 @@ let fitHidden = ""; // the model whose Split to fit bar was closed
 // the bed no way is cut where it's narrowest, and every seam without a connector gets the ones its geometry calls for.
 function splitFit() {
   if (!S.G) return;
-  const before = snapshot(), bed = theBed(), cnt = partCounts();
+  const before = snapshot(), bed = fitBed(), cnt = partCounts();
   if (cnt[0]) {
     const k = S.parts.length; S.parts.push(newPart({ name: S.parts.length > 1 ? "Rest" : S.name }));
     for (let f = 0; f < S.nF; f++) if (S.labels[f] === 0) S.labels[f] = k;
