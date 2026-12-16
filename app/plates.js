@@ -11,16 +11,19 @@ import { weld, soupIndex } from "./mesh.js";
 export const X1_BED = { w: 256, d: 256, h: 250, exclude: [[0, 0, 18, 28]] };
 export const EDGE = 5; // mm kept clear at the bed's edges (brim, skirt)
 export const GAP = 6; // mm between pieces on a plate
-// OrcaSlicer prints a prime tower on each plate that uses two or more filaments, sized for that plate's filaments:
-// a square at x 15 whose back edge is 18.4 mm from the bed's back (or whose front is 36 mm from it, if that is
-// further back). Side in mm, brim included, by filament count, as OrcaSlicer 2.5.2 and the 2.6 nightly size it.
+// OrcaSlicer prints a prime tower on each plate that uses two or more filaments, sized for that plate's filaments
+// and, past about 100 mm, its tallest object: a square at x 15 whose back edge is 18.4 mm from the bed's back (or
+// whose front is 36 mm from it, if that is further back), with a 3.4 mm brim. Side in mm by filament count, as
+// OrcaSlicer 2.5.2 and the 2.6 nightly estimate it; the printed tower comes out up to 2 mm bigger.
 const TOWER_SIDE = [0, 0, 26.16, 34.16, 40.66, 45.66, 51.16, 55.66, 58.66, 62.16, 66.91, 68.66, 72.16, 74.91, 77.66, 81.29, 84.91];
-// The area a plate's prime tower takes, for a plate with k filaments: none below two, the whole bed when the tower
-// doesn't fit it (OrcaSlicer refuses that plate).
-function towerOf(bed, k) {
+const TOWER_BRIM = 3.43 + 3; // and room for the printed tower to grow
+// The area a plate's prime tower takes, for k filaments and pieces up to h tall: none below two filaments, the whole
+// bed when the tower doesn't fit it (OrcaSlicer refuses that plate).
+function towerOf(bed, k, h) {
   if (k < 2) return null;
-  const s = TOWER_SIDE[k] ?? TOWER_SIDE[16] + 3.6 * (k - 16);
-  return 15 + s > bed.w ? [0, 0, bed.w, bed.d] : [15, Math.max(0, Math.min(bed.d - 36, bed.d - 18.43 - s)), 15 + s, bed.d];
+  const s = Math.max(TOWER_SIDE[k] ?? TOWER_SIDE[16] + 3.6 * (k - 16), 0.22 * h);
+  if (15 + s > bed.w) return [0, 0, bed.w, bed.d];
+  return [15 - TOWER_BRIM, Math.max(0, Math.min(bed.d - 36, bed.d - 18.43 - s) - TOWER_BRIM), 15 + s + TOWER_BRIM, bed.d];
 }
 const EPS = 1e-4; // mm: a vertex this close to a cut plane is on it, or more far out, where float32 steps are bigger
 export const eps = (P) => { let m = 0; for (let k = 0; k < P.length; k++) m = Math.max(m, Math.abs(P[k])); return Math.max(EPS, m * 4.8e-7); };
@@ -510,11 +513,12 @@ export function partFits(S, i, bed = X1_BED, M = null) {
   for (const R of TURNS) { const f = footprint(v, R, (g) => fitsIn(g, bed)); if (fitsIn(f, bed) && f.h <= 8 * Math.min(f.w, f.d)) return true; }
   return false;
 }
-const ANY_BED = { w: 1e5, d: 1e5, h: 1e5 };
-function tippy(S, i, bed, M) {
+// OrcaSlicer refuses a piece whose first layer is next to nothing ("empty first layer"), like a crooked round stick
+// that touches the bed at a point any way it lies: Split to fit cuts it so it lies on the cut face.
+function wontLay(S, i, bed, M) {
   let v = closedPart(S, i); if (!v?.length) return false;
   if (M) { v = Float32Array.from(v); for (let k = 0; k < v.length; k += 3) v.set(M(v[k], v[k+1], v[k+2]), k); }
-  return !!layFlat(v, bed)?.weak && !layFlat(v, ANY_BED)?.weak;
+  const f = layFlat(v, bed); return !!f?.weak;
 }
 // The smallest distance from the inside of an outline to its edge, roughly: 2 x area / length (exact for a circle).
 const inRadius = (l) => (2 * Math.abs(l.area)) / l.len;
@@ -531,13 +535,13 @@ export function splitToFit(S, bed = X1_BED, opts = {}) {
   const cuts = [], left = [], M = opts.matrix || (() => null);
   const reach = Math.max(bed.w, bed.d, bed.h) - 2 * edgeOf(bed);
   const todo = [];
-  for (let i = 1; i < S.parts.length; i++) if (!partFits(S, i, bed, M(i))) todo.push({ i, base: S.parts[i].name, pieces: [i] });
+  for (let i = 1; i < S.parts.length; i++) if (!partFits(S, i, bed, M(i)) || wontLay(S, i, bed, M(i))) todo.push({ i, base: S.parts[i].name, pieces: [i] });
   for (const job of todo) {
     // cut until every piece fits: a piece still too big (in another direction too) is cut again
     const queue = [job.i]; let guard = 0; // a piece popped that fits costs a turn too
     while (queue.length && guard++ < 1000) {
       const cur = queue.shift();
-      if (partFits(S, cur, bed, M(cur)) && !tippy(S, cur, bed, M(cur))) continue;
+      if (partFits(S, cur, bed, M(cur)) && !wontLay(S, cur, bed, M(cur))) continue;
       let c = null, k = -1;
       for (const more of [false, true]) {
         for (const cand of bestCuts(S, cur, bed, reach, M(cur), more)) { k = checkedCut(S, cur, cand.plane); if (k >= 0) { c = cand; break; } }
@@ -606,7 +610,7 @@ export function packPlates(pieces, bed = X1_BED) {
   // OrcaSlicer won't slice an object with a floating solid, so each separate solid lies on the bed by itself.
   const lay = pieces.flatMap((p, k) => solids(p.v).map((v) => {
     let f = layFlat(v, bed), e = EDGE;
-    if (!f && (f = layFlat(v, { ...bed, edge: 0 }))) e = 0;
+    if (!f || f.weak) { const g = layFlat(v, { ...bed, edge: 0 }); if (g && (!f || !g.weak)) { f = g; e = 0; } }
     return { k, v, f, e, fil: p.filament };
   }));
   const left = [...new Set(lay.filter((x) => !x.f).map((x) => x.k))];
@@ -620,7 +624,7 @@ export function packPlates(pieces, bed = X1_BED) {
     return true;
   };
   const place = (pl, it) => { // the first free corner on plate pl, with the tower its filaments then bring
-    const fils = new Set([...pl.fils, it.fil]), tower = towerOf(bed, fils.size);
+    const fils = new Set([...pl.fils, it.fil]), h = Math.max(it.f.h, ...pl.items.map((o) => o.f.h)), tower = towerOf(bed, fils.size, h);
     const keep = [...(bed.exclude || []), ...(tower ? [tower] : [])];
     if (tower && pl.items.some((o) => hits(o.x, o.y, o.w, o.d, tower))) return null;
     const xs = new Set([EDGE, 0]), ys = new Set([EDGE, 0]);
