@@ -123,15 +123,12 @@ def lock_hashes(storage):
     return [n[:-5] for n in names]
 
 
-def pick_instance(names, owner_pid, me, mine):
-    """The <hash> of this OrcaSlicer among `names` [(<hash>, bus name)] on the session bus, or None. The one whose
-    owner is this process (`owner_pid(name)` == `me`): another OrcaSlicer started from the same program has the same
-    <hash>, and whichever started first owns the name. In a Flatpak sandbox the bus reports the host's PID of the
-    D-Bus proxy, never ours: then the one name with a lock file in this OrcaSlicer's data folder (`mine`), or the
-    only OrcaSlicer on the bus."""
+def pick_instance(names, owner_pid, me, mine, sandboxed):
+    """Another OrcaSlicer started from the same program has the same <hash>, and whichever started first owns the
+    name. In a Flatpak sandbox the bus reports the host PID of the D-Bus proxy, never ours."""
     ids = [h for h, name in names if owner_pid(name) == me]
-    if ids:
-        return ids[0]
+    if ids or not sandboxed:
+        return ids[0] if ids else None
     ours = {h for h, _ in names if h in mine}
     if len(ours) == 1:
         return ours.pop()
@@ -149,7 +146,8 @@ def _send_dbus(lib, paths, storage=None):
         # Only this process's OrcaSlicer: another OrcaSlicer started from the same program has the same <hash>, and
         # whichever started first owns the name
         mine = set(lock_hashes(storage)) if storage else set()
-        h = pick_instance(_bus_names(lib, bus), lambda name: _owner_pid(lib, bus, name), os.getpid(), mine)
+        h = pick_instance(_bus_names(lib, bus), lambda name: _owner_pid(lib, bus, name), os.getpid(), mine,
+                          os.path.exists("/.flatpak-info"))
         if h is None:
             raise RuntimeError("this OrcaSlicer isn't on the session bus. Another OrcaSlicer started from the same "
                                "program may be open. Close it, or send from that one")

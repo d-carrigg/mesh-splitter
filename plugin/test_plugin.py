@@ -357,7 +357,6 @@ class RegistrationTests(unittest.TestCase):
 
 
     def test_window_keeps_files_in_the_plugin_folder(self):
-        # OrcaSlicer answers storage() only inside a plugin callback; the window's messages arrive outside one
         p = load_plugin([fake_orca.FakeObject("cube", [fake_orca.FakeVolume(TET_V, TET_F)])])
         p.page_html = lambda: "<html></html>"
         p._storage.clear()
@@ -715,11 +714,11 @@ class Project3mfTests(unittest.TestCase):
         import handoff
         names = [("111", "a"), ("222", "b")]
         pid = {"a": 50, "b": 60}.get
-        self.assertEqual(handoff.pick_instance(names, pid, 60, set()), "222")  # the name this process owns
-        # Flatpak: the bus says the D-Bus proxy's host PID, never ours
-        self.assertEqual(handoff.pick_instance(names, pid, 3, {"222"}), "222")  # the one with our lock file
-        self.assertEqual(handoff.pick_instance(names[:1], lambda n: None, 3, set()), "111")  # the only one
-        self.assertIsNone(handoff.pick_instance(names, pid, 3, set()))  # two, and no way to tell
+        self.assertEqual(handoff.pick_instance(names, pid, 60, set(), False), "222")
+        self.assertEqual(handoff.pick_instance(names, pid, 3, {"222"}, True), "222")
+        self.assertEqual(handoff.pick_instance(names[:1], lambda n: None, 3, set(), True), "111")
+        self.assertIsNone(handoff.pick_instance(names, pid, 3, set(), True))
+        self.assertIsNone(handoff.pick_instance(names, pid, 3, {"222"}, False))
 
 
 class SendToOrcaTests(unittest.TestCase):
