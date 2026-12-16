@@ -343,32 +343,40 @@ export function hull2(pts) {
   for (let k = p.length - 1; k >= 0; k--) { const q = p[k]; while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); }
   return lo.slice(0, -1).concat(hi.slice(0, -1));
 }
-// The footprint of points v (flat xyz) turned by R: the Z rotation (an edge of the hull) that gives the smallest
-// bounding box, and that box. { R (with the Z turn), w, d, h, lo: [x, y, z] of the turned points }.
-export function footprint(v, R = R0) {
+// The footprint of points v (flat xyz) turned by R: the Z rotation (none, or an edge of the hull) that gives the
+// smallest bounding box, and that box. { R (with the Z turn), w, d, h, lo: [x, y, z] of the turned points }. With
+// ok(box), the smallest box that ok accepts, if any: the smallest box of the curler is 256.2 mm long, but unturned it
+// is 256 mm deep and fits the X1.
+export function footprint(v, R = R0, ok = null) {
   let zlo = Infinity, zhi = -Infinity; const xy = [];
   for (let k = 0; k < v.length; k += 3) { const p = rot(R, v[k], v[k+1], v[k+2]); xy.push([p[0], p[1]]); zlo = Math.min(zlo, p[2]); zhi = Math.max(zhi, p[2]); }
-  const H = hull2(xy); let best = null;
+  const H = hull2(xy), h = zhi - zlo; let best = null, any = null;
   const angles = [0]; for (let k = 0; k < H.length; k++) { const a = H[k], b = H[(k + 1) % H.length]; angles.push(-Math.atan2(b[1] - a[1], b[0] - a[0])); }
   for (const t of angles) {
     const c = Math.cos(t), s = Math.sin(t); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const [x, y] of H) { const X = c * x - s * y, Y = s * x + c * y; x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); }
     let w = x1 - x0, d = y1 - y0, tt = t;
     if (d > w) { [w, d] = [d, w]; tt += Math.PI / 2; } // longer side along X
+    if (!any || w * d < any.w * any.d - 1e-6) any = { t: tt, w, d };
+    if (ok && !ok({ w, d, h })) continue;
     if (!best || w * d < best.w * best.d - 1e-6) best = { t: tt, w, d };
   }
+  best ??= any;
   const Rz = mulR(rotZ(best.t), R);
   let lo = [Infinity, Infinity, Infinity];
   for (let k = 0; k < v.length; k += 3) { const p = rot(Rz, v[k], v[k+1], v[k+2]); for (let c = 0; c < 3; c++) lo[c] = Math.min(lo[c], p[c]); }
-  return { R: Rz, w: best.w, d: best.d, h: zhi - zlo, lo };
+  return { R: Rz, w: best.w, d: best.d, h, lo };
 }
-const room = (bed) => [bed.w - 2 * EDGE, bed.d - 2 * EDGE, bed.h];
+// The margin kept at the bed's edges: EDGE when packing, none (bed.edge 0) to tell whether a part fits at all, as in
+// OrcaSlicer, which prints an object that fills the bed (the 256 mm deep curler on an X1).
+const edgeOf = (bed) => bed.edge ?? EDGE;
+const room = (bed) => [bed.w - 2 * edgeOf(bed), bed.d - 2 * edgeOf(bed), bed.h];
 // Whether footprint f fits an empty plate the way packPlates places it: inside the edges and clear of the excluded
 // areas (the X1's purge corner), so a piece that "fits" always gets a plate.
 const fitsIn = (f, bed) => {
   if (f.h > bed.h) return false;
-  const ex = bed.exclude || [], spots = [[EDGE, EDGE], ...ex.flatMap(([, , c, e]) => [[c + GAP, EDGE], [EDGE, e + GAP]])];
-  return [[f.w, f.d], [f.d, f.w]].some(([w, d]) => spots.some(([x, y]) => x + w <= bed.w - EDGE && y + d <= bed.d - EDGE &&
+  const E = edgeOf(bed), ex = bed.exclude || [], spots = [[E, E], ...ex.flatMap(([, , c, e]) => [[c + GAP, E], [E, e + GAP]])];
+  return [[f.w, f.d], [f.d, f.w]].some(([w, d]) => spots.some(([x, y]) => x + w <= bed.w - E + 1e-6 && y + d <= bed.d - E + 1e-6 &&
     ex.every(([a, b, c, e]) => !(x < c + GAP && x + w > a - GAP && y < e + GAP && y + d > b - GAP))));
 };
 
@@ -428,7 +436,7 @@ const FIRST_LAYER = 10; // mm²: the least a piece's first layer (half a 0.2 mm 
 function layWidest(v, bed, ways) {
   let best = null, most = -Infinity;
   for (const w of ways) {
-    const fp = footprint(v, w.R); if (!fitsIn(fp, bed)) continue;
+    const fp = footprint(v, w.R, (f) => fitsIn(f, bed)); if (!fitsIn(fp, bed)) continue;
     const a = firstLayer(v, w.R); if (a > most) { most = a; best = { ...fp, face: w.face, weak: true }; }
   }
   return best;
@@ -436,7 +444,7 @@ function layWidest(v, bed, ways) {
 function layBest(v, bed, ways, minFirst = 0) {
   let best = null;
   for (const w of ways) {
-    const fp = footprint(v, w.R); if (!fitsIn(fp, bed)) continue;
+    const fp = footprint(v, w.R, (f) => fitsIn(f, bed)); if (!fitsIn(fp, bed)) continue;
     if (minFirst && firstLayer(v, w.R) < minFirst) continue;
     // a piece standing tall on a small base can tip: count that like support over its base
     const tall = Math.max(0, fp.h / Math.min(fp.w, fp.d) - 2) * fp.w * fp.d;
@@ -508,8 +516,9 @@ function partPoints(S, i, M) {
 // flat cut face is found from its section outline.
 export function partFits(S, i, bed = X1_BED, M = null) {
   const v = partPoints(S, i, M); if (!v.length) return true;
+  bed = { ...bed, edge: 0 };
   // a pose it would tip over in (a slab standing on a thin edge) doesn't count: such a part is cut to lie flat
-  for (const R of TURNS) { const f = footprint(v, R); if (fitsIn(f, bed) && f.h <= 8 * Math.min(f.w, f.d)) return true; }
+  for (const R of TURNS) { const f = footprint(v, R, (g) => fitsIn(g, bed)); if (fitsIn(f, bed) && f.h <= 8 * Math.min(f.w, f.d)) return true; }
   return false;
 }
 // Whether piece i fits the bed only standing on a point or an edge, though a bigger bed would let it lie on a face
@@ -531,8 +540,9 @@ export const PIN_ROOM = 3.65; // mm: a section narrower than this (radius) can't
 // opts.matrix(i): part i's transform as a function, or null. Returns { cuts: [{ part, piece, plane }], left: [parts
 // that still don't fit] }.
 export function splitToFit(S, bed = X1_BED, opts = {}) {
+  bed = { ...bed, edge: 0 }; // cut only what fits the bed no way; packPlates lays a piece that fills the bed at its edges
   const cuts = [], left = [], M = opts.matrix || (() => null);
-  const reach = Math.max(bed.w, bed.d, bed.h) - 2 * EDGE;
+  const reach = Math.max(bed.w, bed.d, bed.h) - 2 * edgeOf(bed);
   const todo = [];
   for (let i = 1; i < S.parts.length; i++) if (!partFits(S, i, bed, M(i))) todo.push({ i, base: S.parts[i].name, pieces: [i] });
   for (const job of todo) {
@@ -595,7 +605,7 @@ function bestCuts(S, i, bed, reach, M, more = false) {
   // best: the piece below fits the bed; else (too big in two directions) it fits across this direction, which is one
   // that's too long, and is cut again across another. A few of each, in order, for checkedCut to try.
   const out = [], plane = (c) => ({ plane: { n: c.n, d: c.t }, axis: c.ax });
-  for (const cs of plans) for (const c of cs) if (out.length < 6 && TURNS.some((R) => fitsIn(footprint(under(c.ax, c.t), R), bed))) out.push(plane(c));
+  for (const cs of plans) for (const c of cs) if (out.length < 6 && TURNS.some((R) => fitsIn(footprint(under(c.ax, c.t), R, (f) => fitsIn(f, bed)), bed))) out.push(plane(c));
   for (const cs of plans) for (const c of cs) {
     if (out.length >= 12 || hi[c.ax] - lo[c.ax] <= Math.min(W, D)) continue;
     const p = under(c.ax, c.t); let a = Infinity, b = -Infinity; for (let k = c.ax; k < p.length; k += 3) { a = Math.min(a, p[k]); b = Math.max(b, p[k]); }
@@ -618,19 +628,23 @@ export function packPlates(pieces, bed = X1_BED) {
   // it's crowded)
   const nf = new Set(pieces.map((p) => p.filament)).size;
   const keepOut = [...(bed.exclude || []), ...(nf > 1 ? [towerOf(bed, nf)] : [])], tb = { ...bed, exclude: keepOut };
-  const lay = pieces.flatMap((p, k) => solids(p.v).map((v) => ({ k, v, f: layFlat(v, tb) || (nf > 1 ? layFlat(v, bed) : null), fil: p.filament })));
+  const lay = pieces.flatMap((p, k) => solids(p.v).map((v) => {
+    let f = layFlat(v, tb), e = EDGE;
+    if (!f && (f = layFlat(v, { ...tb, edge: 0 }))) e = 0; // fills the bed: no margin, as OrcaSlicer allows
+    return { k, v, f: f || (nf > 1 ? layFlat(v, { ...bed, edge: 0 }) : null), e, fil: p.filament };
+  }));
   const left = [...new Set(lay.filter((x) => !x.f).map((x) => x.k))];
   const todo = lay.filter((x) => x.f).sort((a, b) => b.f.w * b.f.d - a.f.w * a.f.d);
   const plates = [], crowded = [];
   const hits = (x0, y0, w, d, [a, b, c, e]) => x0 < c + GAP && x0 + w > a - GAP && y0 < e + GAP && y0 + d > b - GAP;
-  const free = (pl, x0, y0, w, d) => {
-    if (x0 < EDGE || y0 < EDGE || x0 + w > bed.w - EDGE || y0 + d > bed.d - EDGE) return false;
+  const free = (pl, x0, y0, w, d, E = EDGE) => {
+    if (x0 < E || y0 < E || x0 + w > bed.w - E + 1e-6 || y0 + d > bed.d - E + 1e-6) return false;
     for (const B of keepOut) if (hits(x0, y0, w, d, B)) return false;
     for (const o of pl) if (x0 < o.x + o.w + GAP && x0 + w + GAP > o.x && y0 < o.y + o.d + GAP && y0 + d + GAP > o.y) return false;
     return true;
   };
   const spots = (pl) => { // candidate corners: every pairing of the edges' and placed pieces' x and y, lowest first
-    const xs = new Set([EDGE]), ys = new Set([EDGE]);
+    const xs = new Set([EDGE, 0]), ys = new Set([EDGE, 0]);
     for (const [, , c, e] of keepOut) { xs.add(c + GAP); ys.add(e + GAP); }
     for (const o of pl) { xs.add(o.x); xs.add(o.x + o.w + GAP); ys.add(o.y); ys.add(o.y + o.d + GAP); }
     const s = []; for (const y of ys) for (const x of xs) s.push([x, y]);
@@ -641,7 +655,7 @@ export function packPlates(pieces, bed = X1_BED) {
     for (const pl of plates) {
       for (const [x, y] of spots(pl)) {
         for (const [w, d, turn] of [[it.f.w, it.f.d, false], [it.f.d, it.f.w, true]]) {
-          if (!free(pl, x, y, w, d)) continue;
+          if (!free(pl, x, y, w, d, it.e)) continue;
           pl.push({ ...it, x, y, w, d, turn }); put = true; break;
         }
         if (put) break;
@@ -650,9 +664,9 @@ export function packPlates(pieces, bed = X1_BED) {
     }
     if (!put) {
       const pl = [];
-      const s = spots(pl).find(([x, y]) => free(pl, x, y, it.f.w, it.f.d)) || spots(pl).find(([x, y]) => free(pl, x, y, it.f.d, it.f.w));
+      const s = spots(pl).find(([x, y]) => free(pl, x, y, it.f.w, it.f.d, it.e)) || spots(pl).find(([x, y]) => free(pl, x, y, it.f.d, it.f.w, it.e));
       if (!s) { if (!left.includes(it.k)) left.push(it.k); if (nf > 1 && !crowded.includes(it.k)) crowded.push(it.k); continue; }
-      const turn = !free(pl, s[0], s[1], it.f.w, it.f.d);
+      const turn = !free(pl, s[0], s[1], it.f.w, it.f.d, it.e);
       pl.push({ ...it, x: s[0], y: s[1], w: turn ? it.f.d : it.f.w, d: turn ? it.f.w : it.f.d, turn });
       plates.push(pl);
     }

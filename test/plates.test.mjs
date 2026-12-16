@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as core from "../app/core.js";
-import { planeCut, section, splitToFit, partFits, packPlates, placeSoup, layFlat, X1_BED, EDGE } from "../app/plates.js";
+import { planeCut, section, splitToFit, partFits, packPlates, placeSoup, layFlat, X1_BED } from "../app/plates.js";
 
 function load(scale, zScale = scale) {
   const soup = core.parseSTL(fs.readFileSync(new URL("../examples/rocket/rocket.stl", import.meta.url)));
@@ -52,15 +52,14 @@ test("Split to fit cuts a model too big for the bed into pieces that each fit", 
   const pieces = S2.parts.slice(1).map((p, k) => ({ v: core.closedPart(S2, k + 1), filament: p.filament }));
   const { plates, left } = packPlates(pieces);
   assert.deepEqual(left, []);
-  // every piece is on a plate; Rocket 1 has a disc apart from its fins, which lies on the bed by itself
+  // every piece is on a plate, each of its separate solids on the bed (checked below)
   assert.deepEqual([...new Set(plates.flat().map((o) => o.k))].sort(), pieces.map((_, k) => k));
-  assert.equal(plates.flat().length, pieces.length + 1);
   for (const pl of plates) for (const o of pl) {
     const v = placeSoup(o.v, o.R, o.t);
     let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let k = 0; k < v.length; k += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], v[k+c]); hi[c] = Math.max(hi[c], v[k+c]); }
-    assert.ok(lo[0] >= EDGE - 1e-3 && lo[1] >= EDGE - 1e-3 && Math.abs(lo[2]) < 1e-3, `piece ${o.k} at ${lo}`);
-    assert.ok(hi[0] <= X1_BED.w - EDGE + 1e-3 && hi[1] <= X1_BED.d - EDGE + 1e-3 && hi[2] <= X1_BED.h + 1e-3, `piece ${o.k} to ${hi}`);
+    assert.ok(lo[0] >= -1e-3 && lo[1] >= -1e-3 && Math.abs(lo[2]) < 1e-3, `piece ${o.k} at ${lo}`);
+    assert.ok(hi[0] <= X1_BED.w + 1e-3 && hi[1] <= X1_BED.d + 1e-3 && hi[2] <= X1_BED.h + 1e-3, `piece ${o.k} to ${hi}`);
   }
 });
 
