@@ -52,9 +52,11 @@ test("Split to fit cuts a model too big for the bed into pieces that each fit", 
   const pieces = S2.parts.slice(1).map((p, k) => ({ v: core.closedPart(S2, k + 1), filament: p.filament }));
   const { plates, left } = packPlates(pieces);
   assert.deepEqual(left, []);
-  assert.equal(plates.flat().length, pieces.length);
+  // every piece is on a plate; Rocket 1 has a disc apart from its fins, which lies on the bed by itself
+  assert.deepEqual([...new Set(plates.flat().map((o) => o.k))].sort(), pieces.map((_, k) => k));
+  assert.equal(plates.flat().length, pieces.length + 1);
   for (const pl of plates) for (const o of pl) {
-    const v = placeSoup(pieces[o.k].v, o.R, o.t);
+    const v = placeSoup(o.v, o.R, o.t);
     let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let k = 0; k < v.length; k += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], v[k+c]); hi[c] = Math.max(hi[c], v[k+c]); }
     assert.ok(lo[0] >= EDGE - 1e-3 && lo[1] >= EDGE - 1e-3 && Math.abs(lo[2]) < 1e-3, `piece ${o.k} at ${lo}`);
@@ -131,7 +133,7 @@ test("a plate that gets a second filament keeps its pieces clear of the prime to
   for (const pl of P.plates) {
     if (new Set(pl.map((o) => pieces[o.k].filament)).size < 2) continue;
     for (const o of pl) {
-      const q = placeSoup(pieces[o.k].v, o.R, o.t); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      const q = placeSoup(o.v, o.R, o.t); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       for (let k = 0; k < q.length; k += 3) { x0 = Math.min(x0, q[k]); x1 = Math.max(x1, q[k]); y0 = Math.min(y0, q[k+1]); y1 = Math.max(y1, q[k+1]); }
       assert.ok(x1 <= a || x0 >= c || y1 <= b || y0 >= e, `piece ${o.k} is in the prime tower's area`);
     }

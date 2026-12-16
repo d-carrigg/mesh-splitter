@@ -4115,7 +4115,7 @@ function drawPlates(fresh = false) {
     const lbl = new THREE.Mesh(new THREE.PlaneGeometry(bed.w * 0.5, bed.w * 0.0625), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
     lbl.position.set(ox + bed.w * 0.25, oy - bed.w * 0.045, 0); g.add(lbl);
     for (const o of pl) {
-      const pc = P.pieces[o.k], v = core.placeSoup(pc.soup, o.R, [o.t[0] + ox, o.t[1] + oy, o.t[2]]);
+      const pc = P.pieces[o.k], v = core.placeSoup(o.v, o.R, [o.t[0] + ox, o.t[1] + oy, o.t[2]]);
       for (let q = 2; q < v.length; q += 3) top = Math.max(top, v[q]);
       const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(v, 3)); geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: byFilament ? filColor(pc.filament) : pc.color, roughness: 0.7, metalness: 0, flatShading: true }));
@@ -4162,7 +4162,7 @@ async function platesSettings(top, colors) {
 // pieces on their plates, in bed coordinates: [{ name, filament, soup, plate }]
 function platePieces() {
   const P = packed(), list = [];
-  P.plates.forEach((pl, k) => pl.forEach((o) => { const pc = P.pieces[o.k]; list.push({ name: pc.name, filament: pc.filament, soup: core.placeSoup(pc.soup, o.R, o.t), plate: k }); }));
+  P.plates.forEach((pl, k) => pl.forEach((o) => { const pc = P.pieces[o.k]; list.push({ name: pc.name, filament: pc.filament, soup: core.placeSoup(o.v, o.R, o.t), plate: k }); }));
   return { list, left: P.left.map((k) => P.pieces[k].name), plates: P.plates.length };
 }
 // send: for Send to Orca, which puts the pieces into the open project (its own settings, its plates)

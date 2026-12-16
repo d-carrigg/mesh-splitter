@@ -178,7 +178,7 @@ function plates(S, used, bed, log, fit) {
   if (P.crowded.length) throw new Error(`--plates: ${P.crowded.map((k) => pieces[k].name).join(", ")} fit${P.crowded.length > 1 ? "" : "s"} the bed but not beside the prime tower that ${P.tower} filaments need: use fewer with --filaments, or a bigger bed`);
   if (P.left.length) throw new Error(`--plates: ${P.left.map((k) => pieces[k].name).join(", ")} fit${P.left.length > 1 ? "" : "s"} no plate: cut ${P.left.length > 1 ? "them" : "it"} with --cut${fit ? "" : ", or use --fit-plate"}`);
   const list = [];
-  P.plates.forEach((pl, k) => pl.forEach((q) => list.push({ name: pieces[q.k].name, filament: pieces[q.k].filament, soup: core.placeSoup(pieces[q.k].soup, q.R, q.t), plate: k })));
+  P.plates.forEach((pl, k) => pl.forEach((q) => list.push({ name: pieces[q.k].name, filament: pieces[q.k].filament, soup: core.placeSoup(q.v, q.R, q.t), plate: k })));
   const top = Math.max(1, ...list.map((p) => p.filament));
   log(`${list.length} piece${list.length === 1 ? "" : "s"} on ${P.plates.length} plate${P.plates.length === 1 ? "" : "s"}`);
   return core.plates3MF(S.name, list, { bed, settings: core.withFilaments(ORCA_X1C, FILAMENT_KEYS, top) }).out;

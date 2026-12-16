@@ -587,13 +587,16 @@ function bestCuts(S, i, bed, reach, M, more = false) {
 // Packs pieces onto plates. pieces: [{ v (closed soup, world), filament }]. Each lies on its largest flat face (layFlat)
 // and goes on the first plate with room, biggest first (shelves along X, then rows along Y), GAP apart and EDGE from the
 // bed's edges, clear of its excluded areas, and of the prime tower when the pieces use more than one filament.
-// Returns { plates: [[{ k (piece index), R, t: [x, y, z] (bed coordinates of the turned piece's min corner shift) }]],
-// left: [pieces that fit no way], crowded, tower }. A piece's printed points are R·p + t.
+// Returns { plates: [[{ k (piece index), v (the piece, or one of its separate solids), R, t: [x, y, z] (bed coordinates
+// of the turned piece's min corner shift) }]], left: [pieces that fit no way], crowded, tower }. Its printed points are
+// R·p + t for each point p of v.
 export function packPlates(pieces, bed = X1_BED) {
-  const lay = pieces.map((p, k) => ({ k, f: layFlat(p.v, bed), fil: p.filament }));
+  // a piece of separate solids (two parts merged into one, a cut through a U) lays each one on the bed by itself:
+  // laid as one, the solid above floats, and OrcaSlicer won't slice it
+  const lay = pieces.flatMap((p, k) => solids(p.v).map((v) => ({ k, v, f: layFlat(v, bed), fil: p.filament })));
   const nf = new Set(pieces.map((p) => p.filament)).size;
   const keepOut = [...(bed.exclude || []), ...(nf > 1 ? [towerOf(bed, nf)] : [])];
-  const left = lay.filter((x) => !x.f).map((x) => x.k);
+  const left = [...new Set(lay.filter((x) => !x.f).map((x) => x.k))];
   const todo = lay.filter((x) => x.f).sort((a, b) => b.f.w * b.f.d - a.f.w * a.f.d);
   const plates = [], crowded = [];
   const hits = (x0, y0, w, d, [a, b, c, e]) => x0 < c + GAP && x0 + w > a - GAP && y0 < e + GAP && y0 + d > b - GAP;
@@ -625,7 +628,7 @@ export function packPlates(pieces, bed = X1_BED) {
     if (!put) {
       const pl = [];
       const s = spots(pl).find(([x, y]) => free(pl, x, y, it.f.w, it.f.d)) || spots(pl).find(([x, y]) => free(pl, x, y, it.f.d, it.f.w));
-      if (!s) { left.push(it.k); if (nf > 1) crowded.push(it.k); continue; }
+      if (!s) { if (!left.includes(it.k)) left.push(it.k); if (nf > 1 && !crowded.includes(it.k)) crowded.push(it.k); continue; }
       const turn = !free(pl, s[0], s[1], it.f.w, it.f.d);
       pl.push({ ...it, x: s[0], y: s[1], w: turn ? it.f.d : it.f.w, d: turn ? it.f.w : it.f.d, turn });
       plates.push(pl);
@@ -634,14 +637,43 @@ export function packPlates(pieces, bed = X1_BED) {
   return {
     plates: plates.map((pl) => pl.map((o) => {
       const R = o.turn ? mulR([0, -1, 0, 1, 0, 0, 0, 0, 1], o.f.R) : o.f.R;
-      let lo = [Infinity, Infinity, Infinity]; const v = pieces[o.k].v;
+      let lo = [Infinity, Infinity, Infinity]; const v = o.v;
       for (let k = 0; k < v.length; k += 3) { const p = rot(R, v[k], v[k+1], v[k+2]); for (let c = 0; c < 3; c++) lo[c] = Math.min(lo[c], p[c]); }
-      return { k: o.k, R, t: [o.x - lo[0], o.y - lo[1], -lo[2]], face: o.f.face };
+      return { k: o.k, v, R, t: [o.x - lo[0], o.y - lo[1], -lo[2]], face: o.f.face };
     })),
     left,
     crowded, // of left: pieces that fit the bed, but not beside the prime tower that `tower` filaments need
     tower: nf > 1 ? nf : 0,
   };
+}
+// The separate solids of closed soup v, as soups: its shells, grouped where their boxes overlap, so a pin, a pocket or
+// a part that only touches another stays with it. A group under MIN_SOLID goes with the largest one, as it was. v
+// itself when that leaves one group.
+const MIN_SOLID = 1; // mm³: crumbs a cut can leave, too small to print by themselves
+function solids(v) {
+  const n = v.length / 9, w = weld(v, soupIndex(v)), up = Int32Array.from({ length: w.pos.length / 3 }, (_, i) => i);
+  const find = (x) => { while (up[x] !== x) x = up[x] = up[up[x]]; return x; };
+  for (let f = 0; f < n; f++) { const a = find(w.tri[3*f]); up[find(w.tri[3*f+1])] = a; up[find(w.tri[3*f+2])] = find(a); }
+  const shell = new Map(), of = new Int32Array(n);
+  for (let f = 0; f < n; f++) {
+    const r = find(w.tri[3*f]); let s = shell.get(r);
+    if (!s) { s = { lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity], id: shell.size }; shell.set(r, s); }
+    of[f] = s.id;
+    for (let k = 9 * f; k < 9 * f + 9; k += 3) for (let c = 0; c < 3; c++) { s.lo[c] = Math.min(s.lo[c], v[k+c]); s.hi[c] = Math.max(s.hi[c], v[k+c]); }
+  }
+  if (shell.size < 2) return [v];
+  // shells whose boxes overlap (0.5 mm apart or less) are one solid
+  const S = [...shell.values()], g = S.map((_, i) => i), gf = (x) => { while (g[x] !== x) x = g[x] = g[g[x]]; return x; };
+  const near = (a, b) => [0, 1, 2].every((c) => a.lo[c] <= b.hi[c] + 0.5 && b.lo[c] <= a.hi[c] + 0.5);
+  for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) if (gf(i) !== gf(j) && near(S[i], S[j])) g[gf(j)] = gf(i);
+  const groups = new Map();
+  for (let f = 0; f < n; f++) { const r = gf(of[f]); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(f); }
+  if (groups.size < 2) return [v];
+  const soup = (fs) => { const o = new Float32Array(fs.length * 9); fs.forEach((f, t) => o.set(v.subarray(9 * f, 9 * f + 9), 9 * t)); return o; };
+  const out = [...groups.values()].map((fs) => ({ fs, vol: Math.abs(soupVolume(soup(fs))) })).sort((a, b) => b.vol - a.vol);
+  const keep = out.filter((o, i) => i === 0 || o.vol >= MIN_SOLID);
+  for (const o of out) if (!keep.includes(o)) keep[0].fs.push(...o.fs);
+  return keep.length < 2 ? [v] : keep.map((o) => soup(o.fs));
 }
 // Piece v placed: R·p + t for each point.
 export function placeSoup(v, R, t) {
