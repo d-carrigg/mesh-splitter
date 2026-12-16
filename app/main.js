@@ -4028,6 +4028,7 @@ function cutPart(i, ax, t) {
   const before = snapshot(), name = S.parts[i].name;
   const k = core.checkedCut(S, i, pl);
   if (k === -1) { status(`The plane misses ${name}. Move it across the part.`); return; }
+  if (k === -3) { status(`A piece would be thinner than ${core.MIN_CUT} mm. Move the plane further into ${name}.`); return; }
   if (k < 0) { status(`This cut can't leave both pieces of ${name} solid here. It runs where a seam or an earlier cut meets it. Move it, or cut across another axis.`); return; }
   setMesh(S.pos, S.tri, S.G);
   S.parts[i].name = `${name} 1`; S.parts[k].name = `${name} 2`;

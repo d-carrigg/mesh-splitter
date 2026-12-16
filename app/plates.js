@@ -94,7 +94,13 @@ export function planeCut(S, i, pl, opts = {}) {
 // planeCut, kept only when it makes solid pieces: part i's two pieces close up and, with the parts that touch it, add
 // up to the same volume as before. A cut whose cut faces can't be made right (across a seam that isn't quite flat, a
 // ring or a frame cut both ways, a piece with cut faces all round) is undone, and -2 returned. Else as planeCut.
+export const MIN_CUT = 1; // mm: the thinnest piece the Cut tool makes (5 layers)
 export function checkedCut(S, i, pl, opts = {}) {
+  { // a piece thinner than MIN_CUT is a sliver, not something to print: -3
+    const p = partPoints(S, i, null); let a = Infinity, b = -Infinity;
+    for (let k = 0; k < p.length; k += 3) { const x = pl.n[0] * p[k] + pl.n[1] * p[k+1] + pl.n[2] * p[k+2] - pl.d; a = Math.min(a, x); b = Math.max(b, x); }
+    if (p.length && a < 0 && b > 0 && Math.min(-a, b) < MIN_CUT) return -3;
+  }
   const near = new Set(), nV = S.nV, lab = new Map();
   for (let f = 0; f < S.nF; f++) for (let c = 0; c < 3; c++) lab.set(S.tri[3*f+c] * nV + S.tri[3*f+(c+1)%3], S.labels[f]);
   for (let f = 0; f < S.nF; f++) if (S.labels[f] === i) for (let c = 0; c < 3; c++) { const o = lab.get(S.tri[3*f+(c+1)%3] * nV + S.tri[3*f+c]); if (o > 0 && o !== i) near.add(o); }

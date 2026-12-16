@@ -169,6 +169,7 @@ function cut(S, spec, log) {
   const pl = { n, d: +m[3] }, name = S.parts[i].name;
   const k = core.checkedCut(S, i, pl);
   if (k === -1) throw new Error(`--cut "${spec}": the plane misses ${name}`);
+  if (k === -3) throw new Error(`--cut "${spec}": a piece would be thinner than ${core.MIN_CUT} mm. Move the plane further into ${name}`);
   if (k < 0) throw new Error(`--cut "${spec}": ${CUT_BAD}`);
   S.parts[i].name = `${name} 1`; S.parts[k].name = `${name} 2`;
   log(`Cut ${name} across ${m[2].toUpperCase()} at ${m[3]}`);
