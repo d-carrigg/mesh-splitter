@@ -411,12 +411,12 @@ function sideDirs(v, most = 32) {
   return [...bins.values()].sort((a, b) => Math.hypot(...b) - Math.hypot(...a)).slice(0, most).map(norm);
 }
 const FIRST_LAYER = 10; // mm²: the least a piece's first layer (half a 0.2 mm layer up) must cover to print
-// No way covers FIRST_LAYER: the one whose first layer covers the most.
+// No way covers FIRST_LAYER: the one whose first layer covers the most (weak: it may not print).
 function layWidest(v, bed, ways) {
   let best = null, most = -Infinity;
   for (const w of ways) {
     const fp = footprint(v, w.R); if (!fitsIn(fp, bed)) continue;
-    const a = firstLayer(v, w.R); if (a > most) { most = a; best = { ...fp, face: w.face }; }
+    const a = firstLayer(v, w.R); if (a > most) { most = a; best = { ...fp, face: w.face, weak: true }; }
   }
   return best;
 }
@@ -499,6 +499,14 @@ export function partFits(S, i, bed = X1_BED, M = null) {
   for (const R of TURNS) { const f = footprint(v, R); if (fitsIn(f, bed) && f.h <= 8 * Math.min(f.w, f.d)) return true; }
   return false;
 }
+// Whether piece i fits the bed only standing on a point or an edge, though a bigger bed would let it lie on a face
+// (its cut face is too wide for this bed): OrcaSlicer won't slice it, so Split to fit cuts it again.
+const ANY_BED = { w: 1e5, d: 1e5, h: 1e5 };
+function tippy(S, i, bed, M) {
+  let v = closedPart(S, i); if (!v?.length) return false;
+  if (M) { v = Float32Array.from(v); for (let k = 0; k < v.length; k += 3) v.set(M(v[k], v[k+1], v[k+2]), k); }
+  return !!layFlat(v, bed)?.weak && !layFlat(v, ANY_BED)?.weak;
+}
 // The smallest distance from the inside of an outline to its edge, roughly: 2 x area / length (exact for a circle).
 const inRadius = (l) => (2 * Math.abs(l.area)) / l.len;
 export const MIN_PIECE = 15; // mm: no piece thinner than this along a cut (no wafers)
@@ -519,7 +527,7 @@ export function splitToFit(S, bed = X1_BED, opts = {}) {
     const queue = [job.i]; let guard = 0; // a piece popped that fits costs a turn too
     while (queue.length && guard++ < 1000) {
       const cur = queue.shift();
-      if (partFits(S, cur, bed, M(cur))) continue;
+      if (partFits(S, cur, bed, M(cur)) && !tippy(S, cur, bed, M(cur))) continue;
       let c = null, k = -1;
       for (const more of [false, true]) {
         for (const cand of bestCuts(S, cur, bed, reach, M(cur), more)) { k = checkedCut(S, cur, cand.plane); if (k >= 0) { c = cand; break; } }
