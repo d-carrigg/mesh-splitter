@@ -124,9 +124,8 @@ export function main(argv) {
       const k = S.parts.length; S.parts.push(core.newPart(S, { name: S.parts.length > 1 ? "Rest" : S.name }));
       for (let f = 0; f < S.nF; f++) if (S.labels[f] === 0) S.labels[f] = k;
     }
-    // the filaments the pieces will use, for the prime tower's room: --filaments N numbers them 1..N
     const cnt0 = core.partCounts(S), had = S.parts.filter((p, i) => i > 0 && cnt0[i] > 0);
-    const r = core.splitToFit(S, core.towerBed(bed, nFil ? Math.min(nFil, Math.max(had.length, 2)) : new Set(had.map((p) => p.filament)).size));
+    const r = core.splitToFit(S, core.towerBed(bed, nFil || new Set(had.map((p) => p.filament)).size));
     log(`Split to fit a ${bedW} mm bed: ${r.cuts.length} cut${r.cuts.length === 1 ? "" : "s"}`);
     for (const i of r.left) console.error(`Warning: ${S.parts[i].name} still doesn't fit the bed: cut it with --cut`);
   }
@@ -155,7 +154,6 @@ export function main(argv) {
       write(path.join(o.stl, `${nm}.stl`), () => core.stlBinary(p.soup), log);
     }
   }
-  // last: a piece that fits no plate stops here, after the other outputs are written
   write(o.plates ?? (fit ? `${base}_plates.3mf` : null), () => plates(S, used, bed, log, fit), log);
 }
 
