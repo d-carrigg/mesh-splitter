@@ -1,5 +1,3 @@
-// Helpers for connectors.json: the curler's part names, the left foot's pegs made frustums, and the exported
-// parts (the multi-part 3MF's meshes, connectors included) pulled apart along a connector's axis.
 (async () => {
   const THREE = await import("three"), S = app.S;
   window.cam = (p, t) => { app.camera.position.set(...p); app.controls.target.set(...t); app.camera.up.set(0, 0, 1); app.camera.lookAt(...t); app.controls.update(); app.render(); };

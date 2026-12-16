@@ -130,8 +130,7 @@ function loadRaw(name, raw) {
   lastActive = -1;
   setPrintAs(initialPrintAs(), false);
   S.loadedSplit = null;
-  if (S.parts.length > 2) { // already split (an OrcaSlicer object with several parts, a multi-part 3MF): keep its parts,
-    // unless they are still the ones the last session on this file started from: then that session's edits come back
+  if (S.parts.length > 2) {
     dropEmptyParts();
     S.loadedSplit = String(fullHash());
     if (!restoreAutosave(S.loadedSplit)) {
@@ -3915,10 +3914,9 @@ const exportMain = () => (platesOn() ? exportPlates3MF : { one: exportOne3MF, pa
 // The bed every piece must fit: an X1 / P1 (256 mm, the default) or the size typed in the Split to fit bar.
 let bedW = 256; try { bedW = Math.min(1000, Math.max(50, +localStorage.getItem("meshsplit:bed") || 256)); } catch {}
 const theBed = () => (bedW === 256 ? core.X1_BED : { ...core.X1_BED, w: bedW, d: bedW, exclude: [] });
-// The bed a part must fit, with room kept for the prime tower its filaments bring when it prints as separate parts.
 function fitBed() {
   const cnt = partCounts(), fils = new Set(S.parts.filter((p, i) => i > 0 && cnt[i] > 0).map((p) => p.filament));
-  if (cnt[0]) fils.add(S.parts.length > 1 ? 0 : 1); // unassigned faces print as one more part, in a filament of its own
+  if (cnt[0]) fils.add(S.parts.length > 1 ? 0 : 1);
   return core.towerBed(theBed(), S.printAs === "one" ? 1 : fils.size);
 }
 // Part i's transform as a function (x, y, z) -> [x, y, z], or null.
@@ -4355,7 +4353,7 @@ function applySession(txt) {
   if (d.mesh) setMesh(d.mesh.pos, d.mesh.tri);
   else if (S.tri !== S.mesh0[1]) setMesh(...S.mesh0);
   for (const r of d.reps) if (!REPS.has(r.id)) addRep(r.name, r.pos, r.id);
-  if (PRINT_AS[d.printAs] && d.printAs !== S.printAs) setPrintAs(d.printAs); // a session saved before 0.3.22 keeps the current one
+  if (PRINT_AS[d.printAs] && d.printAs !== S.printAs) setPrintAs(d.printAs);
 }
 function saveSession() { if (S.G) download(`${S.name}.split.json`, encodeSession(), "application/json"); }
 function loadSession(txt) {
@@ -4365,9 +4363,6 @@ function loadSession(txt) {
   afterEdit("Session loaded");
 }
 const autosaveKey = () => `meshsplit:${S.name}:${S.mesh0[1].length / 3}`;
-// Each session also keeps which split its file opened with (S.loadedSplit, or "whole" for a file that opened as one
-// part). A file that opens already split gets that session back only while it still has that split. OrcaSlicer may
-// have changed the object's parts since, and a session on the same mesh opened whole must not replace them.
 function autosave() {
   try {
     localStorage.setItem(autosaveKey(), encodeSession());
@@ -4379,7 +4374,7 @@ function restoreAutosave(split = null) {
   try {
     txt = localStorage.getItem(autosaveKey()) || (S.coarse && localStorage.getItem(`meshsplit:${S.name}:${S.coarse.faces}`));
     const from = localStorage.getItem(`${autosaveKey()}:from`);
-    if (split && from !== null && from !== split) txt = null; // a session saved before 0.3.22 has no :from and comes back, as in 0.3.21
+    if (split && from !== null && from !== split) txt = null;
   } catch {}
   if (!txt) return false;
   try { applySession(txt); afterEdit(`Restored your last session on ${S.name}. Auto split (A) starts over.`); return true; } catch (e) { console.warn("autosave ignored:", e.message); return false; }

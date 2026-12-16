@@ -438,13 +438,12 @@ export function plateOrigin(k, n, bed) { // PartPlateList::compute_shape_positio
   const root = Math.sqrt(Math.max(1, n)), cols = Math.round(root) + (root > Math.round(root) ? 1 : 0);
   return [(k % cols) * bed.w * (1 + PLATE_GAP), -Math.floor(k / cols) * bed.d * (1 + PLATE_GAP)];
 }
-// The settings with the bed the pieces were laid out for: OrcaSlicer places each plate from printable_area, so a
-// layout for another bed size lands on the wrong plates unless the project says that size.
+// OrcaSlicer places each plate from printable_area, so a layout for another bed size lands on the wrong plates
+// unless the project says that size.
 function bedSettings(settings, bed, n) {
   const r = (x0, y0, x1, y1) => [`${x0}x${y0}`, `${x1}x${y0}`, `${x1}x${y1}`, `${x0}x${y1}`];
   const ex = bed.exclude?.[0];
   if (bed.w === 256 && bed.d === 256) return settings;
-  // the prime tower at OrcaSlicer's spot for the X1 (x 15, 36 mm from the back), where packPlates keeps it clear
   return { ...settings, printable_area: r(0, 0, bed.w, bed.d), bed_exclude_area: ex ? r(...ex) : ["0x0"],
     wipe_tower_x: Array(n).fill("15"), wipe_tower_y: Array(n).fill(String(bed.d - 36)) };
 }

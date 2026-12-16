@@ -91,8 +91,6 @@ export function clipSoup(v, h, opt = {}) {
   const res = new Float32Array(tri.length * 3 + cap.length * 9); let o = 0;
   for (const i of tri) { res[o++] = P[3*i]; res[o++] = P[3*i+1]; res[o++] = P[3*i+2]; }
   for (const [a, b, c] of cap) for (const i of [a, b, c]) { res[o++] = P[3*i]; res[o++] = P[3*i+1]; res[o++] = P[3*i+2]; }
-  // A cut point a hair from a corner welds onto it: drop the triangles that leaves with no area (their edges pair up),
-  // and write every corner at its welded point, so an STL (which nothing welds again) is closed too.
   const r = weld(res, soupIndex(res)), keep = [];
   for (let f = 0; f < r.tri.length; f += 3) { const [a, b, c] = [r.tri[f], r.tri[f+1], r.tri[f+2]]; if (a !== b && b !== c && a !== c) keep.push(f); }
   const fin = new Float32Array(keep.length * 9);

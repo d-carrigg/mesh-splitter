@@ -52,7 +52,6 @@ test("Split to fit cuts a model too big for the bed into pieces that each fit", 
   const pieces = S2.parts.slice(1).map((p, k) => ({ v: core.closedPart(S2, k + 1), filament: p.filament }));
   const { plates, left } = packPlates(pieces);
   assert.deepEqual(left, []);
-  // every piece is on a plate, each of its separate solids on the bed (checked below)
   assert.deepEqual([...new Set(plates.flat().map((o) => o.k))].sort(), pieces.map((_, k) => k));
   for (const pl of plates) for (const o of pl) {
     const v = placeSoup(o.v, o.R, o.t);
