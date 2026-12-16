@@ -711,6 +711,17 @@ class Project3mfTests(unittest.TestCase):
                          r'"orca-slicer";"C:\\Users\\d\\Downloads\\a \"b\".3mf"')
 
 
+    def test_handoff_finds_its_orcaslicer_in_a_flatpak(self):
+        import handoff
+        names = [("111", "a"), ("222", "b")]
+        pid = {"a": 50, "b": 60}.get
+        self.assertEqual(handoff.pick_instance(names, pid, 60, set()), "222")  # the name this process owns
+        # Flatpak: the bus says the D-Bus proxy's host PID, never ours
+        self.assertEqual(handoff.pick_instance(names, pid, 3, {"222"}), "222")  # the one with our lock file
+        self.assertEqual(handoff.pick_instance(names[:1], lambda n: None, 3, set()), "111")  # the only one
+        self.assertIsNone(handoff.pick_instance(names, pid, 3, set()))  # two, and no way to tell
+
+
 class SendToOrcaTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
