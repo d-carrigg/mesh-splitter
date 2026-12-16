@@ -19,6 +19,10 @@
    "do": "load"
   },
   {
+   "do": "click",
+   "target": "#fitClose"
+  },
+  {
    "do": "script",
    "file": "connectors.js"
   },
@@ -109,9 +113,9 @@
     "_c-arm"
    ],
    "labels": [
-    "In the view: the peg's ghost at the seam",
-    "Exported: hex frustum peg, matching hole",
-    "The arm's shoulder: peg on the arm, hole in the body"
+    "In the view: the pegs' ghosts at the seam",
+    "Exported: frustum pegs, matching holes",
+    "The arm's shoulder: pegs on the arm, holes in the body"
    ],
    "name": "connectors"
   }

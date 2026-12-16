@@ -1,4 +1,4 @@
-// Helpers for connectors.json: the curler's part names, the left foot's peg made a hexagonal frustum, and the exported
+// Helpers for connectors.json: the curler's part names, the left foot's pegs made frustums, and the exported
 // parts (the multi-part 3MF's meshes, connectors included) pulled apart along a connector's axis.
 (async () => {
   const THREE = await import("three"), S = app.S;
@@ -11,7 +11,8 @@
   window.part = (n) => { S.active = idx(n); app.afterEdit(""); };
   const ex = {}, A = {};
   window.prepare = () => { // after Add to all parts
-    app.editConns([at("Base", "Left foot").k], (c) => { c.shape = "hex"; c.style = "frustum"; }, "");
+    const foot = app.connState().list.filter((e) => e.s && [e.s.a, e.s.b].sort().join() === [idx("Base"), idx("Left foot")].sort().join());
+    app.editConns(foot.map((e) => e.k), (c) => { c.style = "frustum"; }, "");
     const axis = (e) => new THREE.Vector3().setFromMatrixColumn(e.pl.F, 2), arm = at("Stone", "Right arm");
     A.foot = axis(at("Base", "Left foot")); A.arm = axis(arm);
     const color = Object.fromEntries(S.parts.map((p) => [p.name, p.color]));
