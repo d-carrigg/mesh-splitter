@@ -6,6 +6,8 @@ import { readFileSync } from "node:fs";
 const root = new URL("..", import.meta.url);
 const TEXT = /\.(md|html|css|js|mjs|py|ya?ml|toml|txt|json|cfg|ini)$|^(LICENSE|README)/;
 const AMERICAN = "Mesh Splitter is written in American English";
+// Written by the projections CLI (its agent skill, a built renderer), so their words aren't ours to fix
+const GENERATED = /^\.(agents|claude)\/skills\/projections\/|^\.github\/projections\/[^/]+\/renderer\/dist\//;
 const RULES = [
   [/\bcolou?rs?\b/i, (w) => /colour/i.test(w) && `"${w}": ${AMERICAN}, write "color"`],
   [/\bneighbou?r/i, (w) => /neighbour/i.test(w) && `"${w}": ${AMERICAN}, write "neighbor"`],
@@ -16,7 +18,7 @@ const RULES = [
 ];
 
 test("text follows the project's wording rules", () => {
-  const files = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" }).split("\n").filter((f) => TEXT.test(f.split("/").pop()) && !/lock/.test(f) && f !== "test/wording.test.mjs");
+  const files = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" }).split("\n").filter((f) => TEXT.test(f.split("/").pop()) && !/lock/.test(f) && f !== "test/wording.test.mjs" && !GENERATED.test(f));
   const errors = [];
   for (const f of files) {
     readFileSync(new URL(f, root), "utf8").split("\n").forEach((line, i) => {
