@@ -84,7 +84,7 @@ Swaps a part for another STL or 3MF. The replacement keeps the part's name and f
 
 Adds a peg and a matching hole where two parts touch, so parts you print separately line up and glue together.
 
-![A connector's ghost in the view, the exported foot and base, and the arm pulled off the body at the shoulder](img/connectors.png)
+![Connector ghosts in the view, the exported foot and base, and the arm pulled off the body at the shoulder](img/connectors.png)
 
 ### Add connectors
 

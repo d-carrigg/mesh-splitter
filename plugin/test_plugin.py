@@ -356,6 +356,25 @@ class RegistrationTests(unittest.TestCase):
         self.assertEqual(page.posted[-1]["cmd"], "objects")
 
 
+    def test_window_keeps_files_in_the_plugin_folder(self):
+        p = load_plugin([fake_orca.FakeObject("cube", [fake_orca.FakeVolume(TET_V, TET_F)])])
+        p.page_html = lambda: "<html></html>"
+        p._storage.clear()
+        import orca
+        store, inside = tempfile.mkdtemp(), [False]
+        self.addCleanup(shutil.rmtree, store, True)
+
+        def storage():
+            if not inside[0]:
+                raise RuntimeError("no current plugin")
+            return store
+        orca.host.plugin.storage = storage
+        inside[0] = True
+        p.OpenMeshSplitter().execute()
+        inside[0] = False
+        self.assertEqual(p.storage_dir(), store)
+
+
 class BuildTests(unittest.TestCase):
     def test_build_writes_plain_wheel_with_self_contained_page(self):
         with tempfile.TemporaryDirectory() as d:
@@ -689,6 +708,17 @@ class Project3mfTests(unittest.TestCase):
         import handoff
         self.assertEqual(handoff.payload([r'C:\Users\d\Downloads\a "b".3mf']),
                          r'"orca-slicer";"C:\\Users\\d\\Downloads\\a \"b\".3mf"')
+
+
+    def test_handoff_finds_its_orcaslicer_in_a_flatpak(self):
+        import handoff
+        names = [("111", "a"), ("222", "b")]
+        pid = {"a": 50, "b": 60}.get
+        self.assertEqual(handoff.pick_instance(names, pid, 60, set(), False), "222")
+        self.assertEqual(handoff.pick_instance(names, pid, 3, {"222"}, True), "222")
+        self.assertEqual(handoff.pick_instance(names[:1], lambda n: None, 3, set(), True), "111")
+        self.assertIsNone(handoff.pick_instance(names, pid, 3, set(), True))
+        self.assertIsNone(handoff.pick_instance(names, pid, 3, {"222"}, False))
 
 
 class SendToOrcaTests(unittest.TestCase):

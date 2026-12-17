@@ -19,6 +19,10 @@
    "do": "load"
   },
   {
+   "do": "click",
+   "target": "#fitClose"
+  },
+  {
    "do": "eval",
    "js": "document.getElementById('rightCol').style.visibility = 'hidden'; app.setFollow([5, 10, 2, 7], 3); const x = app.ensureXf(3); x.c = app.jointFrame(3).J.toArray(); x.r = [-40, 0, 40]; app.xfEdited(3); app.S.active = 0; app.afterEdit('')"
   },

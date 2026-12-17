@@ -35,7 +35,7 @@ Cut and print on plates (after merges):
   --cut "PART:AXIS=MM"  cut a part in two along a plane across X, Y or Z at MM (mesh coordinates), the app's Cut
                         tool: --cut "Body:z=120". The pieces are "PART 1" (below) and "PART 2". Any number of times
   --fit-plate [MM]      Split to fit: cut each part too big for an MM bed (default 256, a Bambu Lab X1 / P1) where
-                        it's narrowest, lay the pieces flat and pack them on plates. Writes a plates 3MF
+                        it's narrowest, lay the pieces flat and pack them on plates. Writes MESH_plates.3mf, or the --plates FILE
   --plates FILE         plates 3MF: each part (piece) on its own, laid flat and packed on plates, with OrcaSlicer's
                         Bambu Lab X1 Carbon / Generic PLA settings, so OrcaSlicer and Bambu Studio open it as a
                         project with the plates as laid out. Connectors aren't added on the command line yet
@@ -142,7 +142,6 @@ export function main(argv) {
   const base = path.join(path.dirname(file), S.name);
   const fit = o["fit-plate"] !== undefined;
   write(o.out ?? (outs || fit ? null : `${base}_parts.3mf`), () => core.parts3MF(S.name, soups(S, used)).out, log);
-  write(o.plates ?? (fit && !outs ? `${base}_plates.3mf` : null), () => plates(S, used, bed, log, fit), log);
   write(o.painted, () => core.painted3MF(S.name, S, (f) => S.parts[S.labels[f]].filament, S.tri === S.mesh0[1] ? S.source : null), log);
   write(o.merged, () => core.stlBinary(concat(soups(S, used).map((p) => p.soup))), log);
   write(o["save-session"], () => core.encodeSession(S, S.reps), log);
@@ -154,12 +153,13 @@ export function main(argv) {
       write(path.join(o.stl, `${nm}.stl`), () => core.stlBinary(p.soup), log);
     }
   }
+  write(o.plates ?? (fit ? `${base}_plates.3mf` : null), () => plates(S, used, bed, log, fit), log);
 }
 
 // --cut "PART:AXIS=MM": the Cut tool. PART 1 is the piece below the plane, PART 2 the piece above.
 const CUT_BAD = "this cut can't leave both pieces solid here (it runs where a seam or an earlier cut meets it). Move it, or cut across another axis";
 function cut(S, spec, log) {
-  const m = spec.match(/^(.+):\s*([xyzXYZ])\s*=\s*(-?[\d.]+)$/);
+  const m = spec.match(/^(.+):\s*([xyzXYZ])\s*=\s*(-?(?:\d+\.?\d*|\.\d+))$/);
   if (!m) throw new Error(`--cut "${spec}": expected PART:AXIS=MM, such as "Body:z=120"`);
   const i = S.parts.findIndex((p, j) => j > 0 && p.name === m[1].trim());
   if (i < 0) throw new Error(`--cut "${spec}": no part named "${m[1].trim()}" (parts: ${S.parts.slice(1).map((p) => p.name).join(", ")})`);
@@ -167,6 +167,7 @@ function cut(S, spec, log) {
   const pl = { n, d: +m[3] }, name = S.parts[i].name;
   const k = core.checkedCut(S, i, pl);
   if (k === -1) throw new Error(`--cut "${spec}": the plane misses ${name}`);
+  if (k === -3) throw new Error(`--cut "${spec}": a piece would be thinner than ${core.MIN_CUT} mm. Move the plane further into ${name}`);
   if (k < 0) throw new Error(`--cut "${spec}": ${CUT_BAD}`);
   S.parts[i].name = `${name} 1`; S.parts[k].name = `${name} 2`;
   log(`Cut ${name} across ${m[2].toUpperCase()} at ${m[3]}`);
@@ -177,7 +178,7 @@ function plates(S, used, bed, log, fit) {
   const pieces = soups(S, used), P = core.packPlates(pieces.map((p) => ({ v: p.soup, filament: p.filament })), bed);
   if (P.left.length) throw new Error(`--plates: ${P.left.map((k) => pieces[k].name).join(", ")} fit${P.left.length > 1 ? "" : "s"} no plate: cut ${P.left.length > 1 ? "them" : "it"} with --cut${fit ? "" : ", or use --fit-plate"}`);
   const list = [];
-  P.plates.forEach((pl, k) => pl.forEach((q) => list.push({ name: pieces[q.k].name, filament: pieces[q.k].filament, soup: core.placeSoup(pieces[q.k].soup, q.R, q.t), plate: k })));
+  P.plates.forEach((pl, k) => pl.forEach((q) => list.push({ name: pieces[q.k].name, filament: pieces[q.k].filament, soup: core.placeSoup(q.v, q.R, q.t), plate: k })));
   const top = Math.max(1, ...list.map((p) => p.filament));
   log(`${list.length} piece${list.length === 1 ? "" : "s"} on ${P.plates.length} plate${P.plates.length === 1 ? "" : "s"}`);
   return core.plates3MF(S.name, list, { bed, settings: core.withFilaments(ORCA_X1C, FILAMENT_KEYS, top) }).out;

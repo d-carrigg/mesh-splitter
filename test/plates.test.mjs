@@ -2,8 +2,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { DOMParser } from "@xmldom/xmldom";
+import { unzipSync } from "fflate";
 import * as core from "../app/core.js";
-import { planeCut, section, splitToFit, partFits, packPlates, placeSoup, layFlat, X1_BED, EDGE } from "../app/plates.js";
+import { planeCut, section, splitToFit, partFits, packPlates, placeSoup, layFlat, X1_BED } from "../app/plates.js";
 
 function load(scale, zScale = scale) {
   const soup = core.parseSTL(fs.readFileSync(new URL("../examples/rocket/rocket.stl", import.meta.url)));
@@ -52,13 +57,13 @@ test("Split to fit cuts a model too big for the bed into pieces that each fit", 
   const pieces = S2.parts.slice(1).map((p, k) => ({ v: core.closedPart(S2, k + 1), filament: p.filament }));
   const { plates, left } = packPlates(pieces);
   assert.deepEqual(left, []);
-  assert.equal(plates.flat().length, pieces.length);
+  assert.deepEqual([...new Set(plates.flat().map((o) => o.k))].sort(), pieces.map((_, k) => k));
   for (const pl of plates) for (const o of pl) {
-    const v = placeSoup(pieces[o.k].v, o.R, o.t);
+    const v = placeSoup(o.v, o.R, o.t);
     let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let k = 0; k < v.length; k += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], v[k+c]); hi[c] = Math.max(hi[c], v[k+c]); }
-    assert.ok(lo[0] >= EDGE - 1e-3 && lo[1] >= EDGE - 1e-3 && Math.abs(lo[2]) < 1e-3, `piece ${o.k} at ${lo}`);
-    assert.ok(hi[0] <= X1_BED.w - EDGE + 1e-3 && hi[1] <= X1_BED.d - EDGE + 1e-3 && hi[2] <= X1_BED.h + 1e-3, `piece ${o.k} to ${hi}`);
+    assert.ok(lo[0] >= -1e-3 && lo[1] >= -1e-3 && Math.abs(lo[2]) < 1e-3, `piece ${o.k} at ${lo}`);
+    assert.ok(hi[0] <= X1_BED.w + 1e-3 && hi[1] <= X1_BED.d + 1e-3 && hi[2] <= X1_BED.h + 1e-3, `piece ${o.k} to ${hi}`);
   }
 });
 
@@ -127,11 +132,11 @@ test("a plate that gets a second filament keeps its pieces clear of the prime to
   // a long piece runs into the tower's corner on filament 1; a small one on filament 2 would fit beside it
   const pieces = [{ v: box(230, 200, 10), filament: 1 }, { v: box(20, 20, 5), filament: 2 }];
   const P = packPlates(pieces);
-  const [a, b, c, e] = [10, 215, 80, 256];
+  const [a, b, c, e] = [15, 211.4, 41.2, 256]; // OrcaSlicer 2.5.2's tower for 2 filaments, brim included
   for (const pl of P.plates) {
     if (new Set(pl.map((o) => pieces[o.k].filament)).size < 2) continue;
     for (const o of pl) {
-      const q = placeSoup(pieces[o.k].v, o.R, o.t); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      const q = placeSoup(o.v, o.R, o.t); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       for (let k = 0; k < q.length; k += 3) { x0 = Math.min(x0, q[k]); x1 = Math.max(x1, q[k]); y0 = Math.min(y0, q[k+1]); y1 = Math.max(y1, q[k+1]); }
       assert.ok(x1 <= a || x0 >= c || y1 <= b || y0 >= e, `piece ${o.k} is in the prime tower's area`);
     }
@@ -230,4 +235,36 @@ test("a big mesh cuts without crashing, and Split to fit gets past planes that c
   assert.deepEqual(r.left, []);
   let after = 0; for (let j = 1; j < R.parts.length; j++) after += core.soupVolume(core.closedPart(R, j));
   assert.ok(Math.abs(after - before) < 1e-6 * before);
+});
+
+test("the robot's plates on a 100 mm bed each keep clear of the prime tower OrcaSlicer prints there", () => {
+  // Where OrcaSlicer 2.5.2 and the 2.6 nightly print the tower on a 100 mm bed (G-code, sliced with --arrange 0), by
+  // the filaments on that plate. A plate of one filament prints none.
+  const TOWER = { 2: [17, 63.6, 37.5, 84.2], 3: [17, 61, 45.5, 89.1], 4: [13.8, 40.5, 52, 75.3], 5: [17, 35.5, 57, 75.6],
+    6: [17, 30, 62, 76.1], 7: [17, 25.5, 66.1, 76.1], 8: [16, 22, 72.4, 77], 9: [17, 33, 73.9, 88.1], 10: [17, 28.3, 77, 90.1],
+    11: [16.2, 26.5, 80, 87.6], 12: [17, 23, 83, 90.1] };
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "plates-")), file = path.join(out, "robot.3mf");
+  execFileSync(process.execPath, ["cli/split.mjs", "examples/robot/robot.stl", "--session", "examples/robot/robot.split.json",
+    "--fit-plate", "100", "--plates", file, "-q"], { cwd: new URL("..", import.meta.url) });
+  const raw = core.parse3MF(fs.readFileSync(file), (t) => new DOMParser().parseFromString(t, "application/xml"));
+  const cfg = unzipSync(fs.readFileSync(file))["Metadata/model_settings.config"], text = new TextDecoder().decode(cfg);
+  const fil = Object.fromEntries([...text.matchAll(/<object id="(\d+)">\s*<metadata key="name"[^>]*>\s*<metadata key="extruder" value="(\d+)"/g)].map((m) => [m[1], +m[2]]));
+  const plates = [...text.matchAll(/<plate>([\s\S]*?)<\/plate>/g)].map((m) => [...m[1].matchAll(/object_id" value="(\d+)"/g)].map((x) => x[1]));
+  assert.equal(raw.source.meshes.length, 12);
+  const bed = { ...X1_BED, w: 100, d: 100, exclude: [] };
+  plates.forEach((ids, k) => {
+    const [ox, oy] = core.plateOrigin(k, plates.length, bed), n = new Set(ids.map((id) => fil[id])).size;
+    if (n < 2) return;
+    assert.ok(TOWER[n], `plate ${k + 1} has ${n} filaments`);
+    const [a, b, c, e] = TOWER[n];
+    for (const m of raw.source.meshes.filter((m) => ids.includes(m.objectId))) {
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      for (let t = 3 * m.triStart; t < 3 * (m.triStart + m.triCount); t++) {
+        const v = raw.tri[t]; x0 = Math.min(x0, raw.pos[3*v] - ox); x1 = Math.max(x1, raw.pos[3*v] - ox);
+        y0 = Math.min(y0, raw.pos[3*v+1] - oy); y1 = Math.max(y1, raw.pos[3*v+1] - oy);
+      }
+      assert.ok(x0 >= 0 && y0 >= 0 && x1 <= 100 && y1 <= 100, `${m.name} is off plate ${k + 1}`);
+      assert.ok(x1 <= a || x0 >= c || y1 <= b || y0 >= e, `${m.name} is in plate ${k + 1}'s prime tower`);
+    }
+  });
 });

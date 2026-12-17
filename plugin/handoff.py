@@ -49,7 +49,7 @@ def send(paths, storage):
         return _send_mac(paths, storage)
     lib = native.gtk()
     if lib is not None:
-        return _send_dbus(lib, paths)
+        return _send_dbus(lib, paths, storage)
     raise RuntimeError("Sending to the plate is not available on this system")
 
 
@@ -123,7 +123,19 @@ def lock_hashes(storage):
     return [n[:-5] for n in names]
 
 
-def _send_dbus(lib, paths):
+def pick_instance(names, owner_pid, me, mine, sandboxed):
+    """Another OrcaSlicer started from the same program has the same <hash>, and whichever started first owns the
+    name. In a Flatpak sandbox the bus reports the host PID of the D-Bus proxy, never ours."""
+    ids = [h for h, name in names if owner_pid(name) == me]
+    if ids or not sandboxed:
+        return ids[0] if ids else None
+    ours = {h for h, _ in names if h in mine}
+    if len(ours) == 1:
+        return ours.pop()
+    return names[0][0] if len({h for h, _ in names}) == 1 else None
+
+
+def _send_dbus(lib, paths, storage=None):
     GError, cp, fn, gerror_text, vp = native.GError, native.cp, native.fn, native.gerror_text, native.vp
     err = ctypes.POINTER(GError)()
     bus = fn(lib, "g_bus_get_sync", vp, ctypes.c_int, vp, ctypes.c_void_p)(2, None, ctypes.byref(err))  # SESSION
@@ -133,13 +145,15 @@ def _send_dbus(lib, paths):
     try:
         # Only this process's OrcaSlicer: another OrcaSlicer started from the same program has the same <hash>, and
         # whichever started first owns the name
-        ids = [h for h, name in _bus_names(lib, bus) if _owner_pid(lib, bus, name) == os.getpid()]
-        if not ids:
+        mine = set(lock_hashes(storage)) if storage else set()
+        h = pick_instance(_bus_names(lib, bus), lambda name: _owner_pid(lib, bus, name), os.getpid(), mine,
+                          os.path.exists("/.flatpak-info"))
+        if h is None:
             raise RuntimeError("this OrcaSlicer isn't on the session bus. Another OrcaSlicer started from the same "
                                "program may be open. Close it, or send from that one")
-        iface = "com.orcaslicer.OrcaSlicer.InstanceCheck.Object" + ids[0]
+        iface = "com.orcaslicer.OrcaSlicer.InstanceCheck.Object" + h
         message = fn(lib, "g_dbus_message_new_method_call", vp, cp, cp, cp, cp)(
-            iface.encode(), ("/com/orcaslicer/OrcaSlicer/InstanceCheck/Object" + ids[0]).encode(), iface.encode(),
+            iface.encode(), ("/com/orcaslicer/OrcaSlicer/InstanceCheck/Object" + h).encode(), iface.encode(),
             b"AnotherInstance")
         try:
             text = fn(lib, "g_variant_new_string", vp, cp)(payload(paths).encode("utf-8"))
