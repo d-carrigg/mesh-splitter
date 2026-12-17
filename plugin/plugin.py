@@ -266,6 +266,9 @@ def find_object(model, msg):
 
 
 EXAMPLE_DEFAULT = "robot"  # examples/app_examples.mjs DEFAULT
+# Examples the plugin doesn't offer (build.py NOT_IN_PLUGIN): the rocket floats above its stand, so sent to Orca
+# whole it doesn't slice ("empty layers ... can't be printed").
+NOT_IN_PLUGIN = {"rocket"}
 
 
 def example_names():
@@ -276,7 +279,8 @@ def example_names():
     if os.path.isdir(pkg):
         return sorted(f[:-4] for f in os.listdir(pkg) if f.endswith(".msx"))
     if os.path.isdir(repo):
-        return sorted(n for n in os.listdir(repo) if os.path.isfile(os.path.join(repo, n, f"{n}_parts.3mf")))
+        return sorted(n for n in os.listdir(repo)
+                      if n not in NOT_IN_PLUGIN and os.path.isfile(os.path.join(repo, n, f"{n}_parts.3mf")))
     return []
 
 
