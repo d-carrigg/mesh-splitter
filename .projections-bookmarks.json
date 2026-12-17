@@ -1,0 +1,34 @@
+{
+  "format": "projections.bookmarks",
+  "version": 0,
+  "bookmarks": [
+    {
+      "id": "github-actions-jobs-orca-plugin-pr-120",
+      "title": "#120 feat: live home screen with the model on a plate, examples and recent files (#120)",
+      "projectionId": "github-actions-jobs-orca-plugin",
+      "before": "b0f04e110ff5a98ba398f95b79e80414917c8f9c",
+      "after": "f893983c9b5aa72bd2f3b68d7bf551032d16505a"
+    },
+    {
+      "id": "github-actions-jobs-web-app-preview-pr-126",
+      "title": "#126 ci: always deploy a web app preview for the Release Please PR (#126)",
+      "projectionId": "github-actions-jobs-web-app-preview",
+      "before": "1765144b37f1792f320a21b57e9bd20b7f17e51e",
+      "after": "0018d09c58690d4b67320766fb345e9deadd35ac"
+    },
+    {
+      "id": "github-actions-jobs-web-app-preview-pr-127",
+      "title": "#127 ci: rebuild the release preview from main after every Release Please run (#127)",
+      "projectionId": "github-actions-jobs-web-app-preview",
+      "before": "0018d09c58690d4b67320766fb345e9deadd35ac",
+      "after": "61b35c050300588122ccb98776b7662dca0dad36"
+    },
+    {
+      "id": "github-actions-jobs-web-app-preview-pr-120",
+      "title": "#120 feat: live home screen with the model on a plate, examples and recent files (#120)",
+      "projectionId": "github-actions-jobs-web-app-preview",
+      "before": "b0f04e110ff5a98ba398f95b79e80414917c8f9c",
+      "after": "f893983c9b5aa72bd2f3b68d7bf551032d16505a"
+    }
+  ]
+}
