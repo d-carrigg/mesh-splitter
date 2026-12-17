@@ -173,7 +173,7 @@ export function newSplit(name, raw) {
   if (r) {
     S.coarse = { faces: w.tri.length / 3, parent: r.parent }; S.refined = r.added;
     if (group) group = Int32Array.from(r.parent, (p) => group[p]);
-    w = r; if (S.source?.type === "3mf") S.source = { type: "refined" };
+    w = r; if (S.source?.type === "3mf") S.source = { ...S.source, type: "refined" };
   }
   setMesh(S, w.pos, w.tri);
   // Inside-out shells (normals pointing in) swap concave and convex: turn them right side out.
