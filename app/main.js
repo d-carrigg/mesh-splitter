@@ -128,7 +128,7 @@ function loadRaw(name, raw) {
   if (+$("brushR").value > +$("brushR").max) $("brushR").value = (S.G.diag * 0.02).toFixed(1);
   syncSliders();
   lastActive = -1;
-  setPrintAs(initialPrintAs(), false);
+  setPrintAs(initialPrintAs(raw), false);
   S.loadedSplit = null;
   if (S.parts.length > 2) {
     dropEmptyParts();
@@ -3900,12 +3900,13 @@ function setPrintAs(mode, save = true) {
   updateColors();
   if (save) try { localStorage.setItem(`meshsplit:printAs:${S.name}`, mode); } catch {}
 }
-// Start from how the model prints now: OrcaSlicer's object (painted, several parts) or the opened 3MF.
-function initialPrintAs() {
+// Start from how the model prints now: OrcaSlicer's object (painted, several parts) or the opened file. raw.groups
+// (one per part) comes from every multi-part source alike: a 3MF, an OrcaSlicer object and the plugin's examples.
+function initialPrintAs(raw) {
   try { const m = localStorage.getItem(`meshsplit:printAs:${S.name}`); if (PRINT_AS[m]) return m; } catch {}
   const o = S.source?.orca, src = S.source || {};
   if (o?.painted || src.painted) return "paint";
-  if ((o?.parts || 0) > 1 || (src.meshes?.length || 0) > 1) return "parts";
+  if ((o?.parts || 0) > 1 || (raw?.groups?.length || 0) > 1) return "parts";
   return "one";
 }
 for (const b of $("printAs").children) b.onclick = () => { setPrintAs(b.dataset.mode); status(`Print as: ${PRINT_AS[b.dataset.mode]}`); };
