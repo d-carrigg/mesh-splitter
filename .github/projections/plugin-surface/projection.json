@@ -1,0 +1,14 @@
+{
+  "id": "plugin-surface",
+  "title": "What the OrcaSlicer plugin can reach",
+  "extractor": {
+    "command": ["python3", ".github/projections/plugin-surface/extract.py"],
+    "sources": [".github/projections/plugin-surface/extract.py"],
+    "access": "files"
+  },
+  "renderer": "graph-horizontal",
+  "execution": {
+    "determinism": "pure",
+    "scope": ["plugin/plugin.py"]
+  }
+}
