@@ -1,0 +1,17 @@
+{
+  "id": "site-csp",
+  "title": "What the site loads and what its CSP allows",
+  "extractor": {
+    "command": ["node", ".github/projections/site-csp/extract.mjs"],
+    "sources": [".github/projections/site-csp/extract.mjs"],
+    "access": "files"
+  },
+  "renderer": "graph-horizontal",
+  "execution": {
+    "determinism": "pure",
+    "scope": ["app/staticwebapp.config.json", "app/index.html", "app/llm-direct.js", "test/csp.browser.mjs"]
+  },
+  "presentation": {
+    "versionAttributes": ["version"]
+  }
+}
