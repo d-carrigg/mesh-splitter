@@ -131,6 +131,8 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(self.sent[-1]["req"], "x2")
         self.assertIn("No example named", self.sent[-1]["error"])
         self.assertEqual(self.p.example_names(), __import__("build").EXAMPLES)
+        self.assertEqual(self.p.NOT_IN_PLUGIN, __import__("build").NOT_IN_PLUGIN)
+        self.assertNotIn("rocket", self.p.example_names())  # sent to Orca whole, it doesn't slice
         self.b.handle({"cmd": "examples"})
         reply = dict(self.sent[-1]); thumbs = reply.pop("thumbs")
         self.assertEqual(reply, {"cmd": "examples", "default": "robot", "examples": __import__("build").EXAMPLES})
