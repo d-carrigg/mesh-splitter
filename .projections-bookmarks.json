@@ -29,6 +29,41 @@
       "projectionId": "github-actions-jobs-web-app-preview",
       "before": "b0f04e110ff5a98ba398f95b79e80414917c8f9c",
       "after": "f893983c9b5aa72bd2f3b68d7bf551032d16505a"
+    },
+    {
+      "id": "cli-parity-pr-119",
+      "title": "#119 Split to fit, Cut and plates, in the app and the command line",
+      "projectionId": "cli-parity",
+      "before": "f893983c9b5aa72bd2f3b68d7bf551032d16505a",
+      "after": "1765144b37f1792f320a21b57e9bd20b7f17e51e"
+    },
+    {
+      "id": "cli-parity-pr-107",
+      "title": "#107 Connectors, in the app only",
+      "projectionId": "cli-parity",
+      "before": "8750566cae5f28164dad25c705a5ec4ed3f2d72a",
+      "after": "b017cd088dbd4f9a46f9ffddf81dd68942cf82e6"
+    },
+    {
+      "id": "plugin-surface-pr-124",
+      "title": "#124 the plugin stops asking for file and process access",
+      "projectionId": "plugin-surface",
+      "before": "e4b209816938797a0ae9c16c5ec04261ee28b0c1",
+      "after": "97b438554d9289d5f760848c1a1df1ed1994dde4"
+    },
+    {
+      "id": "plugin-surface-pr-95",
+      "title": "#95 Send to Orca",
+      "projectionId": "plugin-surface",
+      "before": "7ecf33dd4630e1cdc92c0d96aa8b00040ef853aa",
+      "after": "4e51db302041fa1f9b22baa725df580b05666fed"
+    },
+    {
+      "id": "site-csp-pr-105",
+      "title": "#105 allow the Cloudflare Web Analytics script",
+      "projectionId": "site-csp",
+      "before": "25b519ca29e75a25c6e38ebcb278641bb3527615",
+      "after": "95dcae39ede26fb62c589d31b7f1612d01b8c240"
     }
   ]
 }
