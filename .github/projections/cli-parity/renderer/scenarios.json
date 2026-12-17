@@ -1,0 +1,2118 @@
+{
+ "format": "projections.scenarios",
+ "version": 0,
+ "title": "App and command line parity",
+ "renderer": "cli-parity",
+ "scenarios": [
+  {
+   "id": "split-to-fit",
+   "title": "Split to fit, Cut and plates arrive in both (#119)",
+   "before": {
+    "protocolVersion": 0,
+    "schema": "graph/v0",
+    "entities": [
+     {
+      "id": "feature:ai-names",
+      "kind": "feature",
+      "label": "Name parts with AI",
+      "data": {
+       "app": "AI card",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:anchor-cut",
+      "kind": "feature",
+      "label": "Anchor a moved part",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:auto-split",
+      "kind": "feature",
+      "label": "Auto split",
+      "data": {
+       "app": "Split panel",
+       "cli": "--auto",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:check-parts",
+      "kind": "feature",
+      "label": "Check parts for bad cuts",
+      "data": {
+       "app": "Toolbar",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:close-holes",
+      "kind": "feature",
+      "label": "Close holes in a part",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:connectors",
+      "kind": "feature",
+      "label": "Connectors (plug, dowel)",
+      "data": {
+       "app": "Connectors tool",
+       "group": "Cut, plates and connectors",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:crease",
+      "kind": "feature",
+      "label": "Crease step",
+      "data": {
+       "app": "Split panel",
+       "cli": "--crease",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:delete-geometry",
+      "kind": "feature",
+      "label": "Delete a part's geometry",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:delete-part",
+      "kind": "feature",
+      "label": "Delete a part, faces join the neighbor",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:examples",
+      "kind": "feature",
+      "label": "Open an example",
+      "data": {
+       "app": "Home screen",
+       "group": "Open and save",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:export-merged",
+      "kind": "feature",
+      "label": "Merged STL",
+      "data": {
+       "app": "Export menu",
+       "cli": "--merged",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-painted",
+      "kind": "feature",
+      "label": "Painted 3MF",
+      "data": {
+       "app": "Export menu",
+       "cli": "--painted",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-parts",
+      "kind": "feature",
+      "label": "Multi-part 3MF",
+      "data": {
+       "app": "Export menu",
+       "cli": "--out",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-stl",
+      "kind": "feature",
+      "label": "One STL per part",
+      "data": {
+       "app": "Export menu",
+       "cli": "--stl",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:filament-slot",
+      "kind": "feature",
+      "label": "Set any part's filament slot",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:fill-cut",
+      "kind": "feature",
+      "label": "Fill the cut a moved part leaves",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:fill-unassigned",
+      "kind": "feature",
+      "label": "Fill unassigned faces",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:heal",
+      "kind": "feature",
+      "label": "Heal joint",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:load-session",
+      "kind": "feature",
+      "label": "Load a session",
+      "data": {
+       "app": "Open menu",
+       "cli": "--session",
+       "group": "Open and save",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:merge",
+      "kind": "feature",
+      "label": "Merge parts",
+      "data": {
+       "app": "Parts list",
+       "cli": "--merge",
+       "group": "Edit parts",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:move-together",
+      "kind": "feature",
+      "label": "Move with, Reach and Hold",
+      "data": {
+       "app": "Part menu",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:number-slots",
+      "kind": "feature",
+      "label": "Number parts for N filament slots",
+      "data": {
+       "cli": "--filaments",
+       "group": "Edit parts",
+       "status": "Command line only"
+      }
+     },
+     {
+      "id": "feature:open-mesh",
+      "kind": "feature",
+      "label": "Open an STL or 3MF",
+      "data": {
+       "app": "Open menu",
+       "cli": "MESH",
+       "group": "Open and save",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:paint",
+      "kind": "feature",
+      "label": "Paint faces into a part (brush, fill)",
+      "data": {
+       "app": "Split panel",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:rename",
+      "kind": "feature",
+      "label": "Rename a part",
+      "data": {
+       "app": "Part card",
+       "cli": "--merge",
+       "group": "Edit parts",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:replace",
+      "kind": "feature",
+      "label": "Replace a part with another file",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:report",
+      "kind": "feature",
+      "label": "JSON report of the parts",
+      "data": {
+       "cli": "--report",
+       "group": "Export",
+       "status": "Command line only"
+      }
+     },
+     {
+      "id": "feature:rotate-joint",
+      "kind": "feature",
+      "label": "Rotate on joint",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:save-session",
+      "kind": "feature",
+      "label": "Save a session",
+      "data": {
+       "app": "Open menu",
+       "cli": "--save-session",
+       "group": "Open and save",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:smooth-boundaries",
+      "kind": "feature",
+      "label": "Smooth boundaries again",
+      "data": {
+       "app": "Split panel",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:smoothing",
+      "kind": "feature",
+      "label": "Smoothing (denoise)",
+      "data": {
+       "app": "Split panel",
+       "cli": "--denoise",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:split-inside-part",
+      "kind": "feature",
+      "label": "Split only inside the selected part",
+      "data": {
+       "app": "Split panel",
+       "group": "Split",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:split-seeds",
+      "kind": "feature",
+      "label": "Grow parts from seeds",
+      "data": {
+       "app": "Split panel",
+       "cli": "--seeds",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:split-shells",
+      "kind": "feature",
+      "label": "Split by shells",
+      "data": {
+       "app": "Split panel",
+       "cli": "--shells",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:stretch",
+      "kind": "feature",
+      "label": "Stretch",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:transform",
+      "kind": "feature",
+      "label": "Move, rotate and scale",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:trim",
+      "kind": "feature",
+      "label": "Trim overlap",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     }
+    ],
+    "relationships": []
+   },
+   "after": {
+    "protocolVersion": 0,
+    "schema": "graph/v0",
+    "entities": [
+     {
+      "id": "feature:ai-names",
+      "kind": "feature",
+      "label": "Name parts with AI",
+      "data": {
+       "app": "AI card",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:anchor-cut",
+      "kind": "feature",
+      "label": "Anchor a moved part",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:auto-split",
+      "kind": "feature",
+      "label": "Auto split",
+      "data": {
+       "app": "Split panel",
+       "cli": "--auto",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:check-parts",
+      "kind": "feature",
+      "label": "Check parts for bad cuts",
+      "data": {
+       "app": "Toolbar",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:close-holes",
+      "kind": "feature",
+      "label": "Close holes in a part",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:connectors",
+      "kind": "feature",
+      "label": "Connectors (plug, dowel)",
+      "data": {
+       "app": "Connectors tool",
+       "group": "Cut, plates and connectors",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:crease",
+      "kind": "feature",
+      "label": "Crease step",
+      "data": {
+       "app": "Split panel",
+       "cli": "--crease",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:cut",
+      "kind": "feature",
+      "label": "Cut a part along a plane",
+      "data": {
+       "app": "Cut tool",
+       "cli": "--cut",
+       "group": "Cut, plates and connectors",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:delete-geometry",
+      "kind": "feature",
+      "label": "Delete a part's geometry",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:delete-part",
+      "kind": "feature",
+      "label": "Delete a part, faces join the neighbor",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:examples",
+      "kind": "feature",
+      "label": "Open an example",
+      "data": {
+       "app": "Home screen",
+       "group": "Open and save",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:export-merged",
+      "kind": "feature",
+      "label": "Merged STL",
+      "data": {
+       "app": "Export menu",
+       "cli": "--merged",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-painted",
+      "kind": "feature",
+      "label": "Painted 3MF",
+      "data": {
+       "app": "Export menu",
+       "cli": "--painted",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-parts",
+      "kind": "feature",
+      "label": "Multi-part 3MF",
+      "data": {
+       "app": "Export menu",
+       "cli": "--out",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-plates",
+      "kind": "feature",
+      "label": "Plates 3MF",
+      "data": {
+       "app": "Plates view",
+       "cli": "--plates",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-stl",
+      "kind": "feature",
+      "label": "One STL per part",
+      "data": {
+       "app": "Export menu",
+       "cli": "--stl",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:filament-slot",
+      "kind": "feature",
+      "label": "Set any part's filament slot",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:fill-cut",
+      "kind": "feature",
+      "label": "Fill the cut a moved part leaves",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:fill-unassigned",
+      "kind": "feature",
+      "label": "Fill unassigned faces",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:heal",
+      "kind": "feature",
+      "label": "Heal joint",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:load-session",
+      "kind": "feature",
+      "label": "Load a session",
+      "data": {
+       "app": "Open menu",
+       "cli": "--session",
+       "group": "Open and save",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:merge",
+      "kind": "feature",
+      "label": "Merge parts",
+      "data": {
+       "app": "Parts list",
+       "cli": "--merge",
+       "group": "Edit parts",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:move-together",
+      "kind": "feature",
+      "label": "Move with, Reach and Hold",
+      "data": {
+       "app": "Part menu",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:number-slots",
+      "kind": "feature",
+      "label": "Number parts for N filament slots",
+      "data": {
+       "cli": "--filaments",
+       "group": "Edit parts",
+       "status": "Command line only"
+      }
+     },
+     {
+      "id": "feature:open-mesh",
+      "kind": "feature",
+      "label": "Open an STL or 3MF",
+      "data": {
+       "app": "Open menu",
+       "cli": "MESH",
+       "group": "Open and save",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:paint",
+      "kind": "feature",
+      "label": "Paint faces into a part (brush, fill)",
+      "data": {
+       "app": "Split panel",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:rename",
+      "kind": "feature",
+      "label": "Rename a part",
+      "data": {
+       "app": "Part card",
+       "cli": "--merge",
+       "group": "Edit parts",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:replace",
+      "kind": "feature",
+      "label": "Replace a part with another file",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:report",
+      "kind": "feature",
+      "label": "JSON report of the parts",
+      "data": {
+       "cli": "--report",
+       "group": "Export",
+       "status": "Command line only"
+      }
+     },
+     {
+      "id": "feature:rotate-joint",
+      "kind": "feature",
+      "label": "Rotate on joint",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:save-session",
+      "kind": "feature",
+      "label": "Save a session",
+      "data": {
+       "app": "Open menu",
+       "cli": "--save-session",
+       "group": "Open and save",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:smooth-boundaries",
+      "kind": "feature",
+      "label": "Smooth boundaries again",
+      "data": {
+       "app": "Split panel",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:smoothing",
+      "kind": "feature",
+      "label": "Smoothing (denoise)",
+      "data": {
+       "app": "Split panel",
+       "cli": "--denoise",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:split-inside-part",
+      "kind": "feature",
+      "label": "Split only inside the selected part",
+      "data": {
+       "app": "Split panel",
+       "group": "Split",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:split-seeds",
+      "kind": "feature",
+      "label": "Grow parts from seeds",
+      "data": {
+       "app": "Split panel",
+       "cli": "--seeds",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:split-shells",
+      "kind": "feature",
+      "label": "Split by shells",
+      "data": {
+       "app": "Split panel",
+       "cli": "--shells",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:split-to-fit",
+      "kind": "feature",
+      "label": "Split to fit the bed",
+      "data": {
+       "app": "Bed size bar",
+       "cli": "--fit-plate",
+       "group": "Cut, plates and connectors",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:stretch",
+      "kind": "feature",
+      "label": "Stretch",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:transform",
+      "kind": "feature",
+      "label": "Move, rotate and scale",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:trim",
+      "kind": "feature",
+      "label": "Trim overlap",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     }
+    ],
+    "relationships": []
+   }
+  },
+  {
+   "id": "every-change",
+   "title": "Connectors reach the command line, examples go, a button the catalog doesn't know appears",
+   "before": {
+    "protocolVersion": 0,
+    "schema": "graph/v0",
+    "entities": [
+     {
+      "id": "feature:ai-names",
+      "kind": "feature",
+      "label": "Name parts with AI",
+      "data": {
+       "app": "AI card",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:anchor-cut",
+      "kind": "feature",
+      "label": "Anchor a moved part",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:auto-split",
+      "kind": "feature",
+      "label": "Auto split",
+      "data": {
+       "app": "Split panel",
+       "cli": "--auto",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:check-parts",
+      "kind": "feature",
+      "label": "Check parts for bad cuts",
+      "data": {
+       "app": "Toolbar",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:close-holes",
+      "kind": "feature",
+      "label": "Close holes in a part",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:connectors",
+      "kind": "feature",
+      "label": "Connectors (plug, dowel)",
+      "data": {
+       "app": "Connectors tool",
+       "group": "Cut, plates and connectors",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:crease",
+      "kind": "feature",
+      "label": "Crease step",
+      "data": {
+       "app": "Split panel",
+       "cli": "--crease",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:cut",
+      "kind": "feature",
+      "label": "Cut a part along a plane",
+      "data": {
+       "app": "Cut tool",
+       "cli": "--cut",
+       "group": "Cut, plates and connectors",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:delete-geometry",
+      "kind": "feature",
+      "label": "Delete a part's geometry",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:delete-part",
+      "kind": "feature",
+      "label": "Delete a part, faces join the neighbor",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:examples",
+      "kind": "feature",
+      "label": "Open an example",
+      "data": {
+       "app": "Home screen",
+       "group": "Open and save",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:export-merged",
+      "kind": "feature",
+      "label": "Merged STL",
+      "data": {
+       "app": "Export menu",
+       "cli": "--merged",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-painted",
+      "kind": "feature",
+      "label": "Painted 3MF",
+      "data": {
+       "app": "Export menu",
+       "cli": "--painted",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-parts",
+      "kind": "feature",
+      "label": "Multi-part 3MF",
+      "data": {
+       "app": "Export menu",
+       "cli": "--out",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-plates",
+      "kind": "feature",
+      "label": "Plates 3MF",
+      "data": {
+       "app": "Plates view",
+       "cli": "--plates",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-stl",
+      "kind": "feature",
+      "label": "One STL per part",
+      "data": {
+       "app": "Export menu",
+       "cli": "--stl",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:filament-slot",
+      "kind": "feature",
+      "label": "Set any part's filament slot",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:fill-cut",
+      "kind": "feature",
+      "label": "Fill the cut a moved part leaves",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:fill-unassigned",
+      "kind": "feature",
+      "label": "Fill unassigned faces",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:heal",
+      "kind": "feature",
+      "label": "Heal joint",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:load-session",
+      "kind": "feature",
+      "label": "Load a session",
+      "data": {
+       "app": "Open menu",
+       "cli": "--session",
+       "group": "Open and save",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:merge",
+      "kind": "feature",
+      "label": "Merge parts",
+      "data": {
+       "app": "Parts list",
+       "cli": "--merge",
+       "group": "Edit parts",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:move-together",
+      "kind": "feature",
+      "label": "Move with, Reach and Hold",
+      "data": {
+       "app": "Part menu",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:number-slots",
+      "kind": "feature",
+      "label": "Number parts for N filament slots",
+      "data": {
+       "cli": "--filaments",
+       "group": "Edit parts",
+       "status": "Command line only"
+      }
+     },
+     {
+      "id": "feature:open-mesh",
+      "kind": "feature",
+      "label": "Open an STL or 3MF",
+      "data": {
+       "app": "Open menu",
+       "cli": "MESH",
+       "group": "Open and save",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:paint",
+      "kind": "feature",
+      "label": "Paint faces into a part (brush, fill)",
+      "data": {
+       "app": "Split panel",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:rename",
+      "kind": "feature",
+      "label": "Rename a part",
+      "data": {
+       "app": "Part card",
+       "cli": "--merge",
+       "group": "Edit parts",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:replace",
+      "kind": "feature",
+      "label": "Replace a part with another file",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:report",
+      "kind": "feature",
+      "label": "JSON report of the parts",
+      "data": {
+       "cli": "--report",
+       "group": "Export",
+       "status": "Command line only"
+      }
+     },
+     {
+      "id": "feature:rotate-joint",
+      "kind": "feature",
+      "label": "Rotate on joint",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:save-session",
+      "kind": "feature",
+      "label": "Save a session",
+      "data": {
+       "app": "Open menu",
+       "cli": "--save-session",
+       "group": "Open and save",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:smooth-boundaries",
+      "kind": "feature",
+      "label": "Smooth boundaries again",
+      "data": {
+       "app": "Split panel",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:smoothing",
+      "kind": "feature",
+      "label": "Smoothing (denoise)",
+      "data": {
+       "app": "Split panel",
+       "cli": "--denoise",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:split-inside-part",
+      "kind": "feature",
+      "label": "Split only inside the selected part",
+      "data": {
+       "app": "Split panel",
+       "group": "Split",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:split-seeds",
+      "kind": "feature",
+      "label": "Grow parts from seeds",
+      "data": {
+       "app": "Split panel",
+       "cli": "--seeds",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:split-shells",
+      "kind": "feature",
+      "label": "Split by shells",
+      "data": {
+       "app": "Split panel",
+       "cli": "--shells",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:split-to-fit",
+      "kind": "feature",
+      "label": "Split to fit the bed",
+      "data": {
+       "app": "Bed size bar",
+       "cli": "--fit-plate",
+       "group": "Cut, plates and connectors",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:stretch",
+      "kind": "feature",
+      "label": "Stretch",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:transform",
+      "kind": "feature",
+      "label": "Move, rotate and scale",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:trim",
+      "kind": "feature",
+      "label": "Trim overlap",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     }
+    ],
+    "relationships": []
+   },
+   "after": {
+    "protocolVersion": 0,
+    "schema": "graph/v0",
+    "entities": [
+     {
+      "id": "feature:ai-names",
+      "kind": "feature",
+      "label": "Name parts with AI",
+      "data": {
+       "app": "AI card",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:anchor-cut",
+      "kind": "feature",
+      "label": "Anchor a moved part",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:auto-split",
+      "kind": "feature",
+      "label": "Auto split",
+      "data": {
+       "app": "Split panel",
+       "cli": "--auto",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:check-parts",
+      "kind": "feature",
+      "label": "Check parts for bad cuts",
+      "data": {
+       "app": "Toolbar",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:close-holes",
+      "kind": "feature",
+      "label": "Close holes in a part",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:connectors",
+      "kind": "feature",
+      "label": "Connectors (plug, dowel)",
+      "data": {
+       "app": "Connectors tool",
+       "group": "Cut, plates and connectors",
+       "status": "Both",
+       "cli": "--connectors"
+      }
+     },
+     {
+      "id": "feature:crease",
+      "kind": "feature",
+      "label": "Crease step",
+      "data": {
+       "app": "Split panel",
+       "cli": "--crease",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:cut",
+      "kind": "feature",
+      "label": "Cut a part along a plane",
+      "data": {
+       "app": "Cut tool",
+       "cli": "--cut",
+       "group": "Cut, plates and connectors",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:delete-geometry",
+      "kind": "feature",
+      "label": "Delete a part's geometry",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:delete-part",
+      "kind": "feature",
+      "label": "Delete a part, faces join the neighbor",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:export-merged",
+      "kind": "feature",
+      "label": "Merged STL",
+      "data": {
+       "app": "Export menu",
+       "cli": "--merged",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-painted",
+      "kind": "feature",
+      "label": "Painted 3MF",
+      "data": {
+       "app": "Export menu",
+       "cli": "--painted",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-parts",
+      "kind": "feature",
+      "label": "Multi-part 3MF",
+      "data": {
+       "app": "Export menu",
+       "cli": "--out",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-plates",
+      "kind": "feature",
+      "label": "Plates 3MF",
+      "data": {
+       "app": "Plates view",
+       "cli": "--plates",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-stl",
+      "kind": "feature",
+      "label": "One STL per part",
+      "data": {
+       "app": "Export menu",
+       "cli": "--stl",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:filament-slot",
+      "kind": "feature",
+      "label": "Set any part's filament slot",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:fill-cut",
+      "kind": "feature",
+      "label": "Fill the cut a moved part leaves",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:fill-unassigned",
+      "kind": "feature",
+      "label": "Fill unassigned faces",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:heal",
+      "kind": "feature",
+      "label": "Heal joint",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:load-session",
+      "kind": "feature",
+      "label": "Load a session",
+      "data": {
+       "app": "Open menu",
+       "cli": "--session",
+       "group": "Open and save",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:merge",
+      "kind": "feature",
+      "label": "Merge parts",
+      "data": {
+       "app": "Parts list",
+       "cli": "--merge",
+       "group": "Edit parts",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:move-together",
+      "kind": "feature",
+      "label": "Move with, Reach and Hold",
+      "data": {
+       "app": "Part menu",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:number-slots",
+      "kind": "feature",
+      "label": "Number parts for N filament slots",
+      "data": {
+       "cli": "--filaments",
+       "group": "Edit parts",
+       "status": "Command line only"
+      }
+     },
+     {
+      "id": "feature:open-mesh",
+      "kind": "feature",
+      "label": "Open an STL or 3MF",
+      "data": {
+       "app": "Open menu",
+       "cli": "MESH",
+       "group": "Open and save",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:paint",
+      "kind": "feature",
+      "label": "Paint faces into a part (brush, fill)",
+      "data": {
+       "app": "Split panel",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:rename",
+      "kind": "feature",
+      "label": "Rename a part",
+      "data": {
+       "app": "Part card",
+       "cli": "--merge",
+       "group": "Edit parts",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:replace",
+      "kind": "feature",
+      "label": "Replace a part with another file",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:report",
+      "kind": "feature",
+      "label": "JSON report of the parts",
+      "data": {
+       "cli": "--report",
+       "group": "Export",
+       "status": "Command line only"
+      }
+     },
+     {
+      "id": "feature:rotate-joint",
+      "kind": "feature",
+      "label": "Rotate on joint",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:save-session",
+      "kind": "feature",
+      "label": "Save a session",
+      "data": {
+       "app": "Open menu",
+       "cli": "--save-session",
+       "group": "Open and save",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:smooth-boundaries",
+      "kind": "feature",
+      "label": "Smooth boundaries again",
+      "data": {
+       "app": "Split panel",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:smoothing",
+      "kind": "feature",
+      "label": "Smoothing (denoise)",
+      "data": {
+       "app": "Split panel",
+       "cli": "--denoise",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:split-inside-part",
+      "kind": "feature",
+      "label": "Split only inside the selected part",
+      "data": {
+       "app": "Split panel",
+       "group": "Split",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:split-seeds",
+      "kind": "feature",
+      "label": "Grow parts from seeds",
+      "data": {
+       "app": "Split panel",
+       "cli": "--seeds",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:split-shells",
+      "kind": "feature",
+      "label": "Split by shells",
+      "data": {
+       "app": "Split panel",
+       "cli": "--shells",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:split-to-fit",
+      "kind": "feature",
+      "label": "Split to fit the bed",
+      "data": {
+       "app": "Bed size bar",
+       "cli": "--fit-plate",
+       "group": "Cut, plates and connectors",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:stretch",
+      "kind": "feature",
+      "label": "Stretch",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:transform",
+      "kind": "feature",
+      "label": "Move, rotate and scale",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:trim",
+      "kind": "feature",
+      "label": "Trim overlap",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:button:mirrorBtn",
+      "kind": "feature",
+      "label": "Mirror part",
+      "data": {
+       "group": "Not in the catalog yet",
+       "app": "Button mirrorBtn",
+       "status": "App only"
+      }
+     }
+    ],
+    "relationships": []
+   }
+  },
+  {
+   "id": "single",
+   "title": "One revision",
+   "extraction": {
+    "protocolVersion": 0,
+    "schema": "graph/v0",
+    "entities": [
+     {
+      "id": "feature:ai-names",
+      "kind": "feature",
+      "label": "Name parts with AI",
+      "data": {
+       "app": "AI card",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:anchor-cut",
+      "kind": "feature",
+      "label": "Anchor a moved part",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:auto-split",
+      "kind": "feature",
+      "label": "Auto split",
+      "data": {
+       "app": "Split panel",
+       "cli": "--auto",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:check-parts",
+      "kind": "feature",
+      "label": "Check parts for bad cuts",
+      "data": {
+       "app": "Toolbar",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:close-holes",
+      "kind": "feature",
+      "label": "Close holes in a part",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:connectors",
+      "kind": "feature",
+      "label": "Connectors (plug, dowel)",
+      "data": {
+       "app": "Connectors tool",
+       "group": "Cut, plates and connectors",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:crease",
+      "kind": "feature",
+      "label": "Crease step",
+      "data": {
+       "app": "Split panel",
+       "cli": "--crease",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:cut",
+      "kind": "feature",
+      "label": "Cut a part along a plane",
+      "data": {
+       "app": "Cut tool",
+       "cli": "--cut",
+       "group": "Cut, plates and connectors",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:delete-geometry",
+      "kind": "feature",
+      "label": "Delete a part's geometry",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:delete-part",
+      "kind": "feature",
+      "label": "Delete a part, faces join the neighbor",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:examples",
+      "kind": "feature",
+      "label": "Open an example",
+      "data": {
+       "app": "Home screen",
+       "group": "Open and save",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:export-merged",
+      "kind": "feature",
+      "label": "Merged STL",
+      "data": {
+       "app": "Export menu",
+       "cli": "--merged",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-painted",
+      "kind": "feature",
+      "label": "Painted 3MF",
+      "data": {
+       "app": "Export menu",
+       "cli": "--painted",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-parts",
+      "kind": "feature",
+      "label": "Multi-part 3MF",
+      "data": {
+       "app": "Export menu",
+       "cli": "--out",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-plates",
+      "kind": "feature",
+      "label": "Plates 3MF",
+      "data": {
+       "app": "Plates view",
+       "cli": "--plates",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:export-stl",
+      "kind": "feature",
+      "label": "One STL per part",
+      "data": {
+       "app": "Export menu",
+       "cli": "--stl",
+       "group": "Export",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:filament-slot",
+      "kind": "feature",
+      "label": "Set any part's filament slot",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:fill-cut",
+      "kind": "feature",
+      "label": "Fill the cut a moved part leaves",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:fill-unassigned",
+      "kind": "feature",
+      "label": "Fill unassigned faces",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:heal",
+      "kind": "feature",
+      "label": "Heal joint",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:load-session",
+      "kind": "feature",
+      "label": "Load a session",
+      "data": {
+       "app": "Open menu",
+       "cli": "--session",
+       "group": "Open and save",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:merge",
+      "kind": "feature",
+      "label": "Merge parts",
+      "data": {
+       "app": "Parts list",
+       "cli": "--merge",
+       "group": "Edit parts",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:move-together",
+      "kind": "feature",
+      "label": "Move with, Reach and Hold",
+      "data": {
+       "app": "Part menu",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:number-slots",
+      "kind": "feature",
+      "label": "Number parts for N filament slots",
+      "data": {
+       "cli": "--filaments",
+       "group": "Edit parts",
+       "status": "Command line only"
+      }
+     },
+     {
+      "id": "feature:open-mesh",
+      "kind": "feature",
+      "label": "Open an STL or 3MF",
+      "data": {
+       "app": "Open menu",
+       "cli": "MESH",
+       "group": "Open and save",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:paint",
+      "kind": "feature",
+      "label": "Paint faces into a part (brush, fill)",
+      "data": {
+       "app": "Split panel",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:rename",
+      "kind": "feature",
+      "label": "Rename a part",
+      "data": {
+       "app": "Part card",
+       "cli": "--merge",
+       "group": "Edit parts",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:replace",
+      "kind": "feature",
+      "label": "Replace a part with another file",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:report",
+      "kind": "feature",
+      "label": "JSON report of the parts",
+      "data": {
+       "cli": "--report",
+       "group": "Export",
+       "status": "Command line only"
+      }
+     },
+     {
+      "id": "feature:rotate-joint",
+      "kind": "feature",
+      "label": "Rotate on joint",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:save-session",
+      "kind": "feature",
+      "label": "Save a session",
+      "data": {
+       "app": "Open menu",
+       "cli": "--save-session",
+       "group": "Open and save",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:smooth-boundaries",
+      "kind": "feature",
+      "label": "Smooth boundaries again",
+      "data": {
+       "app": "Split panel",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:smoothing",
+      "kind": "feature",
+      "label": "Smoothing (denoise)",
+      "data": {
+       "app": "Split panel",
+       "cli": "--denoise",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:split-inside-part",
+      "kind": "feature",
+      "label": "Split only inside the selected part",
+      "data": {
+       "app": "Split panel",
+       "group": "Split",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:split-seeds",
+      "kind": "feature",
+      "label": "Grow parts from seeds",
+      "data": {
+       "app": "Split panel",
+       "cli": "--seeds",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:split-shells",
+      "kind": "feature",
+      "label": "Split by shells",
+      "data": {
+       "app": "Split panel",
+       "cli": "--shells",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:split-to-fit",
+      "kind": "feature",
+      "label": "Split to fit the bed",
+      "data": {
+       "app": "Bed size bar",
+       "cli": "--fit-plate",
+       "group": "Cut, plates and connectors",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:stretch",
+      "kind": "feature",
+      "label": "Stretch",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:transform",
+      "kind": "feature",
+      "label": "Move, rotate and scale",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:trim",
+      "kind": "feature",
+      "label": "Trim overlap",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     }
+    ],
+    "relationships": []
+   }
+  },
+  {
+   "id": "empty",
+   "title": "A revision without the app",
+   "extraction": {
+    "protocolVersion": 0,
+    "schema": "graph/v0",
+    "entities": [],
+    "relationships": []
+   }
+  }
+ ]
+}

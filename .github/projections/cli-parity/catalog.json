@@ -1,0 +1,65 @@
+{
+  "features": [
+    { "id": "open-mesh", "group": "Open and save", "label": "Open an STL or 3MF", "where": "Open menu", "app": ["#openBtn"], "cli": ["MESH"] },
+    { "id": "load-session", "group": "Open and save", "label": "Load a session", "where": "Open menu", "app": ["#loadSess"], "cli": ["--session"] },
+    { "id": "save-session", "group": "Open and save", "label": "Save a session", "where": "Open menu", "app": ["#saveSess"], "cli": ["--save-session"] },
+    { "id": "examples", "group": "Open and save", "label": "Open an example", "where": "Home screen", "app": ["#exOpen"], "cli": [] },
+
+    { "id": "auto-split", "group": "Split", "label": "Auto split", "where": "Split panel", "app": ["#autoRun"], "cli": ["--auto"] },
+    { "id": "split-shells", "group": "Split", "label": "Split by shells", "where": "Split panel", "app": ["#shellBtn"], "cli": ["--shells"] },
+    { "id": "split-seeds", "group": "Split", "label": "Grow parts from seeds", "where": "Split panel", "app": ["#segBtn"], "cli": ["--seeds"] },
+    { "id": "crease", "group": "Split", "label": "Crease step", "where": "Split panel", "app": ["#lambda"], "cli": ["--crease"] },
+    { "id": "smoothing", "group": "Split", "label": "Smoothing (denoise)", "where": "Split panel", "app": ["#smooth"], "cli": ["--denoise"] },
+    { "id": "split-inside-part", "group": "Split", "label": "Split only inside the selected part", "where": "Split panel", "app": ["#autoScope"], "cli": [] },
+
+    { "id": "merge", "group": "Edit parts", "label": "Merge parts", "where": "Parts list", "app": ["#mergeBtn"], "cli": ["--merge"] },
+    { "id": "rename", "group": "Edit parts", "label": "Rename a part", "where": "Part card", "app": ["#pcName"], "cli": ["--merge"] },
+    { "id": "filament-slot", "group": "Edit parts", "label": "Set any part's filament slot", "where": "Part card", "app": ["#pcFil"], "cli": [] },
+    { "id": "number-slots", "group": "Edit parts", "label": "Number parts for N filament slots", "app": [], "cli": ["--filaments"] },
+    { "id": "paint", "group": "Edit parts", "label": "Paint faces into a part (brush, fill)", "where": "Split panel", "app": ["#brushR"], "cli": [] },
+    { "id": "fill-unassigned", "group": "Edit parts", "label": "Fill unassigned faces", "where": "Part menu", "app": ["text:\"Fill all unassigned\""], "cli": [] },
+    { "id": "smooth-boundaries", "group": "Edit parts", "label": "Smooth boundaries again", "where": "Split panel", "app": ["#smoothBtn"], "cli": [] },
+    { "id": "delete-part", "group": "Edit parts", "label": "Delete a part, faces join the neighbor", "where": "Part card", "app": ["#pcDel"], "cli": [] },
+    { "id": "delete-geometry", "group": "Edit parts", "label": "Delete a part's geometry", "where": "Part card", "app": ["#pcDelGeo"], "cli": [] },
+    { "id": "close-holes", "group": "Edit parts", "label": "Close holes in a part", "where": "Part menu", "app": ["text:\"Close holes in this part\""], "cli": [] },
+    { "id": "replace", "group": "Edit parts", "label": "Replace a part with another file", "where": "Part card", "app": ["#repBtn"], "cli": [] },
+
+    { "id": "transform", "group": "Move and reshape", "label": "Move, rotate and scale", "where": "Transform panel", "app": ["#xfT0"], "cli": [] },
+    { "id": "rotate-joint", "group": "Move and reshape", "label": "Rotate on joint", "where": "Transform panel", "app": ["#gzJoint"], "cli": [] },
+    { "id": "stretch", "group": "Move and reshape", "label": "Stretch", "where": "Transform panel", "app": ["#stretchPct"], "cli": [] },
+    { "id": "move-together", "group": "Move and reshape", "label": "Move with, Reach and Hold", "where": "Part menu", "app": ["text:`Move with ${"], "cli": [] },
+    { "id": "fill-cut", "group": "Move and reshape", "label": "Fill the cut a moved part leaves", "where": "Transform panel", "app": ["#gapFill"], "cli": [] },
+    { "id": "anchor-cut", "group": "Move and reshape", "label": "Anchor a moved part", "where": "Transform panel", "app": ["#gapAnchor"], "cli": [] },
+    { "id": "trim", "group": "Move and reshape", "label": "Trim overlap", "where": "Transform panel", "app": ["#trimOn"], "cli": [] },
+    { "id": "heal", "group": "Move and reshape", "label": "Heal joint", "where": "Transform panel", "app": ["#healOn"], "cli": [] },
+
+    { "id": "cut", "group": "Cut, plates and connectors", "label": "Cut a part along a plane", "where": "Cut tool", "app": ["#cutGo"], "cli": ["--cut"] },
+    { "id": "split-to-fit", "group": "Cut, plates and connectors", "label": "Split to fit the bed", "where": "Bed size bar", "app": ["#fitGo"], "cli": ["--fit-plate"] },
+    { "id": "connectors", "group": "Cut, plates and connectors", "label": "Connectors (plug, dowel)", "where": "Connectors tool", "app": ["#connAll", "#connBox"], "cli": [] },
+
+    { "id": "export-parts", "group": "Export", "label": "Multi-part 3MF", "where": "Export menu", "app": ["#expParts"], "cli": ["--out"] },
+    { "id": "export-painted", "group": "Export", "label": "Painted 3MF", "where": "Export menu", "app": ["#exp3mf"], "cli": ["--painted"] },
+    { "id": "export-stl", "group": "Export", "label": "One STL per part", "where": "Export menu", "app": ["#expStl"], "cli": ["--stl"] },
+    { "id": "export-merged", "group": "Export", "label": "Merged STL", "where": "Export menu", "app": ["#expMerged"], "cli": ["--merged"] },
+    { "id": "export-plates", "group": "Export", "label": "Plates 3MF", "where": "Plates view", "app": ["text:exportPlates3MF"], "cli": ["--plates"] },
+    { "id": "report", "group": "Export", "label": "JSON report of the parts", "app": [], "cli": ["--report"] },
+
+    { "id": "check-parts", "group": "Check and name", "label": "Check parts for bad cuts", "where": "Toolbar", "app": ["#aiChk"], "cli": [] },
+    { "id": "ai-names", "group": "Check and name", "label": "Name parts with AI", "where": "AI card", "app": ["#aiBtn"], "cli": [] }
+  ],
+  "ignored": {
+    "buttons": [
+      "addPart", "aiChange", "aiClose", "aiForget", "aiGear", "aiSave", "aiSetCancel", "aiStop", "aiToggle", "autoBtn",
+      "clrAllSeeds", "clrSeeds", "colorMode", "connDone", "connNone", "connPrintParts", "connSel", "cutDone", "dropOpen",
+      "expBtn", "expMain", "fileBtn", "fitClose", "fpDone", "fpSeed", "frameBtn", "gapOpen", "gzCenter", "homeStart",
+      "mvFree", "mvJoint", "mvPlate", "newProjKeep", "pcClose", "redoBtn", "repDel", "repFlip", "repPick", "repRoll",
+      "sendAdd", "sendFill", "sendPlate", "sendReplace", "showAll", "soloBtn", "splitDone", "undoBtn", "xfDone", "xfReset"
+    ],
+    "menu": [
+      "Clear points", "Delete (merge into neighbor)", "Delete geometry, close holes", "Delete geometry, leave holes",
+      "Fill into nearest part", "Hide", "Hide these", "New part here", "Release (no longer held)", "Remove replacement",
+      "Rename", "Select", "Show only these", "Zoom to part"
+    ],
+    "options": ["--help", "--quiet", "--version"]
+  }
+}
