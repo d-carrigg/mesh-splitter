@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.3.22](https://github.com/d-carrigg/mesh-splitter/compare/v0.3.21...v0.3.22) (2026-12-17)
+
+
+### Features
+
+* every cut piece is solid, so grids and rings split ([#125](https://github.com/d-carrigg/mesh-splitter/issues/125)) ([1ba50fa](https://github.com/d-carrigg/mesh-splitter/commit/1ba50fae7072c221c0525310555bc23154ba5ded))
+* live home screen with the model on a plate, examples and recent files ([#120](https://github.com/d-carrigg/mesh-splitter/issues/120)) ([f893983](https://github.com/d-carrigg/mesh-splitter/commit/f893983c9b5aa72bd2f3b68d7bf551032d16505a))
+* split to fit, Cut tool and plates for models bigger than the bed ([#119](https://github.com/d-carrigg/mesh-splitter/issues/119)) ([1765144](https://github.com/d-carrigg/mesh-splitter/commit/1765144b37f1792f320a21b57e9bd20b7f17e51e))
+
+
+### Bug Fixes
+
+* drop the rocket from the plugin's examples ([#133](https://github.com/d-carrigg/mesh-splitter/issues/133)) ([ebf160d](https://github.com/d-carrigg/mesh-splitter/commit/ebf160dd2f80ebb22c0ceb7ac222d3f30e655fa2))
+* keep an object's parts when loading a multi-part model ([#113](https://github.com/d-carrigg/mesh-splitter/issues/113)) ([9372ebc](https://github.com/d-carrigg/mesh-splitter/commit/9372ebc4a70ccd2b1352bed253fb6ef515f45d44))
+* keep OrcaCloud review results out of public publish logs ([#114](https://github.com/d-carrigg/mesh-splitter/issues/114)) ([25ae3bc](https://github.com/d-carrigg/mesh-splitter/commit/25ae3bcb468e199a3c5aed60b297100e55b1e138))
+* plugin activates on OrcaSlicer 2.6 nightly ([#128](https://github.com/d-carrigg/mesh-splitter/issues/128)) ([564a56f](https://github.com/d-carrigg/mesh-splitter/commit/564a56f2db3b32a42127a76a1cab8187a0db080b))
+* plugin examples open as separate parts, and refined 3MFs keep Parts or Painted ([#131](https://github.com/d-carrigg/mesh-splitter/issues/131)) ([cbaa684](https://github.com/d-carrigg/mesh-splitter/commit/cbaa68452b0195ece60f138a30dfa032f58d34d0))
+* **plugin:** ask for no Downloads access; native Save dialogs and Send to Orca everywhere ([#124](https://github.com/d-carrigg/mesh-splitter/issues/124)) ([97b4385](https://github.com/d-carrigg/mesh-splitter/commit/97b438554d9289d5f760848c1a1df1ed1994dde4))
+* Split to fit plates slice in OrcaSlicer, and 14 more 0.3.22 fixes ([#130](https://github.com/d-carrigg/mesh-splitter/issues/130)) ([cea817d](https://github.com/d-carrigg/mesh-splitter/commit/cea817d5b26b0966f36ccffa7c811b56f7bc464c))
+
+
+### Documentation
+
+* 0.3.22 banner, use-it-free line, WebP animations and a preview of the OrcaCloud listing ([#129](https://github.com/d-carrigg/mesh-splitter/issues/129)) ([fe156f6](https://github.com/d-carrigg/mesh-splitter/commit/fe156f6500b5f2b6935538cc884a7934e845a57a))
+* add a curler feature supercut GIF to the plugin page ([#116](https://github.com/d-carrigg/mesh-splitter/issues/116)) ([6a7a2f4](https://github.com/d-carrigg/mesh-splitter/commit/6a7a2f46d119d4bf100661b0ae067090f9aa5e2c))
+* sync the OrcaCloud description on each release, regroup the docs nav ([#117](https://github.com/d-carrigg/mesh-splitter/issues/117)) ([b0f04e1](https://github.com/d-carrigg/mesh-splitter/commit/b0f04e110ff5a98ba398f95b79e80414917c8f9c))
+
 ## [0.3.21](https://github.com/d-carrigg/mesh-splitter/compare/v0.3.20...v0.3.21) (2026-11-24)
 
 
