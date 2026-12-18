@@ -64,6 +64,34 @@
       "projectionId": "site-csp",
       "before": "25b519ca29e75a25c6e38ebcb278641bb3527615",
       "after": "95dcae39ede26fb62c589d31b7f1612d01b8c240"
+    },
+    {
+      "id": "docs-coverage-pr-117",
+      "title": "#117 Get started adds the controls table: 17 features gain a docs page",
+      "projectionId": "docs-coverage",
+      "before": "97b438554d9289d5f760848c1a1df1ed1994dde4",
+      "after": "b0f04e110ff5a98ba398f95b79e80414917c8f9c"
+    },
+    {
+      "id": "docs-coverage-pr-119",
+      "title": "#119 Split to fit, Cut and plates arrive with their docs",
+      "projectionId": "docs-coverage",
+      "before": "f893983c9b5aa72bd2f3b68d7bf551032d16505a",
+      "after": "1765144b37f1792f320a21b57e9bd20b7f17e51e"
+    },
+    {
+      "id": "examples-pr-121",
+      "title": "#121 The teddy bear makes way for the snowman, excavator and desk lamp",
+      "projectionId": "examples",
+      "before": "6a7a2f46d119d4bf100661b0ae067090f9aa5e2c",
+      "after": "e4b209816938797a0ae9c16c5ec04261ee28b0c1"
+    },
+    {
+      "id": "examples-pr-133",
+      "title": "#133 The rocket leaves the plugin's examples, on purpose",
+      "projectionId": "examples",
+      "before": "cbaa68452b0195ece60f138a30dfa032f58d34d0",
+      "after": "ebf160dd2f80ebb22c0ceb7ac222d3f30e655fa2"
     }
   ]
 }
