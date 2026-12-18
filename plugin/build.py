@@ -142,7 +142,10 @@ def as_copy(src, page):
 BLOB_RE = re.compile(r"[A-Za-z0-9+/=]{200,}")
 PY_MAX = 200_000
 # The home screen's examples: every examples/<name>/<name>_parts.3mf (examples/app_examples.mjs, plugin.py example_names)
-EXAMPLES = sorted(d.name for d in (HERE.parent / "examples").iterdir() if (d / f"{d.name}_parts.3mf").is_file())
+# but those in NOT_IN_PLUGIN (plugin.py NOT_IN_PLUGIN: the rocket doesn't slice whole)
+NOT_IN_PLUGIN = {"rocket"}
+EXAMPLES = sorted(d.name for d in (HERE.parent / "examples").iterdir()
+                  if d.name not in NOT_IN_PLUGIN and (d / f"{d.name}_parts.3mf").is_file())
 EXAMPLE_MAGIC = b"MSX1"  # app/mesh.js parseExample
 EXAMPLE_SCALE = 100_000  # 3MF coordinates have 5 decimals: stored as exact integers of 0.00001 mm
 
