@@ -9,6 +9,6 @@
   "renderer": "graph-horizontal",
   "execution": {
     "determinism": "pure",
-    "scope": ["plugin/plugin.py"]
+    "scope": ["plugin/plugin.py", "plugin/handoff.py", "plugin/savedialog.py", "plugin/native.py"]
   }
 }

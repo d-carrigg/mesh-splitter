@@ -6,6 +6,9 @@ Read from plugin/plugin.py with Python's own parser (nothing is imported or run)
   - the orca.* calls each of those ends in, following the plugin's own functions
   - the ways out that aren't OrcaSlicer's API (handoff.py, savedialog.py, the AI provider request)
   - the permissions it asks OrcaSlicer for, at load or on a click
+  - what those ways out call outside Python: plugin/handoff.py, plugin/savedialog.py and their helper plugin/native.py
+    reach into OrcaSlicer's own process with ctypes (Windows DLLs, GTK and GLib, the Objective-C runtime), and any
+    of the four files that imports a module that runs programs or opens connections is shown too
 """
 
 import ast
@@ -20,6 +23,68 @@ OUTSIDE = {  # modules whose calls leave the plugin without going through orca.*
     "llm_providers": "Request to the AI provider",
 }
 NETWORK = {"call", "check"}  # the llm_providers functions that connect
+NATIVE = "native"  # the ctypes helpers handoff.py and savedialog.py share
+RISKY = {  # modules that run programs or open connections: none of the plugin's own files should need them
+    "subprocess": "runs programs", "os.system": "runs programs", "os.popen": "runs programs", "os.startfile": "runs programs",
+    "socket": "opens connections", "urllib": "opens connections", "http": "opens connections", "requests": "opens connections",
+    "webbrowser": "opens the browser",
+}
+
+
+def native_calls(tree):
+    """{library: names} for the calls this module makes outside Python with ctypes: ctypes.windll.<dll>.<function>,
+    fn(lib, "gtk_..."/"g_...") into GTK and GLib, msg(obj, "selector") and cls("Class") in the Objective-C runtime,
+    and the libraries ctypes.CDLL loads."""
+    dlls, out = {}, {}
+
+    def put(lib, name):
+        out.setdefault(lib, set()).add(name)
+
+    def text(node):
+        return node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else None
+
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Assign):
+            pairs = zip(n.targets[0].elts, n.value.elts) if isinstance(n.targets[0], ast.Tuple) and isinstance(n.value, ast.Tuple) \
+                else [(n.targets[0], n.value)]
+            for t, v in pairs:
+                c = chain(v) if isinstance(v, ast.Attribute) else None
+                if isinstance(t, ast.Name) and c and c.startswith("ctypes.windll."):
+                    dlls[t.id] = c.split(".")[2]
+    for n in ast.walk(tree):
+        if not isinstance(n, ast.Call):
+            continue
+        c = chain(n.func) or ""
+        head, _, rest = c.partition(".")
+        last = c.rpartition(".")[2]
+        if head in dlls and rest:
+            put(f"{dlls[head]}.dll (Windows)", rest.split(".")[0])
+        elif c.startswith("ctypes.windll.") and c.count(".") >= 3:
+            put(f"{c.split('.')[2]}.dll (Windows)", c.split(".")[3])
+        elif last == "fn" and len(n.args) > 1 and text(n.args[1]):
+            name = text(n.args[1])
+            put("Objective-C runtime (macOS)" if name.startswith(("objc_", "sel_")) else
+                "GTK (Linux)" if name.startswith(("gtk_", "gdk_")) else "GLib and GIO (Linux)", name)
+        elif last == "msg" and len(n.args) > 1 and text(n.args[1]):
+            put("Objective-C runtime (macOS)", text(n.args[1]))
+        elif last == "cls" and n.args and text(n.args[0]):
+            put("Objective-C runtime (macOS)", text(n.args[0]))
+        elif c == "ctypes.CDLL":
+            put("Libraries loaded with ctypes.CDLL", ast.unparse(n.args[0]) if n.args else "")
+    return out
+
+
+def risky(tree):
+    """{what it does: [the modules or calls]} for the ways to run programs or connect this module uses."""
+    found = {}
+    for n in ast.walk(tree):
+        names = [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) else \
+            [chain(n.func) or ""] if isinstance(n, ast.Call) else []
+        for name in names:
+            key = next((k for k in RISKY if name == k or name.startswith(k + ".")), None)
+            if key:
+                found.setdefault(RISKY[key], set()).add(key)
+    return found
 
 
 def chain(node):
@@ -69,11 +134,15 @@ def scan(nodes):
     return {c for c in orca if not any(o.startswith(c + ".") for o in orca) and not c.startswith("orca.ExecutionResult") and ".NotificationLevel" not in c}, other
 
 
+def parse(path):
+    with open(os.path.join(request.root, path), encoding="utf-8") as f:
+        return ast.parse(f.read())
+
+
 def main():
     if not request.subject_exists(PLUGIN):
         return result(entities={})
-    with open(os.path.join(request.root, PLUGIN), encoding="utf-8") as f:
-        tree = ast.parse(f.read())
+    tree = parse(PLUGIN)
     functions = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
     classes = {n.name: n for n in tree.body if isinstance(n, ast.ClassDef)}
     methods = {c: {m.name: m for m in k.body if isinstance(m, ast.FunctionDef)} for c, k in classes.items()}
@@ -81,8 +150,8 @@ def main():
                 for a in n.names}
     entities, relationships = {}, {}
 
-    def entity(eid, kind, label, **data):
-        entities[eid] = {"kind": kind, "label": label, "data": data, "evidence": [{"kind": "file", "source": PLUGIN}]}
+    def entity(eid, kind, label, source=PLUGIN, **data):
+        entities[eid] = {"kind": kind, "label": label, "data": data, "evidence": [{"kind": "file", "source": source}]}
         return eid
 
     def link(kind, a, b):
@@ -165,6 +234,25 @@ def main():
             link("registers", "plugin", cap)
             edges(cap, [m for k, m in methods.get(name, {}).items()], name)
             link("opens", cap, "bridge")
+
+    # Below the ways out: what handoff.py and savedialog.py (and native.py, which both use) call outside Python
+    modules = [m for m in ("handoff", "savedialog") if f"outside:{m}" in entities and request.subject_exists(f"plugin/{m}.py")]
+    trees = {m: parse(f"plugin/{m}.py") for m in modules}
+    if any(any(isinstance(n, ast.Import) and any(a.name == NATIVE for a in n.names) for n in ast.walk(t)) for t in trees.values()) \
+            and request.subject_exists(f"plugin/{NATIVE}.py"):
+        trees[NATIVE] = parse(f"plugin/{NATIVE}.py")
+        entity(f"outside:{NATIVE}", "outside-orca", "OrcaSlicer's own toolkit, from inside its process", f"plugin/{NATIVE}.py", module=f"{NATIVE}.py")
+        for m in modules:
+            if any(isinstance(n, ast.Import) and any(a.name == NATIVE for a in n.names) for n in ast.walk(trees[m])):
+                link("uses", f"outside:{m}", f"outside:{NATIVE}")
+    for m, t in trees.items():
+        source = f"plugin/{m}.py"
+        for lib, names in native_calls(t).items():
+            link("calls", f"outside:{m}", entity(f"native:{m}:{lib}", "native", lib, source, module=f"{m}.py", calls=", ".join(sorted(names))))
+    for path, t in [(PLUGIN, tree), *((f"plugin/{m}.py", t) for m, t in trees.items())]:
+        for what, names in risky(t).items():
+            node = entity(f"risky:{what}", "process-or-network", what, path, modules=", ".join(sorted(names)))
+            link("uses", "plugin" if path == PLUGIN else f"outside:{path[7:-3]}", node)
     result(entities=entities, relationships=relationships)
 
 
