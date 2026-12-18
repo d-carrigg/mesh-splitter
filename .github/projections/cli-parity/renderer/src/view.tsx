@@ -10,20 +10,38 @@ const text = (key: string) => (entity: Entity) => {
   return typeof value === 'string' ? value : undefined
 }
 
-// Every column a projection may fill, in order; a column no row fills is left out.
-const known: [string, string, 'code'?][] = [
+// Every column a projection may fill, in order. `code` sets file names and options in monospace; `wrap` lets a
+// column of longer words wrap rather than cut them. Each projection shows a fixed set (`sets`), so a comparison's
+// columns don't depend on which rows changed.
+type Known = [id: string, label: string, how?: 'code' | 'wrap']
+const known: Known[] = [
   ['app', 'In the app'],
   ['cli', 'Command line', 'code'],
-  ['page', 'Docs page'],
+  ['page', 'Docs page', 'code'],
+  ['section', 'Section', 'wrap'],
   ['image', 'Screenshot'],
   ['web', 'Web app'],
   ['plugin', 'OrcaSlicer plugin'],
-  ['docs', 'docs/examples.md'],
-  ['readme', 'examples/README.md'],
+  ['why', 'Why it is left out'],
+  ['docs', 'Examples page'],
+  ['readme', 'Examples README'],
   ['kit', 'Publish kit'],
   ['maker', 'Made by', 'code'],
   ['status', 'Status'],
 ]
+
+const sets = {
+  'cli-parity': ['app', 'cli', 'status'],
+  'docs-coverage': ['page', 'section', 'image', 'status'],
+  examples: ['web', 'plugin', 'why', 'docs', 'readme', 'kit', 'maker', 'status'],
+}
+// Which projection the rows come from: models are examples; features with a docs page are docs-coverage.
+const setOf = (entities: (Entity | null | undefined)[]) =>
+  entities.some(entity => entity?.kind === 'model')
+    ? sets.examples
+    : entities.some(entity => entity?.data?.page !== undefined)
+      ? sets['docs-coverage']
+      : sets['cli-parity']
 
 // The rows' order: what the catalog doesn't name first, then the groups as the app lays them out.
 const groups = [
@@ -63,8 +81,8 @@ export function View(props: RendererProps) {
   const columns: DataTableColumn<Entity>[] = [
     {id: 'name', label: models ? 'Model' : 'Feature', value: entity => entity.label},
     ...known
-      .filter(([id]) => rows.some(row => text(id)(row.after ?? row.before ?? ({} as Entity)) !== undefined))
-      .map(([id, label, font]) => ({id, label, value: text(id), ...(font && {font})})),
+      .filter(([id]) => setOf(rows.flatMap(row => [row.before, row.after])).includes(id))
+      .map(([id, label, how]) => ({id, label, value: text(id), ...(how === 'code' && {font: 'code' as const}), ...(how === 'wrap' && {wrap: true})})),
   ]
   return (
     <ContentView>
@@ -75,7 +93,7 @@ export function View(props: RendererProps) {
         columns={columns}
         rows={rows}
         group={row => ({key: groupOf(row), label: groupOf(row)})}
-        tone={entity => (flagged(entity) ? 'flag' : 'quiet')}
+        tone={entity => (flagged(entity) ? 'flag' : 'default')}
       />
     </ContentView>
   )
