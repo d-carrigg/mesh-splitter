@@ -1,0 +1,17 @@
+{
+  "id": "examples",
+  "title": "Where each example model appears",
+  "extractor": {
+    "command": ["node", ".github/projections/examples/extract.mjs"],
+    "sources": [".github/projections/examples/extract.mjs"],
+    "access": "files"
+  },
+  "renderer": {
+    "bundle": ".github/projections/cli-parity/renderer/dist",
+    "sources": [".github/projections/cli-parity/renderer/src", ".github/projections/cli-parity/renderer/package.json"]
+  },
+  "execution": {
+    "determinism": "pure",
+    "scope": ["examples", "docs/examples.md", "plugin/plugin.py", "plugin/build.py"]
+  }
+}
