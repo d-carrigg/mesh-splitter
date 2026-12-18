@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node americanize.mjs",
     "watch": "vite build --watch",
     "workbench": "projections-renderer-workbench --fixtures scenarios.json --renderer .",
     "typecheck": "tsc --noEmit",
