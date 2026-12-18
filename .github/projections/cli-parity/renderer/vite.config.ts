@@ -12,7 +12,7 @@ export default defineConfig({
   ...rendererConfig({
     view: 'src/view.tsx',
     name: 'cli-parity',
-    title: 'App and command line parity',
+    title: 'Feature and example tables',
     handles: [],
     // Diff first: a comparison opens in it.
     comparisonModes: ['diff', 'side-by-side', 'animated', 'swipe'],

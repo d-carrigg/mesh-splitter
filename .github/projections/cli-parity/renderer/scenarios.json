@@ -12,9 +12,50 @@
     "schema": "graph/v0",
     "entities": [
      {
+      "id": "feature:add-part",
+      "kind": "feature",
+      "label": "Add a part from a point",
+      "data": {
+       "app": "Parts list",
+       "cli": "--seeds",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:add-part-crease",
+      "kind": "feature",
+      "label": "Crease for one added part",
+      "data": {
+       "app": "Add part card",
+       "group": "Split",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:ai-hint",
+      "kind": "feature",
+      "label": "Hint for AI naming",
+      "data": {
+       "app": "AI card",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
       "id": "feature:ai-names",
       "kind": "feature",
       "label": "Name parts with AI",
+      "data": {
+       "app": "AI card",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:ai-settings",
+      "kind": "feature",
+      "label": "AI provider, base URL and model",
       "data": {
        "app": "AI card",
        "group": "Check and name",
@@ -32,6 +73,17 @@
       }
      },
      {
+      "id": "feature:auto-count",
+      "kind": "feature",
+      "label": "Auto split part count",
+      "data": {
+       "app": "Split panel",
+       "cli": "--auto",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
       "id": "feature:auto-split",
       "kind": "feature",
       "label": "Auto split",
@@ -40,6 +92,26 @@
        "cli": "--auto",
        "group": "Split",
        "status": "Both"
+      }
+     },
+     {
+      "id": "feature:auto-stretch",
+      "kind": "feature",
+      "label": "Auto stretch, with a gap",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:brush",
+      "kind": "feature",
+      "label": "Brush faces into a part",
+      "data": {
+       "app": "Split panel",
+       "group": "Edit parts",
+       "status": "App only"
       }
      },
      {
@@ -63,9 +135,29 @@
       }
      },
      {
+      "id": "feature:color-mode",
+      "kind": "feature",
+      "label": "Part colors or filament colors",
+      "data": {
+       "app": "Toolbar",
+       "group": "Export and send",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:connector-defaults",
+      "kind": "feature",
+      "label": "Connector type, shape, clearance and smallest pin",
+      "data": {
+       "app": "Connectors tool",
+       "group": "Cut, plates and connectors",
+       "status": "App only"
+      }
+     },
+     {
       "id": "feature:connectors",
       "kind": "feature",
-      "label": "Connectors (plug, dowel)",
+      "label": "Connectors on every seam or the selected ones",
       "data": {
        "app": "Connectors tool",
        "group": "Cut, plates and connectors",
@@ -88,7 +180,7 @@
       "kind": "feature",
       "label": "Delete a part's geometry",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
        "group": "Edit parts",
        "status": "App only"
       }
@@ -98,9 +190,19 @@
       "kind": "feature",
       "label": "Delete a part, faces join the neighbor",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
        "group": "Edit parts",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:display-color",
+      "kind": "feature",
+      "label": "A part's display color",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "No command line needed"
       }
      },
      {
@@ -110,7 +212,7 @@
       "data": {
        "app": "Home screen",
        "group": "Open and save",
-       "status": "App only"
+       "status": "No command line needed"
       }
      },
      {
@@ -120,7 +222,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--merged",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -131,7 +233,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--painted",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -142,7 +244,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--out",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -153,7 +255,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--stl",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -162,7 +264,17 @@
       "kind": "feature",
       "label": "Set any part's filament slot",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:fill",
+      "kind": "feature",
+      "label": "Fill a region into a part",
+      "data": {
+       "app": "Split panel, part menu",
        "group": "Edit parts",
        "status": "App only"
       }
@@ -188,13 +300,173 @@
       }
      },
      {
+      "id": "feature:frame",
+      "kind": "feature",
+      "label": "Frame the view",
+      "data": {
+       "app": "Toolbar",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
       "id": "feature:heal",
       "kind": "feature",
-      "label": "Heal joint",
+      "label": "Heal joint, with its blend",
       "data": {
        "app": "Transform panel",
        "group": "Move and reshape",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:hide",
+      "kind": "feature",
+      "label": "Hide a part",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-auto",
+      "kind": "feature",
+      "label": "A: auto split",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-color",
+      "kind": "feature",
+      "label": "C: part or filament colors",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-delete",
+      "kind": "feature",
+      "label": "Del: delete the part",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-delete-geometry",
+      "kind": "feature",
+      "label": "Shift+Del: delete the part's geometry",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-enter",
+      "kind": "feature",
+      "label": "Enter: confirm a name, count or AI setting",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-escape",
+      "kind": "feature",
+      "label": "Esc: close, cancel or deselect",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-export",
+      "kind": "feature",
+      "label": "Ctrl+E: export",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-handles",
+      "kind": "feature",
+      "label": "W, E, R, Q: move, rotate and scale handles",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-home",
+      "kind": "feature",
+      "label": "Home: frame the model",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-joint",
+      "kind": "feature",
+      "label": "J: rotate on joint",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-open",
+      "kind": "feature",
+      "label": "Ctrl+O: open a file",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-snap",
+      "kind": "feature",
+      "label": "Shift while dragging: snap",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-tools",
+      "kind": "feature",
+      "label": "V, S, F, B: select, seed, fill and brush tools",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-undo",
+      "kind": "feature",
+      "label": "Ctrl+Z, Ctrl+Y: undo and redo",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
       }
      },
      {
@@ -213,20 +485,40 @@
       "kind": "feature",
       "label": "Merge parts",
       "data": {
-       "app": "Parts list",
+       "app": "Parts list, part menu",
        "cli": "--merge",
        "group": "Edit parts",
        "status": "Both"
       }
      },
      {
+      "id": "feature:move-along",
+      "kind": "feature",
+      "label": "Move along free, the plate or the joint",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
       "id": "feature:move-together",
       "kind": "feature",
-      "label": "Move with, Reach and Hold",
+      "label": "Move with another part",
       "data": {
        "app": "Part menu",
        "group": "Move and reshape",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:new-project",
+      "kind": "feature",
+      "label": "When OrcaSlicer opens another project",
+      "data": {
+       "app": "Open menu (in OrcaSlicer)",
+       "group": "Open and save",
+       "status": "No command line needed"
       }
      },
      {
@@ -251,12 +543,33 @@
       }
      },
      {
-      "id": "feature:paint",
+      "id": "feature:part-connectors",
       "kind": "feature",
-      "label": "Paint faces into a part (brush, fill)",
+      "label": "One part's connectors: shape, size, depth, clearance",
       "data": {
-       "app": "Split panel",
-       "group": "Edit parts",
+       "app": "Part card",
+       "group": "Cut, plates and connectors",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:print-as",
+      "kind": "feature",
+      "label": "Print as one part, painted or parts",
+      "data": {
+       "app": "Model card",
+       "cli": "--out --painted",
+       "group": "Export and send",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:reach",
+      "kind": "feature",
+      "label": "Reach for and hold between parts",
+      "data": {
+       "app": "Part menu",
+       "group": "Move and reshape",
        "status": "App only"
       }
      },
@@ -265,7 +578,7 @@
       "kind": "feature",
       "label": "Rename a part",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
        "cli": "--merge",
        "group": "Edit parts",
        "status": "Both"
@@ -275,6 +588,26 @@
       "id": "feature:replace",
       "kind": "feature",
       "label": "Replace a part with another file",
+      "data": {
+       "app": "Part card, part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:replace-fit",
+      "kind": "feature",
+      "label": "Replacement in place, fit and embed",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:replace-joint",
+      "kind": "feature",
+      "label": "Flip, roll or pick the replacement's joint",
       "data": {
        "app": "Part card",
        "group": "Edit parts",
@@ -287,7 +620,7 @@
       "label": "JSON report of the parts",
       "data": {
        "cli": "--report",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Command line only"
       }
      },
@@ -313,13 +646,33 @@
       }
      },
      {
+      "id": "feature:select",
+      "kind": "feature",
+      "label": "Select a part",
+      "data": {
+       "app": "Part menu, click",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:send-to-orca",
+      "kind": "feature",
+      "label": "Send to Orca, next to the original",
+      "data": {
+       "app": "Export button (in OrcaSlicer)",
+       "group": "Export and send",
+       "status": "No command line needed"
+      }
+     },
+     {
       "id": "feature:smooth-boundaries",
       "kind": "feature",
       "label": "Smooth boundaries again",
       "data": {
        "app": "Split panel",
-       "group": "Edit parts",
-       "status": "App only"
+       "group": "Split",
+       "status": "No command line needed"
       }
      },
      {
@@ -331,6 +684,16 @@
        "cli": "--denoise",
        "group": "Split",
        "status": "Both"
+      }
+     },
+     {
+      "id": "feature:solo",
+      "kind": "feature",
+      "label": "Show only this part, show all",
+      "data": {
+       "app": "Part card, parts list",
+       "group": "Edit parts",
+       "status": "No command line needed"
       }
      },
      {
@@ -394,6 +757,26 @@
        "group": "Move and reshape",
        "status": "App only"
       }
+     },
+     {
+      "id": "feature:undo",
+      "kind": "feature",
+      "label": "Undo and redo",
+      "data": {
+       "app": "Toolbar",
+       "group": "Move and reshape",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:zoom-part",
+      "kind": "feature",
+      "label": "Zoom to a part",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
      }
     ],
     "relationships": []
@@ -403,9 +786,50 @@
     "schema": "graph/v0",
     "entities": [
      {
+      "id": "feature:add-part",
+      "kind": "feature",
+      "label": "Add a part from a point",
+      "data": {
+       "app": "Parts list",
+       "cli": "--seeds",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:add-part-crease",
+      "kind": "feature",
+      "label": "Crease for one added part",
+      "data": {
+       "app": "Add part card",
+       "group": "Split",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:ai-hint",
+      "kind": "feature",
+      "label": "Hint for AI naming",
+      "data": {
+       "app": "AI card",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
       "id": "feature:ai-names",
       "kind": "feature",
       "label": "Name parts with AI",
+      "data": {
+       "app": "AI card",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:ai-settings",
+      "kind": "feature",
+      "label": "AI provider, base URL and model",
       "data": {
        "app": "AI card",
        "group": "Check and name",
@@ -423,6 +847,17 @@
       }
      },
      {
+      "id": "feature:auto-count",
+      "kind": "feature",
+      "label": "Auto split part count",
+      "data": {
+       "app": "Split panel",
+       "cli": "--auto",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
       "id": "feature:auto-split",
       "kind": "feature",
       "label": "Auto split",
@@ -431,6 +866,37 @@
        "cli": "--auto",
        "group": "Split",
        "status": "Both"
+      }
+     },
+     {
+      "id": "feature:auto-stretch",
+      "kind": "feature",
+      "label": "Auto stretch, with a gap",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:bed-size",
+      "kind": "feature",
+      "label": "Bed size",
+      "data": {
+       "app": "Bed size bar",
+       "cli": "--fit-plate",
+       "group": "Cut, plates and connectors",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:brush",
+      "kind": "feature",
+      "label": "Brush faces into a part",
+      "data": {
+       "app": "Split panel",
+       "group": "Edit parts",
+       "status": "App only"
       }
      },
      {
@@ -454,9 +920,29 @@
       }
      },
      {
+      "id": "feature:color-mode",
+      "kind": "feature",
+      "label": "Part colors or filament colors",
+      "data": {
+       "app": "Toolbar",
+       "group": "Export and send",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:connector-defaults",
+      "kind": "feature",
+      "label": "Connector type, shape, clearance and smallest pin",
+      "data": {
+       "app": "Connectors tool",
+       "group": "Cut, plates and connectors",
+       "status": "App only"
+      }
+     },
+     {
       "id": "feature:connectors",
       "kind": "feature",
-      "label": "Connectors (plug, dowel)",
+      "label": "Connectors on every seam or the selected ones",
       "data": {
        "app": "Connectors tool",
        "group": "Cut, plates and connectors",
@@ -490,7 +976,7 @@
       "kind": "feature",
       "label": "Delete a part's geometry",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
        "group": "Edit parts",
        "status": "App only"
       }
@@ -500,9 +986,19 @@
       "kind": "feature",
       "label": "Delete a part, faces join the neighbor",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
        "group": "Edit parts",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:display-color",
+      "kind": "feature",
+      "label": "A part's display color",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "No command line needed"
       }
      },
      {
@@ -512,7 +1008,7 @@
       "data": {
        "app": "Home screen",
        "group": "Open and save",
-       "status": "App only"
+       "status": "No command line needed"
       }
      },
      {
@@ -522,7 +1018,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--merged",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -533,7 +1029,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--painted",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -544,7 +1040,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--out",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -555,7 +1051,7 @@
       "data": {
        "app": "Plates view",
        "cli": "--plates",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -566,7 +1062,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--stl",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -575,7 +1071,17 @@
       "kind": "feature",
       "label": "Set any part's filament slot",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:fill",
+      "kind": "feature",
+      "label": "Fill a region into a part",
+      "data": {
+       "app": "Split panel, part menu",
        "group": "Edit parts",
        "status": "App only"
       }
@@ -601,13 +1107,173 @@
       }
      },
      {
+      "id": "feature:frame",
+      "kind": "feature",
+      "label": "Frame the view",
+      "data": {
+       "app": "Toolbar",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
       "id": "feature:heal",
       "kind": "feature",
-      "label": "Heal joint",
+      "label": "Heal joint, with its blend",
       "data": {
        "app": "Transform panel",
        "group": "Move and reshape",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:hide",
+      "kind": "feature",
+      "label": "Hide a part",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-auto",
+      "kind": "feature",
+      "label": "A: auto split",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-color",
+      "kind": "feature",
+      "label": "C: part or filament colors",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-delete",
+      "kind": "feature",
+      "label": "Del: delete the part",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-delete-geometry",
+      "kind": "feature",
+      "label": "Shift+Del: delete the part's geometry",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-enter",
+      "kind": "feature",
+      "label": "Enter: confirm a name, count or AI setting",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-escape",
+      "kind": "feature",
+      "label": "Esc: close, cancel or deselect",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-export",
+      "kind": "feature",
+      "label": "Ctrl+E: export",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-handles",
+      "kind": "feature",
+      "label": "W, E, R, Q: move, rotate and scale handles",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-home",
+      "kind": "feature",
+      "label": "Home: frame the model",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-joint",
+      "kind": "feature",
+      "label": "J: rotate on joint",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-open",
+      "kind": "feature",
+      "label": "Ctrl+O: open a file",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-snap",
+      "kind": "feature",
+      "label": "Shift while dragging: snap",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-tools",
+      "kind": "feature",
+      "label": "V, S, F, B: select, seed, fill and brush tools",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-undo",
+      "kind": "feature",
+      "label": "Ctrl+Z, Ctrl+Y: undo and redo",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
       }
      },
      {
@@ -626,20 +1292,40 @@
       "kind": "feature",
       "label": "Merge parts",
       "data": {
-       "app": "Parts list",
+       "app": "Parts list, part menu",
        "cli": "--merge",
        "group": "Edit parts",
        "status": "Both"
       }
      },
      {
+      "id": "feature:move-along",
+      "kind": "feature",
+      "label": "Move along free, the plate or the joint",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
       "id": "feature:move-together",
       "kind": "feature",
-      "label": "Move with, Reach and Hold",
+      "label": "Move with another part",
       "data": {
        "app": "Part menu",
        "group": "Move and reshape",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:new-project",
+      "kind": "feature",
+      "label": "When OrcaSlicer opens another project",
+      "data": {
+       "app": "Open menu (in OrcaSlicer)",
+       "group": "Open and save",
+       "status": "No command line needed"
       }
      },
      {
@@ -664,12 +1350,43 @@
       }
      },
      {
-      "id": "feature:paint",
+      "id": "feature:part-connectors",
       "kind": "feature",
-      "label": "Paint faces into a part (brush, fill)",
+      "label": "One part's connectors: shape, size, depth, clearance",
       "data": {
-       "app": "Split panel",
-       "group": "Edit parts",
+       "app": "Part card",
+       "group": "Cut, plates and connectors",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:plates-view",
+      "kind": "feature",
+      "label": "Model and Plates views",
+      "data": {
+       "app": "View switch",
+       "group": "Cut, plates and connectors",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:print-as",
+      "kind": "feature",
+      "label": "Print as one part, painted or parts",
+      "data": {
+       "app": "Model card",
+       "cli": "--out --painted",
+       "group": "Export and send",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:reach",
+      "kind": "feature",
+      "label": "Reach for and hold between parts",
+      "data": {
+       "app": "Part menu",
+       "group": "Move and reshape",
        "status": "App only"
       }
      },
@@ -678,7 +1395,7 @@
       "kind": "feature",
       "label": "Rename a part",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
        "cli": "--merge",
        "group": "Edit parts",
        "status": "Both"
@@ -688,6 +1405,26 @@
       "id": "feature:replace",
       "kind": "feature",
       "label": "Replace a part with another file",
+      "data": {
+       "app": "Part card, part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:replace-fit",
+      "kind": "feature",
+      "label": "Replacement in place, fit and embed",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:replace-joint",
+      "kind": "feature",
+      "label": "Flip, roll or pick the replacement's joint",
       "data": {
        "app": "Part card",
        "group": "Edit parts",
@@ -700,7 +1437,7 @@
       "label": "JSON report of the parts",
       "data": {
        "cli": "--report",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Command line only"
       }
      },
@@ -726,13 +1463,43 @@
       }
      },
      {
+      "id": "feature:select",
+      "kind": "feature",
+      "label": "Select a part",
+      "data": {
+       "app": "Part menu, click",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:send-modes",
+      "kind": "feature",
+      "label": "Send to Orca: the pieces on plates, or replace the original",
+      "data": {
+       "app": "Send menu (in OrcaSlicer)",
+       "group": "Export and send",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:send-to-orca",
+      "kind": "feature",
+      "label": "Send to Orca, next to the original",
+      "data": {
+       "app": "Export button (in OrcaSlicer)",
+       "group": "Export and send",
+       "status": "No command line needed"
+      }
+     },
+     {
       "id": "feature:smooth-boundaries",
       "kind": "feature",
       "label": "Smooth boundaries again",
       "data": {
        "app": "Split panel",
-       "group": "Edit parts",
-       "status": "App only"
+       "group": "Split",
+       "status": "No command line needed"
       }
      },
      {
@@ -744,6 +1511,16 @@
        "cli": "--denoise",
        "group": "Split",
        "status": "Both"
+      }
+     },
+     {
+      "id": "feature:solo",
+      "kind": "feature",
+      "label": "Show only this part, show all",
+      "data": {
+       "app": "Part card, parts list",
+       "group": "Edit parts",
+       "status": "No command line needed"
       }
      },
      {
@@ -817,6 +1594,26 @@
        "app": "Transform panel",
        "group": "Move and reshape",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:undo",
+      "kind": "feature",
+      "label": "Undo and redo",
+      "data": {
+       "app": "Toolbar",
+       "group": "Move and reshape",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:zoom-part",
+      "kind": "feature",
+      "label": "Zoom to a part",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "No command line needed"
       }
      }
     ],
@@ -831,9 +1628,50 @@
     "schema": "graph/v0",
     "entities": [
      {
+      "id": "feature:add-part",
+      "kind": "feature",
+      "label": "Add a part from a point",
+      "data": {
+       "app": "Parts list",
+       "cli": "--seeds",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:add-part-crease",
+      "kind": "feature",
+      "label": "Crease for one added part",
+      "data": {
+       "app": "Add part card",
+       "group": "Split",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:ai-hint",
+      "kind": "feature",
+      "label": "Hint for AI naming",
+      "data": {
+       "app": "AI card",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
       "id": "feature:ai-names",
       "kind": "feature",
       "label": "Name parts with AI",
+      "data": {
+       "app": "AI card",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:ai-settings",
+      "kind": "feature",
+      "label": "AI provider, base URL and model",
       "data": {
        "app": "AI card",
        "group": "Check and name",
@@ -851,6 +1689,17 @@
       }
      },
      {
+      "id": "feature:auto-count",
+      "kind": "feature",
+      "label": "Auto split part count",
+      "data": {
+       "app": "Split panel",
+       "cli": "--auto",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
       "id": "feature:auto-split",
       "kind": "feature",
       "label": "Auto split",
@@ -859,6 +1708,37 @@
        "cli": "--auto",
        "group": "Split",
        "status": "Both"
+      }
+     },
+     {
+      "id": "feature:auto-stretch",
+      "kind": "feature",
+      "label": "Auto stretch, with a gap",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:bed-size",
+      "kind": "feature",
+      "label": "Bed size",
+      "data": {
+       "app": "Bed size bar",
+       "cli": "--fit-plate",
+       "group": "Cut, plates and connectors",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:brush",
+      "kind": "feature",
+      "label": "Brush faces into a part",
+      "data": {
+       "app": "Split panel",
+       "group": "Edit parts",
+       "status": "App only"
       }
      },
      {
@@ -882,9 +1762,29 @@
       }
      },
      {
+      "id": "feature:color-mode",
+      "kind": "feature",
+      "label": "Part colors or filament colors",
+      "data": {
+       "app": "Toolbar",
+       "group": "Export and send",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:connector-defaults",
+      "kind": "feature",
+      "label": "Connector type, shape, clearance and smallest pin",
+      "data": {
+       "app": "Connectors tool",
+       "group": "Cut, plates and connectors",
+       "status": "App only"
+      }
+     },
+     {
       "id": "feature:connectors",
       "kind": "feature",
-      "label": "Connectors (plug, dowel)",
+      "label": "Connectors on every seam or the selected ones",
       "data": {
        "app": "Connectors tool",
        "group": "Cut, plates and connectors",
@@ -918,7 +1818,7 @@
       "kind": "feature",
       "label": "Delete a part's geometry",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
        "group": "Edit parts",
        "status": "App only"
       }
@@ -928,9 +1828,19 @@
       "kind": "feature",
       "label": "Delete a part, faces join the neighbor",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
        "group": "Edit parts",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:display-color",
+      "kind": "feature",
+      "label": "A part's display color",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "No command line needed"
       }
      },
      {
@@ -940,7 +1850,7 @@
       "data": {
        "app": "Home screen",
        "group": "Open and save",
-       "status": "App only"
+       "status": "No command line needed"
       }
      },
      {
@@ -950,7 +1860,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--merged",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -961,7 +1871,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--painted",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -972,7 +1882,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--out",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -983,7 +1893,7 @@
       "data": {
        "app": "Plates view",
        "cli": "--plates",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -994,7 +1904,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--stl",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -1003,7 +1913,17 @@
       "kind": "feature",
       "label": "Set any part's filament slot",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:fill",
+      "kind": "feature",
+      "label": "Fill a region into a part",
+      "data": {
+       "app": "Split panel, part menu",
        "group": "Edit parts",
        "status": "App only"
       }
@@ -1029,13 +1949,173 @@
       }
      },
      {
+      "id": "feature:frame",
+      "kind": "feature",
+      "label": "Frame the view",
+      "data": {
+       "app": "Toolbar",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
       "id": "feature:heal",
       "kind": "feature",
-      "label": "Heal joint",
+      "label": "Heal joint, with its blend",
       "data": {
        "app": "Transform panel",
        "group": "Move and reshape",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:hide",
+      "kind": "feature",
+      "label": "Hide a part",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-auto",
+      "kind": "feature",
+      "label": "A: auto split",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-color",
+      "kind": "feature",
+      "label": "C: part or filament colors",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-delete",
+      "kind": "feature",
+      "label": "Del: delete the part",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-delete-geometry",
+      "kind": "feature",
+      "label": "Shift+Del: delete the part's geometry",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-enter",
+      "kind": "feature",
+      "label": "Enter: confirm a name, count or AI setting",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-escape",
+      "kind": "feature",
+      "label": "Esc: close, cancel or deselect",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-export",
+      "kind": "feature",
+      "label": "Ctrl+E: export",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-handles",
+      "kind": "feature",
+      "label": "W, E, R, Q: move, rotate and scale handles",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-home",
+      "kind": "feature",
+      "label": "Home: frame the model",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-joint",
+      "kind": "feature",
+      "label": "J: rotate on joint",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-open",
+      "kind": "feature",
+      "label": "Ctrl+O: open a file",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-snap",
+      "kind": "feature",
+      "label": "Shift while dragging: snap",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-tools",
+      "kind": "feature",
+      "label": "V, S, F, B: select, seed, fill and brush tools",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-undo",
+      "kind": "feature",
+      "label": "Ctrl+Z, Ctrl+Y: undo and redo",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
       }
      },
      {
@@ -1054,20 +2134,40 @@
       "kind": "feature",
       "label": "Merge parts",
       "data": {
-       "app": "Parts list",
+       "app": "Parts list, part menu",
        "cli": "--merge",
        "group": "Edit parts",
        "status": "Both"
       }
      },
      {
+      "id": "feature:move-along",
+      "kind": "feature",
+      "label": "Move along free, the plate or the joint",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
       "id": "feature:move-together",
       "kind": "feature",
-      "label": "Move with, Reach and Hold",
+      "label": "Move with another part",
       "data": {
        "app": "Part menu",
        "group": "Move and reshape",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:new-project",
+      "kind": "feature",
+      "label": "When OrcaSlicer opens another project",
+      "data": {
+       "app": "Open menu (in OrcaSlicer)",
+       "group": "Open and save",
+       "status": "No command line needed"
       }
      },
      {
@@ -1092,12 +2192,43 @@
       }
      },
      {
-      "id": "feature:paint",
+      "id": "feature:part-connectors",
       "kind": "feature",
-      "label": "Paint faces into a part (brush, fill)",
+      "label": "One part's connectors: shape, size, depth, clearance",
       "data": {
-       "app": "Split panel",
-       "group": "Edit parts",
+       "app": "Part card",
+       "group": "Cut, plates and connectors",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:plates-view",
+      "kind": "feature",
+      "label": "Model and Plates views",
+      "data": {
+       "app": "View switch",
+       "group": "Cut, plates and connectors",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:print-as",
+      "kind": "feature",
+      "label": "Print as one part, painted or parts",
+      "data": {
+       "app": "Model card",
+       "cli": "--out --painted",
+       "group": "Export and send",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:reach",
+      "kind": "feature",
+      "label": "Reach for and hold between parts",
+      "data": {
+       "app": "Part menu",
+       "group": "Move and reshape",
        "status": "App only"
       }
      },
@@ -1106,7 +2237,7 @@
       "kind": "feature",
       "label": "Rename a part",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
        "cli": "--merge",
        "group": "Edit parts",
        "status": "Both"
@@ -1116,6 +2247,26 @@
       "id": "feature:replace",
       "kind": "feature",
       "label": "Replace a part with another file",
+      "data": {
+       "app": "Part card, part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:replace-fit",
+      "kind": "feature",
+      "label": "Replacement in place, fit and embed",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:replace-joint",
+      "kind": "feature",
+      "label": "Flip, roll or pick the replacement's joint",
       "data": {
        "app": "Part card",
        "group": "Edit parts",
@@ -1128,7 +2279,7 @@
       "label": "JSON report of the parts",
       "data": {
        "cli": "--report",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Command line only"
       }
      },
@@ -1154,13 +2305,43 @@
       }
      },
      {
+      "id": "feature:select",
+      "kind": "feature",
+      "label": "Select a part",
+      "data": {
+       "app": "Part menu, click",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:send-modes",
+      "kind": "feature",
+      "label": "Send to Orca: the pieces on plates, or replace the original",
+      "data": {
+       "app": "Send menu (in OrcaSlicer)",
+       "group": "Export and send",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:send-to-orca",
+      "kind": "feature",
+      "label": "Send to Orca, next to the original",
+      "data": {
+       "app": "Export button (in OrcaSlicer)",
+       "group": "Export and send",
+       "status": "No command line needed"
+      }
+     },
+     {
       "id": "feature:smooth-boundaries",
       "kind": "feature",
       "label": "Smooth boundaries again",
       "data": {
        "app": "Split panel",
-       "group": "Edit parts",
-       "status": "App only"
+       "group": "Split",
+       "status": "No command line needed"
       }
      },
      {
@@ -1172,6 +2353,16 @@
        "cli": "--denoise",
        "group": "Split",
        "status": "Both"
+      }
+     },
+     {
+      "id": "feature:solo",
+      "kind": "feature",
+      "label": "Show only this part, show all",
+      "data": {
+       "app": "Part card, parts list",
+       "group": "Edit parts",
+       "status": "No command line needed"
       }
      },
      {
@@ -1246,6 +2437,26 @@
        "group": "Move and reshape",
        "status": "App only"
       }
+     },
+     {
+      "id": "feature:undo",
+      "kind": "feature",
+      "label": "Undo and redo",
+      "data": {
+       "app": "Toolbar",
+       "group": "Move and reshape",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:zoom-part",
+      "kind": "feature",
+      "label": "Zoom to a part",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
      }
     ],
     "relationships": []
@@ -1255,9 +2466,50 @@
     "schema": "graph/v0",
     "entities": [
      {
+      "id": "feature:add-part",
+      "kind": "feature",
+      "label": "Add a part from a point",
+      "data": {
+       "app": "Parts list",
+       "cli": "--seeds",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:add-part-crease",
+      "kind": "feature",
+      "label": "Crease for one added part",
+      "data": {
+       "app": "Add part card",
+       "group": "Split",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:ai-hint",
+      "kind": "feature",
+      "label": "Hint for AI naming",
+      "data": {
+       "app": "AI card",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
       "id": "feature:ai-names",
       "kind": "feature",
       "label": "Name parts with AI",
+      "data": {
+       "app": "AI card",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:ai-settings",
+      "kind": "feature",
+      "label": "AI provider, base URL and model",
       "data": {
        "app": "AI card",
        "group": "Check and name",
@@ -1275,6 +2527,17 @@
       }
      },
      {
+      "id": "feature:auto-count",
+      "kind": "feature",
+      "label": "Auto split part count",
+      "data": {
+       "app": "Split panel",
+       "cli": "--auto",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
       "id": "feature:auto-split",
       "kind": "feature",
       "label": "Auto split",
@@ -1283,6 +2546,37 @@
        "cli": "--auto",
        "group": "Split",
        "status": "Both"
+      }
+     },
+     {
+      "id": "feature:auto-stretch",
+      "kind": "feature",
+      "label": "Auto stretch, with a gap",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:bed-size",
+      "kind": "feature",
+      "label": "Bed size",
+      "data": {
+       "app": "Bed size bar",
+       "cli": "--fit-plate",
+       "group": "Cut, plates and connectors",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:brush",
+      "kind": "feature",
+      "label": "Brush faces into a part",
+      "data": {
+       "app": "Split panel",
+       "group": "Edit parts",
+       "status": "App only"
       }
      },
      {
@@ -1306,9 +2600,29 @@
       }
      },
      {
+      "id": "feature:color-mode",
+      "kind": "feature",
+      "label": "Part colors or filament colors",
+      "data": {
+       "app": "Toolbar",
+       "group": "Export and send",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:connector-defaults",
+      "kind": "feature",
+      "label": "Connector type, shape, clearance and smallest pin",
+      "data": {
+       "app": "Connectors tool",
+       "group": "Cut, plates and connectors",
+       "status": "App only"
+      }
+     },
+     {
       "id": "feature:connectors",
       "kind": "feature",
-      "label": "Connectors (plug, dowel)",
+      "label": "Connectors on every seam or the selected ones",
       "data": {
        "app": "Connectors tool",
        "group": "Cut, plates and connectors",
@@ -1343,7 +2657,7 @@
       "kind": "feature",
       "label": "Delete a part's geometry",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
        "group": "Edit parts",
        "status": "App only"
       }
@@ -1353,9 +2667,19 @@
       "kind": "feature",
       "label": "Delete a part, faces join the neighbor",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
        "group": "Edit parts",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:display-color",
+      "kind": "feature",
+      "label": "A part's display color",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "No command line needed"
       }
      },
      {
@@ -1365,7 +2689,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--merged",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -1376,7 +2700,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--painted",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -1387,7 +2711,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--out",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -1398,7 +2722,7 @@
       "data": {
        "app": "Plates view",
        "cli": "--plates",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -1409,7 +2733,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--stl",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -1418,7 +2742,17 @@
       "kind": "feature",
       "label": "Set any part's filament slot",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:fill",
+      "kind": "feature",
+      "label": "Fill a region into a part",
+      "data": {
+       "app": "Split panel, part menu",
        "group": "Edit parts",
        "status": "App only"
       }
@@ -1444,13 +2778,173 @@
       }
      },
      {
+      "id": "feature:frame",
+      "kind": "feature",
+      "label": "Frame the view",
+      "data": {
+       "app": "Toolbar",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
       "id": "feature:heal",
       "kind": "feature",
-      "label": "Heal joint",
+      "label": "Heal joint, with its blend",
       "data": {
        "app": "Transform panel",
        "group": "Move and reshape",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:hide",
+      "kind": "feature",
+      "label": "Hide a part",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-auto",
+      "kind": "feature",
+      "label": "A: auto split",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-color",
+      "kind": "feature",
+      "label": "C: part or filament colors",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-delete",
+      "kind": "feature",
+      "label": "Del: delete the part",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-delete-geometry",
+      "kind": "feature",
+      "label": "Shift+Del: delete the part's geometry",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-enter",
+      "kind": "feature",
+      "label": "Enter: confirm a name, count or AI setting",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-escape",
+      "kind": "feature",
+      "label": "Esc: close, cancel or deselect",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-export",
+      "kind": "feature",
+      "label": "Ctrl+E: export",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-handles",
+      "kind": "feature",
+      "label": "W, E, R, Q: move, rotate and scale handles",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-home",
+      "kind": "feature",
+      "label": "Home: frame the model",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-joint",
+      "kind": "feature",
+      "label": "J: rotate on joint",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-open",
+      "kind": "feature",
+      "label": "Ctrl+O: open a file",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-snap",
+      "kind": "feature",
+      "label": "Shift while dragging: snap",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-tools",
+      "kind": "feature",
+      "label": "V, S, F, B: select, seed, fill and brush tools",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-undo",
+      "kind": "feature",
+      "label": "Ctrl+Z, Ctrl+Y: undo and redo",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
       }
      },
      {
@@ -1469,20 +2963,40 @@
       "kind": "feature",
       "label": "Merge parts",
       "data": {
-       "app": "Parts list",
+       "app": "Parts list, part menu",
        "cli": "--merge",
        "group": "Edit parts",
        "status": "Both"
       }
      },
      {
+      "id": "feature:move-along",
+      "kind": "feature",
+      "label": "Move along free, the plate or the joint",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
       "id": "feature:move-together",
       "kind": "feature",
-      "label": "Move with, Reach and Hold",
+      "label": "Move with another part",
       "data": {
        "app": "Part menu",
        "group": "Move and reshape",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:new-project",
+      "kind": "feature",
+      "label": "When OrcaSlicer opens another project",
+      "data": {
+       "app": "Open menu (in OrcaSlicer)",
+       "group": "Open and save",
+       "status": "No command line needed"
       }
      },
      {
@@ -1507,12 +3021,43 @@
       }
      },
      {
-      "id": "feature:paint",
+      "id": "feature:part-connectors",
       "kind": "feature",
-      "label": "Paint faces into a part (brush, fill)",
+      "label": "One part's connectors: shape, size, depth, clearance",
       "data": {
-       "app": "Split panel",
-       "group": "Edit parts",
+       "app": "Part card",
+       "group": "Cut, plates and connectors",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:plates-view",
+      "kind": "feature",
+      "label": "Model and Plates views",
+      "data": {
+       "app": "View switch",
+       "group": "Cut, plates and connectors",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:print-as",
+      "kind": "feature",
+      "label": "Print as one part, painted or parts",
+      "data": {
+       "app": "Model card",
+       "cli": "--out --painted",
+       "group": "Export and send",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:reach",
+      "kind": "feature",
+      "label": "Reach for and hold between parts",
+      "data": {
+       "app": "Part menu",
+       "group": "Move and reshape",
        "status": "App only"
       }
      },
@@ -1521,7 +3066,7 @@
       "kind": "feature",
       "label": "Rename a part",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
        "cli": "--merge",
        "group": "Edit parts",
        "status": "Both"
@@ -1531,6 +3076,26 @@
       "id": "feature:replace",
       "kind": "feature",
       "label": "Replace a part with another file",
+      "data": {
+       "app": "Part card, part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:replace-fit",
+      "kind": "feature",
+      "label": "Replacement in place, fit and embed",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:replace-joint",
+      "kind": "feature",
+      "label": "Flip, roll or pick the replacement's joint",
       "data": {
        "app": "Part card",
        "group": "Edit parts",
@@ -1543,7 +3108,7 @@
       "label": "JSON report of the parts",
       "data": {
        "cli": "--report",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Command line only"
       }
      },
@@ -1569,13 +3134,43 @@
       }
      },
      {
+      "id": "feature:select",
+      "kind": "feature",
+      "label": "Select a part",
+      "data": {
+       "app": "Part menu, click",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:send-modes",
+      "kind": "feature",
+      "label": "Send to Orca: the pieces on plates, or replace the original",
+      "data": {
+       "app": "Send menu (in OrcaSlicer)",
+       "group": "Export and send",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:send-to-orca",
+      "kind": "feature",
+      "label": "Send to Orca, next to the original",
+      "data": {
+       "app": "Export button (in OrcaSlicer)",
+       "group": "Export and send",
+       "status": "No command line needed"
+      }
+     },
+     {
       "id": "feature:smooth-boundaries",
       "kind": "feature",
       "label": "Smooth boundaries again",
       "data": {
        "app": "Split panel",
-       "group": "Edit parts",
-       "status": "App only"
+       "group": "Split",
+       "status": "No command line needed"
       }
      },
      {
@@ -1587,6 +3182,16 @@
        "cli": "--denoise",
        "group": "Split",
        "status": "Both"
+      }
+     },
+     {
+      "id": "feature:solo",
+      "kind": "feature",
+      "label": "Show only this part, show all",
+      "data": {
+       "app": "Part card, parts list",
+       "group": "Edit parts",
+       "status": "No command line needed"
       }
      },
      {
@@ -1663,12 +3268,32 @@
       }
      },
      {
-      "id": "feature:button:mirrorBtn",
+      "id": "feature:undo",
+      "kind": "feature",
+      "label": "Undo and redo",
+      "data": {
+       "app": "Toolbar",
+       "group": "Move and reshape",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:zoom-part",
+      "kind": "feature",
+      "label": "Zoom to a part",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:control:mirrorBtn",
       "kind": "feature",
       "label": "Mirror part",
       "data": {
        "group": "Not in the catalog yet",
-       "app": "Button mirrorBtn",
+       "app": "button #mirrorBtn",
        "status": "App only"
       }
      }
@@ -1684,9 +3309,50 @@
     "schema": "graph/v0",
     "entities": [
      {
+      "id": "feature:add-part",
+      "kind": "feature",
+      "label": "Add a part from a point",
+      "data": {
+       "app": "Parts list",
+       "cli": "--seeds",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:add-part-crease",
+      "kind": "feature",
+      "label": "Crease for one added part",
+      "data": {
+       "app": "Add part card",
+       "group": "Split",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:ai-hint",
+      "kind": "feature",
+      "label": "Hint for AI naming",
+      "data": {
+       "app": "AI card",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
       "id": "feature:ai-names",
       "kind": "feature",
       "label": "Name parts with AI",
+      "data": {
+       "app": "AI card",
+       "group": "Check and name",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:ai-settings",
+      "kind": "feature",
+      "label": "AI provider, base URL and model",
       "data": {
        "app": "AI card",
        "group": "Check and name",
@@ -1704,6 +3370,17 @@
       }
      },
      {
+      "id": "feature:auto-count",
+      "kind": "feature",
+      "label": "Auto split part count",
+      "data": {
+       "app": "Split panel",
+       "cli": "--auto",
+       "group": "Split",
+       "status": "Both"
+      }
+     },
+     {
       "id": "feature:auto-split",
       "kind": "feature",
       "label": "Auto split",
@@ -1712,6 +3389,37 @@
        "cli": "--auto",
        "group": "Split",
        "status": "Both"
+      }
+     },
+     {
+      "id": "feature:auto-stretch",
+      "kind": "feature",
+      "label": "Auto stretch, with a gap",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:bed-size",
+      "kind": "feature",
+      "label": "Bed size",
+      "data": {
+       "app": "Bed size bar",
+       "cli": "--fit-plate",
+       "group": "Cut, plates and connectors",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:brush",
+      "kind": "feature",
+      "label": "Brush faces into a part",
+      "data": {
+       "app": "Split panel",
+       "group": "Edit parts",
+       "status": "App only"
       }
      },
      {
@@ -1735,9 +3443,29 @@
       }
      },
      {
+      "id": "feature:color-mode",
+      "kind": "feature",
+      "label": "Part colors or filament colors",
+      "data": {
+       "app": "Toolbar",
+       "group": "Export and send",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:connector-defaults",
+      "kind": "feature",
+      "label": "Connector type, shape, clearance and smallest pin",
+      "data": {
+       "app": "Connectors tool",
+       "group": "Cut, plates and connectors",
+       "status": "App only"
+      }
+     },
+     {
       "id": "feature:connectors",
       "kind": "feature",
-      "label": "Connectors (plug, dowel)",
+      "label": "Connectors on every seam or the selected ones",
       "data": {
        "app": "Connectors tool",
        "group": "Cut, plates and connectors",
@@ -1771,7 +3499,7 @@
       "kind": "feature",
       "label": "Delete a part's geometry",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
        "group": "Edit parts",
        "status": "App only"
       }
@@ -1781,9 +3509,19 @@
       "kind": "feature",
       "label": "Delete a part, faces join the neighbor",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
        "group": "Edit parts",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:display-color",
+      "kind": "feature",
+      "label": "A part's display color",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "No command line needed"
       }
      },
      {
@@ -1793,7 +3531,7 @@
       "data": {
        "app": "Home screen",
        "group": "Open and save",
-       "status": "App only"
+       "status": "No command line needed"
       }
      },
      {
@@ -1803,7 +3541,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--merged",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -1814,7 +3552,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--painted",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -1825,7 +3563,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--out",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -1836,7 +3574,7 @@
       "data": {
        "app": "Plates view",
        "cli": "--plates",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -1847,7 +3585,7 @@
       "data": {
        "app": "Export menu",
        "cli": "--stl",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Both"
       }
      },
@@ -1856,7 +3594,17 @@
       "kind": "feature",
       "label": "Set any part's filament slot",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:fill",
+      "kind": "feature",
+      "label": "Fill a region into a part",
+      "data": {
+       "app": "Split panel, part menu",
        "group": "Edit parts",
        "status": "App only"
       }
@@ -1882,13 +3630,173 @@
       }
      },
      {
+      "id": "feature:frame",
+      "kind": "feature",
+      "label": "Frame the view",
+      "data": {
+       "app": "Toolbar",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
       "id": "feature:heal",
       "kind": "feature",
-      "label": "Heal joint",
+      "label": "Heal joint, with its blend",
       "data": {
        "app": "Transform panel",
        "group": "Move and reshape",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:hide",
+      "kind": "feature",
+      "label": "Hide a part",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-auto",
+      "kind": "feature",
+      "label": "A: auto split",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-color",
+      "kind": "feature",
+      "label": "C: part or filament colors",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-delete",
+      "kind": "feature",
+      "label": "Del: delete the part",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-delete-geometry",
+      "kind": "feature",
+      "label": "Shift+Del: delete the part's geometry",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-enter",
+      "kind": "feature",
+      "label": "Enter: confirm a name, count or AI setting",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-escape",
+      "kind": "feature",
+      "label": "Esc: close, cancel or deselect",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-export",
+      "kind": "feature",
+      "label": "Ctrl+E: export",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-handles",
+      "kind": "feature",
+      "label": "W, E, R, Q: move, rotate and scale handles",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-home",
+      "kind": "feature",
+      "label": "Home: frame the model",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-joint",
+      "kind": "feature",
+      "label": "J: rotate on joint",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-open",
+      "kind": "feature",
+      "label": "Ctrl+O: open a file",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-snap",
+      "kind": "feature",
+      "label": "Shift while dragging: snap",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-tools",
+      "kind": "feature",
+      "label": "V, S, F, B: select, seed, fill and brush tools",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:key-undo",
+      "kind": "feature",
+      "label": "Ctrl+Z, Ctrl+Y: undo and redo",
+      "data": {
+       "app": "Keyboard",
+       "group": "Keyboard shortcuts",
+       "status": "No command line needed"
       }
      },
      {
@@ -1907,20 +3815,40 @@
       "kind": "feature",
       "label": "Merge parts",
       "data": {
-       "app": "Parts list",
+       "app": "Parts list, part menu",
        "cli": "--merge",
        "group": "Edit parts",
        "status": "Both"
       }
      },
      {
+      "id": "feature:move-along",
+      "kind": "feature",
+      "label": "Move along free, the plate or the joint",
+      "data": {
+       "app": "Transform panel",
+       "group": "Move and reshape",
+       "status": "App only"
+      }
+     },
+     {
       "id": "feature:move-together",
       "kind": "feature",
-      "label": "Move with, Reach and Hold",
+      "label": "Move with another part",
       "data": {
        "app": "Part menu",
        "group": "Move and reshape",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:new-project",
+      "kind": "feature",
+      "label": "When OrcaSlicer opens another project",
+      "data": {
+       "app": "Open menu (in OrcaSlicer)",
+       "group": "Open and save",
+       "status": "No command line needed"
       }
      },
      {
@@ -1945,12 +3873,43 @@
       }
      },
      {
-      "id": "feature:paint",
+      "id": "feature:part-connectors",
       "kind": "feature",
-      "label": "Paint faces into a part (brush, fill)",
+      "label": "One part's connectors: shape, size, depth, clearance",
       "data": {
-       "app": "Split panel",
-       "group": "Edit parts",
+       "app": "Part card",
+       "group": "Cut, plates and connectors",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:plates-view",
+      "kind": "feature",
+      "label": "Model and Plates views",
+      "data": {
+       "app": "View switch",
+       "group": "Cut, plates and connectors",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:print-as",
+      "kind": "feature",
+      "label": "Print as one part, painted or parts",
+      "data": {
+       "app": "Model card",
+       "cli": "--out --painted",
+       "group": "Export and send",
+       "status": "Both"
+      }
+     },
+     {
+      "id": "feature:reach",
+      "kind": "feature",
+      "label": "Reach for and hold between parts",
+      "data": {
+       "app": "Part menu",
+       "group": "Move and reshape",
        "status": "App only"
       }
      },
@@ -1959,7 +3918,7 @@
       "kind": "feature",
       "label": "Rename a part",
       "data": {
-       "app": "Part card",
+       "app": "Part card, part menu",
        "cli": "--merge",
        "group": "Edit parts",
        "status": "Both"
@@ -1969,6 +3928,26 @@
       "id": "feature:replace",
       "kind": "feature",
       "label": "Replace a part with another file",
+      "data": {
+       "app": "Part card, part menu",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:replace-fit",
+      "kind": "feature",
+      "label": "Replacement in place, fit and embed",
+      "data": {
+       "app": "Part card",
+       "group": "Edit parts",
+       "status": "App only"
+      }
+     },
+     {
+      "id": "feature:replace-joint",
+      "kind": "feature",
+      "label": "Flip, roll or pick the replacement's joint",
       "data": {
        "app": "Part card",
        "group": "Edit parts",
@@ -1981,7 +3960,7 @@
       "label": "JSON report of the parts",
       "data": {
        "cli": "--report",
-       "group": "Export",
+       "group": "Export and send",
        "status": "Command line only"
       }
      },
@@ -2007,13 +3986,43 @@
       }
      },
      {
+      "id": "feature:select",
+      "kind": "feature",
+      "label": "Select a part",
+      "data": {
+       "app": "Part menu, click",
+       "group": "Edit parts",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:send-modes",
+      "kind": "feature",
+      "label": "Send to Orca: the pieces on plates, or replace the original",
+      "data": {
+       "app": "Send menu (in OrcaSlicer)",
+       "group": "Export and send",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:send-to-orca",
+      "kind": "feature",
+      "label": "Send to Orca, next to the original",
+      "data": {
+       "app": "Export button (in OrcaSlicer)",
+       "group": "Export and send",
+       "status": "No command line needed"
+      }
+     },
+     {
       "id": "feature:smooth-boundaries",
       "kind": "feature",
       "label": "Smooth boundaries again",
       "data": {
        "app": "Split panel",
-       "group": "Edit parts",
-       "status": "App only"
+       "group": "Split",
+       "status": "No command line needed"
       }
      },
      {
@@ -2025,6 +4034,16 @@
        "cli": "--denoise",
        "group": "Split",
        "status": "Both"
+      }
+     },
+     {
+      "id": "feature:solo",
+      "kind": "feature",
+      "label": "Show only this part, show all",
+      "data": {
+       "app": "Part card, parts list",
+       "group": "Edit parts",
+       "status": "No command line needed"
       }
      },
      {
@@ -2098,6 +4117,26 @@
        "app": "Transform panel",
        "group": "Move and reshape",
        "status": "App only"
+      }
+     },
+     {
+      "id": "feature:undo",
+      "kind": "feature",
+      "label": "Undo and redo",
+      "data": {
+       "app": "Toolbar",
+       "group": "Move and reshape",
+       "status": "No command line needed"
+      }
+     },
+     {
+      "id": "feature:zoom-part",
+      "kind": "feature",
+      "label": "Zoom to a part",
+      "data": {
+       "app": "Part menu",
+       "group": "Edit parts",
+       "status": "No command line needed"
       }
      }
     ],

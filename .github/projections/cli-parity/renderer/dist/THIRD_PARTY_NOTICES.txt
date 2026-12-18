@@ -1,4 +1,4 @@
-Third-party software in the App and command line parity renderer bundle (cli-parity/index.html).
+Third-party software in the Feature and example tables renderer bundle (cli-parity/index.html).
 
 ===== Projector Sans and Projector Mono (modified Mona Sans and Monaspace Neon) 4bc6ba8b+f31794b6 (OFL-1.1) =====
 --- LICENSE-Projector-Mono.txt ---

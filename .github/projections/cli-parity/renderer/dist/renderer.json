@@ -2,7 +2,7 @@
   "format": "projections.renderer",
   "version": 0,
   "name": "cli-parity",
-  "title": "App and command line parity",
+  "title": "Feature and example tables",
   "handles": [],
   "comparisonModes": [
     "diff",
