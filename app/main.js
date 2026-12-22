@@ -3985,7 +3985,9 @@ const cutPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBas
 cutPlane.renderOrder = 5; cutPlane.visible = false; scene.add(cutPlane);
 const cutOpen = () => gzOn && gzMode === "cut" && !$("cutPanel").hidden;
 function syncCut() {
-  const i = S.active, on = cutOpen() && i > 0 && !!S.parts[i];
+  const p = S.parts[S.active], replaced = !!p?.rep;
+  const i = S.active, on = cutOpen() && i > 0 && !!p && !replaced;
+  $("cutHint").textContent = replaced ? "Remove the replacement before cutting this part." : "Click the part to cut.";
   $("cutHint").hidden = on; $("cutRows").hidden = !on; $("cutGo").disabled = !on;
   cutPlane.visible = on;
   if (!on) { render(); return; }
@@ -4022,6 +4024,7 @@ function cutPart(i, ax, t) {
   const before = snapshot(), name = S.parts[i].name;
   const k = core.checkedCut(S, i, pl);
   if (k === -1) { status(`The plane misses ${name}. Move it across the part.`); return; }
+  if (k === -4) { status("Remove the replacement before cutting this part."); return; }
   if (k === -3) { status(`A piece would be thinner than ${core.MIN_CUT} mm. Move the plane further into ${name}.`); return; }
   if (k < 0) { status(`This cut can't leave both pieces of ${name} solid here. It runs where a seam or an earlier cut meets it. Move it, or cut across another axis.`); return; }
   setMesh(S.pos, S.tri, S.G);
@@ -4067,10 +4070,13 @@ function buildPieces() {
 let packCache = { key: "" };
 // The pieces packed on plates: { pieces, plates: [[{ k, R, t }]], left: [piece indexes that fit no plate] }.
 function packed() {
-  const key = `${S.nF}|${fullHash()}|${bedW}|${JSON.stringify(S.conns)}|${S.parts.map((p) => JSON.stringify(p.xf || 0) + p.filament + p.name + hasRep(p)).join()}`;
-  if (packCache.key !== key) {
+  const key = JSON.stringify([fullHash(), bedW, S.conns, S.parts.map((p) => ({
+    name: p.name, color: p.color, filament: p.filament, visible: p.visible, xf: p.xf,
+    rep: hasRep(p) ? p.rep : null, solid: p.solid, anchor: p.anchor, fill: p.fill, trim: p.trim,
+  }))]);
+  if (packCache.geometry !== S.G || packCache.key !== key) {
     const pieces = buildPieces(), r = core.packPlates(pieces.map((p) => ({ v: p.soup, filament: p.filament })), theBed());
-    packCache = { key, pieces, ...r };
+    packCache = { geometry: S.G, key, pieces, ...r };
   }
   return packCache;
 }
@@ -4088,16 +4094,16 @@ function setView(v) {
   if (!on && viewCam) { camera.position.copy(viewCam.p); controls.target.copy(viewCam.t); viewCam = null; controls.update(); render(); }
 }
 for (const b of $("viewSw").querySelectorAll("button")) b.onclick = () => later(() => setView(b.dataset.v));
-let platesKey = "";
+let drawnPacking = null;
 function drawPlates(fresh = false) {
-  const key = platesView ? packed().key : "";
-  if (key && key === platesKey && platesGroup && !fresh) return;
+  const packing = platesView ? packed() : null;
+  if (packing && packing === drawnPacking && platesGroup && !fresh) return;
   if (platesGroup) { scene.remove(platesGroup); platesGroup.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); platesGroup = null; }
-  platesKey = key;
+  drawnPacking = packing;
   scene.traverse((o) => { if (o.isLight) o.layers.enable(1); });
   camera.layers.set(platesView ? 1 : 0);
   if (!platesView) { render(); return; }
-  const P = packed(), bed = theBed(), n = P.plates.length, g = new THREE.Group(), box = [Infinity, Infinity, 0, -Infinity, -Infinity, 40];
+  const P = packing, bed = theBed(), n = P.plates.length, g = new THREE.Group(), box = [Infinity, Infinity, 0, -Infinity, -Infinity, 40];
   let top = 0;
   P.plates.forEach((pl, k) => {
     const [ox, oy] = core.plateOrigin(k, n, bed);

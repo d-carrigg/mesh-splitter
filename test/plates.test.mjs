@@ -67,6 +67,35 @@ test("Split to fit cuts a model too big for the bed into pieces that each fit", 
   }
 });
 
+test("Split to fit uses the printed dimensions of a scaled part", () => {
+  const pos = new Float32Array([0, 0, 0, 20, 0, 0, 20, 20, 0, 0, 20, 0, 0, 0, 20, 20, 0, 20, 20, 20, 20, 0, 20, 20]);
+  const tri = new Uint32Array([0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7]);
+  const S = core.newSplit("Cube", { pos, tri, source: { type: "stl" } });
+  S.labels.fill(1);
+  S.parts.push(core.newPart(S, { name: "Cube" }));
+  const matrix = (x, y, z) => [30 - y, 20 * x, z];
+  assert.equal(partFits(S, 1, X1_BED, matrix), false);
+  const { cuts, left } = splitToFit(S, X1_BED, { matrix: () => matrix });
+  assert.equal(cuts.length, 1);
+  assert.deepEqual(left, []);
+  assert.ok(partFits(S, 1, X1_BED, matrix));
+  assert.ok(partFits(S, 2, X1_BED, matrix));
+});
+
+test("manual and automatic cuts leave a replaced part's source geometry intact", () => {
+  const S = load(4), b = S.G.bbox;
+  const plane = { n: [0, 0, 1], d: (b[2] + b[5]) / 2 };
+  const original = S.tri.slice(), labels = S.labels.slice();
+  S.parts[1].rep = { id: "replacement" };
+  assert.equal(partFits(S, 1), false);
+  assert.equal(core.checkedCut(S, 1, plane), -4);
+  assert.deepEqual(splitToFit(S).cuts, []);
+  assert.equal(S.parts.length, 2);
+  assert.deepEqual(S.parts[1].rep, { id: "replacement" });
+  assert.deepEqual(S.tri, original);
+  assert.deepEqual(S.labels, labels);
+});
+
 test("a cut piece lies on its cut face", () => {
   const S = load(1), b = S.G.bbox, mid = (b[2] + b[5]) / 2;
   planeCut(S, 1, { n: [0, 0, 1], d: mid });

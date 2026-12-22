@@ -351,6 +351,32 @@ if (!errors.length && !(painted?.parts === 1 && painted.filaments_added > 0)) er
 // The page's own multi-part 3MF saves where the Save dialog says (CI checks it with verify_3mf.py)
 await page.click("#expBtn"); await page.click("#expParts");
 await wait(() => saved);
+// Packing must rebuild when a replacement changes, even when its transform and the part labels are unchanged.
+const repack = await page.evaluate(() => {
+  const { S, REPS } = app, i = 1, p = S.parts[i];
+  const source = app.partSoup(i, true);
+  const a = Float32Array.from(source), b = Float32Array.from(source, (value, k) => k % 3 === 2 ? value * 1.25 : value);
+  REPS.set("packing-a", { pos: a });
+  REPS.set("packing-b", { pos: b });
+  p.rep = { id: "packing-a", inPlace: true };
+  app.afterEdit();
+  const first = app.packed();
+  p.rep.id = "packing-b";
+  app.afterEdit();
+  const second = app.packed();
+  const volume = (packing) => packing.plates.flat().filter((piece) => packing.pieces[piece.k].name === p.name)
+    .reduce((total, piece) => {
+      const v = piece.v;
+      for (let k = 0; k < v.length; k += 9) {
+        total += (v[k] * (v[k + 4] * v[k + 8] - v[k + 5] * v[k + 7])
+          + v[k + 1] * (v[k + 5] * v[k + 6] - v[k + 3] * v[k + 8])
+          + v[k + 2] * (v[k + 3] * v[k + 7] - v[k + 4] * v[k + 6])) / 6;
+      }
+      return total;
+    }, 0);
+  return { before: volume(first), after: volume(second) };
+});
+if (!repack.before || Math.abs(repack.after / repack.before - 1.25) > 0.001) errors.push("replacement repacking: " + JSON.stringify(repack));
 await browser.close();
 host.stdin.end();
 if (errors.length || !saved) { console.error("FAILED:", errors.join(" | ") || "nothing saved"); process.exit(1); }
