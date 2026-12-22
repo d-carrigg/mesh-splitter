@@ -98,6 +98,7 @@ export function planeCut(S, i, pl, opts = {}) {
 // ring or a frame cut both ways, a piece with cut faces all round) is undone, and -2 returned. Else as planeCut.
 export const MIN_CUT = 1; // mm
 export function checkedCut(S, i, pl, opts = {}) {
+  if (S.parts[i]?.rep) return -4; // the source triangles do not describe the replacement
   {
     const p = partPoints(S, i, null); let a = Infinity, b = -Infinity;
     for (let k = 0; k < p.length; k += 3) { const x = pl.n[0] * p[k] + pl.n[1] * p[k+1] + pl.n[2] * p[k+2] - pl.d; a = Math.min(a, x); b = Math.max(b, x); }
@@ -535,7 +536,11 @@ export function splitToFit(S, bed = X1_BED, opts = {}) {
   const cuts = [], left = [], M = opts.matrix || (() => null);
   const reach = Math.max(bed.w, bed.d, bed.h) - 2 * edgeOf(bed);
   const todo = [];
-  for (let i = 1; i < S.parts.length; i++) if (!partFits(S, i, bed, M(i)) || wontLay(S, i, bed, M(i))) todo.push({ i, base: S.parts[i].name, pieces: [i] });
+  for (let i = 1; i < S.parts.length; i++) {
+    if (!S.parts[i].rep && (!partFits(S, i, bed, M(i)) || wontLay(S, i, bed, M(i)))) {
+      todo.push({ i, base: S.parts[i].name, pieces: [i] });
+    }
+  }
   for (const job of todo) {
     // cut until every piece fits: a piece still too big (in another direction too) is cut again
     const queue = [job.i]; let guard = 0; // a piece popped that fits costs a turn too
@@ -566,18 +571,26 @@ function bestCuts(S, i, bed, reach, M, more = false) {
   const v = partPoints(S, i, null); if (!v.length) return [];
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (let k = 0; k < v.length; k += 3) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], v[k+c]); hi[c] = Math.max(hi[c], v[k+c]); }
-  const axes = [0, 1, 2].sort((a, b) => (hi[b] - lo[b]) - (hi[a] - lo[a])), sv = seamVerts(S, i), [W, D] = room(bed);
+  // Each candidate plane is in mesh coordinates, but the bed and minimum piece size are in print coordinates.
+  const origin = M?.(0, 0, 0), scales = [0, 1, 2].map((ax) => {
+    if (!M) return 1;
+    const p = M(+(ax === 0), +(ax === 1), +(ax === 2));
+    return Math.hypot(p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]);
+  });
+  const spans = scales.map((s, ax) => (hi[ax] - lo[ax]) * s);
+  const axes = [0, 1, 2].sort((a, b) => spans[b] - spans[a]), sv = seamVerts(S, i), [W, D] = room(bed);
   const under = (ax, t) => { const p = []; for (let k = 0; k < v.length; k += 3) if (v[k+ax] <= t) p.push(...(M ? M(v[k], v[k+1], v[k+2]) : [v[k], v[k+1], v[k+2]])); return p; };
   const plans = axes.map((ax) => {
-    const L = hi[ax] - lo[ax]; if (L < 2 * MIN_PIECE) return [];
-    const pieces = Math.max(2, Math.ceil(L / reach)), n = [0, 0, 0]; n[ax] = 1;
+    if (spans[ax] < 2 * MIN_PIECE) return [];
+    const L = hi[ax] - lo[ax], minPiece = MIN_PIECE / scales[ax], localReach = reach / scales[ax];
+    const pieces = Math.max(2, Math.ceil(spans[ax] / reach)), n = [0, 0, 0]; n[ax] = 1;
     // the first cut leaves at most (pieces - 1) x reach for the rest, and no piece thinner than MIN_PIECE. more: the
     // planes past that, which leave one piece more, for when none of those can be cut
-    const t0 = Math.max(lo[ax] + MIN_PIECE, hi[ax] - (pieces - 1) * reach), t1 = Math.min(hi[ax] - MIN_PIECE, lo[ax] + reach);
+    const t0 = Math.max(lo[ax] + minPiece, hi[ax] - (pieces - 1) * localReach), t1 = Math.min(hi[ax] - minPiece, lo[ax] + localReach);
     if (t1 < t0) return [];
-    const w0 = Math.max(lo[ax] + MIN_PIECE, hi[ax] - pieces * reach), cand = [], ts = [];
-    if (!more) for (let t = t0, step = Math.max(1, (t1 - t0) / 80); t <= t1 + 1e-9; t += step) ts.push(t);
-    else for (let t = t0 - 5, step = Math.max(5, (t0 - w0) / 40); t >= w0 - 1e-9; t -= step) ts.push(t);
+    const w0 = Math.max(lo[ax] + minPiece, hi[ax] - pieces * localReach), cand = [], ts = [];
+    if (!more) for (let t = t0, step = Math.max(1 / scales[ax], (t1 - t0) / 80); t <= t1 + 1e-9; t += step) ts.push(t);
+    else for (let t = t0 - 5 / scales[ax], step = Math.max(5 / scales[ax], (t0 - w0) / 40); t >= w0 - 1e-9; t -= step) ts.push(t);
     for (const t of ts) {
       const loops = section(S, i, { n, d: t });
       if (!loops.length) { cand.push({ t, len: 0, cross: false }); continue; } // between shells: a cut with no face at all
@@ -598,9 +611,8 @@ function bestCuts(S, i, bed, reach, M, more = false) {
   const out = [], plane = (c) => ({ plane: { n: c.n, d: c.t }, axis: c.ax });
   for (const cs of plans) for (const c of cs) if (out.length < 6 && TURNS.some((R) => fitsIn(footprint(under(c.ax, c.t), R, (f) => fitsIn(f, bed)), bed))) out.push(plane(c));
   for (const cs of plans) for (const c of cs) {
-    if (out.length >= 12 || hi[c.ax] - lo[c.ax] <= Math.min(W, D)) continue;
-    const p = under(c.ax, c.t); let a = Infinity, b = -Infinity; for (let k = c.ax; k < p.length; k += 3) { a = Math.min(a, p[k]); b = Math.max(b, p[k]); }
-    if (b - a <= Math.min(W, D)) out.push(plane(c));
+    if (out.length >= 12 || spans[c.ax] <= Math.min(W, D)) continue;
+    if ((c.t - lo[c.ax]) * scales[c.ax] <= Math.min(W, D)) out.push(plane(c));
   }
   return out;
 }

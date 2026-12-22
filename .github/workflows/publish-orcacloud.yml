@@ -82,4 +82,4 @@ jobs:
             jq -c '.error // .' response.json >&2 || true
             exit 1
           fi
-          jq -c --arg status "$status" '{status: $status, version, level: .security.level}' response.json
+          jq -c --arg status "$status" '{status: $status, version}' response.json
