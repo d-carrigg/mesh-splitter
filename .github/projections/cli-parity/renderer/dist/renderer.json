@@ -1,0 +1,13 @@
+{
+  "format": "projections.renderer",
+  "version": 0,
+  "name": "cli-parity",
+  "title": "Feature and example tables",
+  "handles": [],
+  "comparisonModes": [
+    "diff",
+    "side-by-side",
+    "animated",
+    "swipe"
+  ]
+}
