@@ -377,6 +377,20 @@ const repack = await page.evaluate(() => {
   return { before: volume(first), after: volume(second) };
 });
 if (!repack.before || Math.abs(repack.after / repack.before - 1.25) > 0.001) errors.push("replacement repacking: " + JSON.stringify(repack));
+// An edit in Plates view redraws the plates, reports what it did, and is undone from there (the robot, on a 60 mm bed).
+await page.setInputFiles("#fileIn", path.join(here, "..", "examples", "robot", "robot.stl"));
+await page.waitForFunction(() => /robot/.test(document.getElementById("fileName").textContent) && app.S.parts.length > 5, null, { timeout: 60000 });
+await page.evaluate(() => { const bed = document.getElementById("bedSize"); bed.value = 60; bed.dispatchEvent(new Event("change")); app.splitFit(); });
+const inPlates = () => page.evaluate(() => ({ plates: document.body.classList.contains("platesView"), parts: app.S.parts.length,
+  status: document.getElementById("status").textContent }));
+const pv0 = await inPlates(), pvErrors = errors.length;
+await page.click("#partsBody > *:nth-child(2)"); await page.keyboard.press("Delete"); await page.waitForTimeout(500);
+const pv1 = await inPlates();
+await page.keyboard.press("Control+z"); await page.waitForTimeout(500);
+const pv2 = await inPlates();
+console.log("plates view edit:", JSON.stringify([pv0, pv1, pv2]));
+if (errors.length > pvErrors || !pv0.plates || !pv1.plates || pv1.parts !== pv0.parts - 1 || !/^Deleted /.test(pv1.status) ||
+  pv2.parts !== pv0.parts || pv2.status !== "Undone") errors.push("editing in Plates view: " + JSON.stringify([pv0, pv1, pv2]));
 await browser.close();
 host.stdin.end();
 if (errors.length || !saved) { console.error("FAILED:", errors.join(" | ") || "nothing saved"); process.exit(1); }
