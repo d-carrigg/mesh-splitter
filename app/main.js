@@ -496,7 +496,7 @@ function applyXf() {
 // After a transform, parts that weren't touching in the original model but now pass through each other (a broom
 // stick through the stone's handle) are listed on the part card, in the status bar and in Check. Parts that share a
 // cut are skipped: they always touch at the cut (heal joint handles those).
-let hits = [], hitTimer = 0, nbCache = { key: null, set: null };
+let hits = [], hitsFor = 0, hitTimer = 0, nbCache = { key: null, set: null };
 function neighborPairs() {
   const key = `${S.nF}|${fullHash()}|${JSON.stringify(S.parts.map((p) => p.solid || 0))}`;
   if (nbCache.key === key) return nbCache.set;
@@ -541,9 +541,11 @@ function findHits(opts = {}) {
 const hitText = (h) => `${S.parts[h[0]].name} goes through ${S.parts[h[1]].name}`;
 function scheduleHits() {
   clearTimeout(hitTimer);
+  if (hitsFor !== S.parts.length) hits = []; // a part was added or deleted: the pairs hold part numbers from before
   hitTimer = setTimeout(() => {
     try { const k = autoKey(); if (k && k !== lastAutoKey) { solveAutoStretch(); lastAutoKey = autoKey(); applyXf(); syncReps(); drawSeeds(); refreshUI(); autosave(); return; } } catch (e) { console.warn("auto stretch failed", e); }
     try { hits = findHits(); } catch (e) { console.warn("collision check failed", e); hits = []; }
+    hitsFor = S.parts.length;
     renderHitRow(S.active);
     if (hits.length) status(`${$("status").textContent.replace(/ · ⚠.*$/, "")} · ⚠ ${hits.map(hitText).join("; ")}`);
   }, 250);
