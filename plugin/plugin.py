@@ -569,7 +569,8 @@ class MeshSplitterPage(orca.pages.PagesPluginCapabilityBase):
         return page_html()
 
     def get_icon(self):
-        return "menu_split_parts"  # name of an OrcaSlicer resources/images icon
+        # OrcaSlicer takes the absolute path of an .svg and draws it 20 px high
+        return os.path.join(os.path.dirname(os.path.abspath(__file__)), "tab-icon.svg")
 
     def on_message(self, data):
         storage_dir()  # remember the plugin's data folder while a plugin callback is running

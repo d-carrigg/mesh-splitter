@@ -389,6 +389,7 @@ class BuildTests(unittest.TestCase):
             info = "mesh_splitter_any-9.9.9.dist-info/"
             self.assertEqual(sorted(z.namelist()), sorted([
                 "mesh_splitter_any/__init__.py", "mesh_splitter_any/page.html", "mesh_splitter_any/native.py",
+                "mesh_splitter_any/tab-icon.svg",
                 "mesh_splitter_any/handoff.py", "mesh_splitter_any/project3mf.py", "mesh_splitter_any/savedialog.py",
                 *[f"mesh_splitter_any/examples/{n}.{x}" for n in __import__("build").EXAMPLES for x in ("msx", "png")],
                 info + "METADATA", info + "WHEEL", info + "top_level.txt", info + "RECORD", info + "LICENSE"]))
@@ -417,6 +418,7 @@ class BuildTests(unittest.TestCase):
             finally:
                 sys.path.remove(d)
             self.assertTrue(mod.project3mf.__file__.startswith(d))
+            self.assertEqual(Path(mod.MeshSplitterPage().get_icon()), Path(d) / "mesh_splitter_any" / "tab-icon.svg")
             html = mod.page_html()
             self.assertNotIn("cdn.jsdelivr.net", html)
             self.assertNotIn('type="importmap"', html)
