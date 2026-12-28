@@ -4132,7 +4132,7 @@ function drawPlates(fresh = false) {
   });
   g.traverse((o) => o.layers.set(1));
   platesGroup = g; scene.add(g);
-  if (fresh || !platesKey) { // from the front, looking down on the plates
+  if (fresh) { // from the front, looking down on the plates
     // the plates and the tallest piece standing on them, in a wide or a narrow view
     const c = new V3((box[0] + box[3]) / 2, (box[1] + box[4]) / 2, top / 2), d = Math.hypot(box[3] - box[0], box[4] - box[1], top);
     const vf = (camera.fov * Math.PI) / 360, hf = Math.atan(Math.tan(vf) * camera.aspect);
