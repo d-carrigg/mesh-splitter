@@ -283,6 +283,20 @@ const cl = await page.evaluate(() => {
 });
 console.log("carry:", JSON.stringify(cl));
 if (cl.click || !cl.carried || !cl.moved || cl.undo !== 1 || cl.after) errors.push("carry past the joint failed: " + JSON.stringify(cl));
+// Deleting a part while two others show "Goes through" (the head, moved into the cap cut off the body; the body deleted).
+const gt = await page.evaluate(async () => {
+  const { S } = app, wait = () => new Promise((r) => setTimeout(r, 500)), out = { parts: S.parts.length - 1 };
+  const xf = S.parts[2].xf && JSON.stringify(S.parts[2].xf);
+  app.ensureXf(2).t[2] -= 1; app.afterEdit(); await wait();
+  out.hits = app.findHits();
+  try { app.deletePart(1); } catch (e) { out.err = e.message; }
+  out.status = document.getElementById("status").textContent; await wait();
+  app.undo(); if (xf) S.parts[2].xf = JSON.parse(xf); else delete S.parts[2].xf;
+  app.afterEdit(); out.after = S.parts.length - 1;
+  return out;
+});
+console.log("delete with goes through:", JSON.stringify(gt));
+if (!gt.hits.some((h) => h.join() === "2,3") || gt.err || !/^Deleted /.test(gt.status) || gt.after !== gt.parts) errors.push("delete with goes through failed: " + JSON.stringify(gt));
 await page.evaluate(() => app.setGizmoJoint(false));
 if (shot) await page.screenshot({ path: shot });
 // AI part naming from inside OrcaSlicer: set up a local OpenAI-compatible server (no key), as with LM Studio,
