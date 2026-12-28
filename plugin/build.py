@@ -9,8 +9,8 @@ name and key and its page does not say "Official build"; only the official repo'
 mesh_splitter_any, so existing installs keep updating.
 
 The wheel holds the package mesh_splitter_any/ (__init__.py = plugin.py with llm_providers inlined, handoff.py,
-project3mf.py and savedialog.py for Send to Orca and file exports, page.html = the bundled page, examples/*.msx = the
-home screen's example models, compacted from examples/, and examples/*.png their pictures) and its .dist-info. Code and the page are plain text, so a
+project3mf.py and savedialog.py for Send to Orca and file exports, page.html = the bundled page, tab-icon.svg = the
+tab's icon, examples/*.msx = the home screen's example models, compacted from examples/, and examples/*.png their pictures) and its .dist-info. Code and the page are plain text, so a
 reviewer can read them as shipped. OrcaSlicer
 installs .whl plugins (Plugins > Install local plugin) and imports the package named in top_level.txt.
 The file name has no version so the local plugin key, and with it the plugin's saved settings, stay the same
@@ -230,6 +230,7 @@ def write_wheel(out, src, page, version, package):
         **{f"{package}/{m}.py": SUBMODULE_RE.sub(r"from . import \1  # noqa: E402", (HERE / f"{m}.py").read_text(encoding="utf-8"))
            for m in SUBMODULES},
         f"{package}/page.html": page,
+        f"{package}/tab-icon.svg": (HERE / "tab-icon.svg").read_text(encoding="utf-8"),
         info + "METADATA": "Metadata-Version: 2.1\n"
                            f"Name: {package}\nVersion: {version}\n"
                            f"Summary: {header_field(header, 'description')}\nAuthor: {header_field(header, 'author')}\n"

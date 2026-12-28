@@ -10,8 +10,8 @@ with the permissions it asks for at load already granted (read from its register
 real_orca_probe.py. OrcaSlicer opens MESH.stl and SPLIT.3mf from its command line; the probe drives the
 plugin's Bridge with the real `orca` bindings and reports back.
 
-Fails unless OrcaSlicer logs a successful load of the plugin, the probe gets the right mesh back from
-the plugin, OrcaSlicer imported SPLIT.3mf as one object with one part per split part, the plugin reads that
+Fails unless OrcaSlicer logs a successful load of the plugin and could load its tab icon, the probe
+gets the right mesh back from the plugin, OrcaSlicer imported SPLIT.3mf as one object with one part per split part, the plugin reads that
 object with its parts (names and face counts, so the page keeps them), and AI part naming
 reached a local mock OpenAI-compatible server and got names back.
 Logs, the probe's report and a screenshot go to --out.
@@ -136,6 +136,7 @@ def main():
     if f"[load_plugin_impl] SUCCESS plugin={plugin_key}" not in debug:
         problems.append("OrcaSlicer did not log a successful load of the plugin")
     problems += [line.strip() for line in debug.splitlines() if f"FAIL plugin={plugin_key}" in line]
+    problems += [line.strip() for line in debug.splitlines() if f"Failed to load icon for plugin {plugin_key}" in line]
     if not report.exists():
         problems.append(f"the probe wrote no report within {a.timeout} s (OrcaSlicer exit code {proc.returncode})")
     else:
