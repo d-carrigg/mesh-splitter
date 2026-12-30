@@ -41,6 +41,7 @@ Files: the plugin asks for no folder at load. It writes its own folder, and a fi
 Save dialog (savedialog.py), which OrcaSlicer asks to allow the first time.
 """
 import base64
+import html
 import json
 import os
 import re
@@ -63,12 +64,27 @@ from llm_providers import abort as llm_abort, call as llm_call, check as llm_che
 CHUNK = 512 * 1024
 
 
+def host_language():
+    try:
+        return orca.host.app_language()
+    except AttributeError:
+        info = getattr(getattr(orca, "host", None), "app_info", None)
+        return info().get("language") if info else None
+
+
+def native_text(english, german):
+    language = host_language() or ""
+    return german if re.split("[-_]", language.lower(), maxsplit=1)[0] == "de" else english
+
+
 def page_html():
-    """The app page: app/index.html with three.js, three-mesh-bvh and fflate, bundled by plugin/build.py and shipped
-    as page.html next to this file. Inside OrcaSlicer the page sends every request through this plugin
-    (window.orca.postMessage); its fetch() calls are used only when it runs as the separate web app."""
+    """Load the shared app page bundled by plugin/build.py."""
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "page.html"), encoding="utf-8") as f:
-        return f.read()
+        page = f.read()
+    language = host_language()
+    if not isinstance(language, str) or not language:
+        return page
+    return page.replace('<html lang="en"', f'<html lang="en" data-host-language="{html.escape(language)}"', 1)
 
 
 _storage = []  # the plugin's own data folder, found once from a plugin callback
@@ -554,7 +570,11 @@ class Bridge:
         remember_save_dir(os.path.dirname(path))
         self.send({"cmd": "saved", "id": sid, "path": path, "folder": os.path.dirname(path)})
         if path.lower().endswith(".3mf"):
-            notify(f"Mesh Splitter saved {os.path.basename(path)} to {os.path.dirname(path)}. Press Ctrl+I to import it.")
+            name, folder = os.path.basename(path), os.path.dirname(path)
+            notify(native_text(
+                f"Mesh Splitter saved {name} to {folder}. Press Ctrl+I to import it.",
+                f"Mesh Splitter hat {name} in {folder} gespeichert. Mit Strg+I importieren.",
+            ))
 
 
 class MeshSplitterPage(orca.pages.PagesPluginCapabilityBase):
@@ -596,12 +616,14 @@ class OpenMeshSplitter(orca.script.ScriptPluginCapabilityBase):
         storage_dir()  # OrcaSlicer answers storage() only inside a plugin callback, and the window's messages aren't one
         w = OpenMeshSplitter.window
         if w is not None and w.is_open():
-            return orca.ExecutionResult.skipped("Mesh Splitter window is already open")
+            return orca.ExecutionResult.skipped(native_text(
+                "Mesh Splitter window is already open", "Das Mesh-Splitter-Fenster ist bereits geöffnet"
+            ))
         holder = {}
         bridge = Bridge(lambda m: holder["w"].post(m))
         holder["w"] = OpenMeshSplitter.window = orca.host.ui.create_window(
             html=page_html(), title="Mesh Splitter", width=1400, height=900, on_message=bridge.handle)
-        return orca.ExecutionResult.success("Mesh Splitter opened")
+        return orca.ExecutionResult.success(native_text("Mesh Splitter opened", "Mesh Splitter geöffnet"))
 
 
 @orca.plugin

@@ -7,6 +7,7 @@ import { zipSync } from "fflate";
 import * as core from "./core.js";
 import { html, trusted, setHTML } from "./html.js";
 import { createHome } from "./home.js";
+import { createTranslator, localizePage, translateError } from "./i18n.js";
 import { PALETTE, UNASSIGNED_COLOR, weld, soupIndex, paintCode, stlBinary, safeName as safe } from "./core.js";
 
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
@@ -14,6 +15,10 @@ THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const $ = (id) => document.getElementById(id);
+const lang = localizePage(document, navigator.languages);
+const uiText = createTranslator(lang);
+const numberLocale = lang === "de" ? lang : undefined;
+const errorText = (message) => translateError(lang, message);
 const ICONS = {
   cut: '<circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/>',
   connector: '<path d="M8.5 15.4 2 18l10 4 10-4-6.5-2.6"/><path d="M8.5 4.5v12.5a3.5 1.6 0 0 0 7 0V4.5"/><ellipse cx="12" cy="4.5" rx="3.5" ry="1.6"/>',
@@ -64,6 +69,7 @@ const icon = (n) => trusted(`<svg class="i" viewBox="0 0 24 24" aria-hidden="tru
 
 // ---------------------------------------------------------------- state
 const S = {
+  partNames: { part: (number) => uiText("part", number), shell: (number) => uiText("shell", number), smallShells: uiText("smallShells") },
   name: "", source: null,          // {type:'stl'} | {type:'3mf', files, meshes:[{file,objectId,triStart,triCount}]}
   pos: null, tri: null, nF: 0, nV: 0,
   G: null,                         // face graph
@@ -102,26 +108,27 @@ window.addEventListener("resize", resize);
 
 // ---------------------------------------------------------------- loading
 function busy(on) { $("busy").style.display = on ? "flex" : "none"; }
-function later(fn) { busy(true); setTimeout(() => { try { fn(); } catch (e) { console.error(e); alert(e.message); } finally { busy(false); } }, 30); }
+function later(fn) { busy(true); setTimeout(() => { try { fn(); } catch (e) { console.error(e); alert(errorText(e.message)); } finally { busy(false); } }, 30); }
 
 async function loadArrayBuffer(name, buf) {
   const ext = name.toLowerCase().split(".").pop();
   let raw;
   if (ext === "stl") { const pos = core.parseSTL(buf); raw = { pos, tri: soupIndex(pos), source: { type: "stl" } }; }
   else if (ext === "3mf") raw = parse3MF(buf);
-  else throw new Error("Unsupported file type: " + ext);
+  else throw new Error(uiText("unsupportedFileType", ext));
   loadRaw(name, raw);
 }
 // raw = { pos, tri, source }: also the entry point for meshes handed over by the OrcaSlicer plugin
 function loadRaw(name, raw) {
   Object.assign(S, core.newSplit(name, raw), { hist: { past: [], future: [] }, conns: [] });
+  S.parts[0].name = uiText("unassigned");
   buildMesh();
   updatePlate();
   frame();
   refreshUI();
   const bb = S.G.bbox;
-  $("fileName").textContent = name; $("fileBtn").title = `${name}: open another model, recent files, sessions`;
-  $("fileInfo").textContent = `${S.nF.toLocaleString()} faces · ${S.G.shells} shell${S.G.shells > 1 ? "s" : ""} · ` +
+  $("fileName").textContent = name; $("fileBtn").title = uiText("openAnotherModelRecentFilesSessions", name);
+  $("fileInfo").textContent = uiText("facesShell", S.nF.toLocaleString(numberLocale), S.G.shells, S.G.shells > 1 ? "s" : "") +
     `${(bb[3]-bb[0]).toFixed(0)}×${(bb[4]-bb[1]).toFixed(0)}×${(bb[5]-bb[2]).toFixed(0)} mm`;
   setHome(null);
   $("brushR").max = (S.G.diag * 0.15).toFixed(1);
@@ -135,11 +142,11 @@ function loadRaw(name, raw) {
     S.loadedSplit = String(fullHash());
     if (!restoreAutosave(S.loadedSplit)) {
       refreshUI(); updateColors();
-      status(`Loaded ${S.parts.length - 1} parts${S.capsRemoved ? ", joined at their cuts" : ""}`);
+      status(uiText("loadedParts", S.parts.length - 1, S.capsRemoved ? uiText("joinedAtCuts") : ""));
     }
   } else if (!restoreAutosave() && S.nF >= 200) { autoSplit(0, true); S.hist = { past: [], future: [] }; refreshUI(); }
-  const fixes = [S.refined && `split long edges (+${S.refined.toLocaleString()} faces) so creases show`, S.flipped && `turned ${S.flipped} inside-out shell${S.flipped > 1 ? "s" : ""} right side out`].filter(Boolean);
-  if (fixes.length) status(`${$("status").textContent} · On open: ${fixes.join("; ")}`);
+  const fixes = [S.refined && uiText("splitLongEdgesFacesSoCreasesShow", S.refined.toLocaleString(numberLocale)), S.flipped && uiText("turnedInsideOutShellRightSideOut", S.flipped, S.flipped > 1 ? "s" : "")].filter(Boolean);
+  if (fixes.length) status(uiText("onOpen", $("status").textContent, fixes.join("; ")));
 }
 
 // The splitting algorithm lives in core.js (shared with the command line); these wrap it with the UI's
@@ -155,25 +162,25 @@ const meshChanged = (tri0) => { if (S.tri !== tri0) buildMesh(); }; // boundary 
 function segmentFromSeeds(opts = {}) {
   const snap = opts.snap || snapshot(), tri0 = S.tri;
   let r;
-  try { r = core.segmentFromSeeds(S, { only: opts.only, step: creaseStep(), smooth: smoothIters() }); } catch (e) { alert(e.message); return; }
+  try { r = core.segmentFromSeeds(S, { only: opts.only, step: creaseStep(), smooth: smoothIters() }); } catch (e) { alert(errorText(e.message)); return; }
   pushUndo(snap); meshChanged(tri0);
-  afterEdit(`Segmented ${r.faces.toLocaleString()} faces into ${r.parts} part(s)`);
+  afterEdit(uiText("segmentedFacesIntoPartS", r.faces.toLocaleString(numberLocale), r.parts));
 }
 
 function autoSplit(k, scopeAll = false) {
   const scope = !scopeAll && $("autoScope").checked ? S.active : -1;
   const snap = snapshot(), tri0 = S.tri;
   let n;
-  try { n = core.autoSplit(S, k, { scope, step: creaseStep(), smooth: smoothIters() }); } catch (e) { alert(e.message); return; }
+  try { n = core.autoSplit(S, k, { scope, step: creaseStep(), smooth: smoothIters() }); } catch (e) { alert(errorText(e.message)); return; }
   pushUndo(snap); meshChanged(tri0);
-  afterEdit(`Auto split into ${n} part${n === 1 ? "" : "s"}`);
+  afterEdit(uiText("autoSplitIntoPart", n, n === 1 ? "" : "s"));
 }
 
 function splitShells() {
   const snap = snapshot();
-  try { core.splitShells(S); } catch (e) { alert(e.message); return; }
+  try { core.splitShells(S); } catch (e) { alert(errorText(e.message)); return; }
   pushUndo(snap);
-  afterEdit(`Split into ${S.parts.length - 1} shell part(s)`);
+  afterEdit(uiText("splitIntoShellPartS", S.parts.length - 1));
 }
 
 // Moving faces between parts a and b would change a cut piece's solid: one is a piece and the other isn't a piece of
@@ -200,7 +207,7 @@ function fillFrom(f0) {
     }
   }
   dropEmptyParts();
-  afterEdit(`Filled ${n.toLocaleString()} faces into ${S.parts[S.active].name}` + (paintedAcross() ? ". Painting across a cut colors the faces but doesn't move the cut." : ""));
+  afterEdit(uiText("filledFacesInto", n.toLocaleString(numberLocale), S.parts[S.active].name) + (paintedAcross() ? uiText("paintingAcrossACutColorsTheFaces") : ""));
 }
 
 // Brush: faces connected to the hit face whose centroid is within r of the hit point.
@@ -240,8 +247,8 @@ function travel(from, to, msg) {
   if (u.printAs && u.printAs !== S.printAs) setPrintAs(u.printAs); // Split to fit and Cut switch to Parts (after the mesh, which the labels are for)
   afterEdit(msg);
 }
-const undo = () => { closeFlow(); travel(S.hist.past, S.hist.future, "Undone"); };
-const redo = () => { closeFlow(); travel(S.hist.future, S.hist.past, "Redone"); };
+const undo = () => { closeFlow(); travel(S.hist.past, S.hist.future, uiText("undone")); };
+const redo = () => { closeFlow(); travel(S.hist.future, S.hist.past, uiText("redone")); };
 
 function afterEdit(msg) { updateColors(); applyXf(); updateVisibility(); syncReps(); drawSeeds(); refreshUI(); autosave(); if (msg) status(msg); }
 
@@ -252,11 +259,11 @@ function fillUnassigned(f0 = -1) {
   else for (let f = 0; f < S.nF; f++) if (S.labels[f] === 0) mask[f] = 1;
   const src = [];
   for (let f = 0; f < S.nF; f++) if (mask[f]) for (let k = G.adjS[f]; k < G.adjS[f + 1]; k++) { const l = S.labels[G.adjN[k]]; if (l > 0) src.push([f, l]); }
-  if (!src.length) { status("Nothing touching it to fill from"); return; }
+  if (!src.length) { status(uiText("nothingTouchingItToFillFrom")); return; }
   pushUndo();
   const lab = grow(src, mask, creaseStep()).lab;
   let n = 0; for (let f = 0; f < S.nF; f++) if (mask[f] && lab[f] > 0) { S.labels[f] = lab[f]; n++; }
-  afterEdit(`Filled ${n.toLocaleString()} unassigned faces into the parts around them`);
+  afterEdit(uiText("filledUnassignedFacesIntoThePartsAround", n.toLocaleString(numberLocale)));
 }
 
 // Deleting a part hands its faces to the touching parts (grown from the shared border, so a part touching
@@ -273,7 +280,7 @@ function deletePart(i) {
     for (let f = 0; f < S.nF; f++) if (S.labels[f] === i) S.labels[f] = into;
     for (let f = 0; f < S.nF; f++) { const l = S.labels[f]; if (l > i) S.labels[f] = l - 1; }
     const [p] = S.parts.splice(i, 1); S.active = into > i ? into - 1 : into;
-    return afterEdit(`Deleted ${p.name}, merged into ${S.parts[S.active].name}`);
+    return afterEdit(uiText("deletedMergedInto", p.name, S.parts[S.active].name));
   }
   pushUndo();
   const G = S.G, mask = new Uint8Array(S.nF), src = [], srcU = [];
@@ -299,7 +306,7 @@ function deletePart(i) {
   for (let f = 0; f < S.nF; f++) { const l = S.labels[f]; if (l > i) S.labels[f] = l - 1; }
   const [p] = S.parts.splice(i, 1);
   S.active = into > i ? into - 1 : into;
-  afterEdit(into > 0 ? `Deleted ${p.name}, merged into ${S.parts[S.active].name}` : `Deleted ${p.name}`);
+  afterEdit(into > 0 ? uiText("deletedMergedInto", p.name, S.parts[S.active].name) : uiText("deleted", p.name));
 }
 // ---------------------------------------------------------------- delete geometry / close holes
 // Delete geometry takes a part's faces out of the model itself (the merge-delete above keeps them). Where it touched
@@ -341,16 +348,16 @@ function closeHoleFaces(which = () => true) {
 }
 function closeHoles(i = -1) { // i > 0: only the holes in part i
   const before = snapshot(), n = closeHoleFaces((h) => i <= 0 || h.own === i);
-  if (!n) { status(i > 0 ? `${S.parts[i].name} has no holes` : "No holes in the model"); return; }
+  if (!n) { status(i > 0 ? uiText("partHasNoHoles", S.parts[i].name) : uiText("noHoles")); return; }
   pushUndo(before);
-  afterEdit(`Closed ${n} hole${n > 1 ? "s" : ""}${i > 0 ? ` in ${S.parts[i].name}` : ""}`);
+  afterEdit(uiText("holesClosed", n, n > 1 ? "s" : "", i > 0 ? uiText("holesInPart", S.parts[i].name) : ""));
 }
 const holesIn = (i) => (S.G ? meshHoles().filter((h) => i < 0 || h.own === i).length : 0);
 function deleteGeometry(js, close = true) {
   js = [...new Set(js)].filter((j) => j > 0 && S.parts[j]);
   if (!js.length) return;
   const gone = new Set(js), keep = []; for (let f = 0; f < S.nF; f++) if (!gone.has(S.labels[f])) keep.push(f);
-  if (!keep.length) { status("Can't delete every part: nothing would be left"); return; }
+  if (!keep.length) { status(uiText("cannotDeleteEveryPart")); return; }
   const before = snapshot(), names = js.map((j) => S.parts[j].name);
   // the deleted faces' vertices: a hole through one of them is a hole the delete opened
   const rim = new Set(); for (let f = 0; f < S.nF; f++) if (gone.has(S.labels[f])) for (let c = 0; c < 3; c++) rim.add(S.tri[3*f+c]);
@@ -388,9 +395,9 @@ function smoothCut(mask = null) { const tri0 = S.tri, n = core.smoothCut(S, mask
 function setMesh(pos, tri, G = null) { core.setMesh(S, pos, tri, G); buildMesh(); }
 function smoothBoundaries() {
   const before = snapshot(), n = snapCreases() + smoothCut();
-  if (!n) { status("No boundaries to smooth"); return; }
+  if (!n) { status(uiText("noBoundariesToSmooth")); return; }
   pushUndo(before);
-  afterEdit(`Smoothed boundaries: split ${n.toLocaleString()} faces`);
+  afterEdit(uiText("smoothedBoundariesSplitFaces", n.toLocaleString(numberLocale)));
 }
 
 // ---------------------------------------------------------------- mesh display
@@ -538,7 +545,7 @@ function findHits(opts = {}) {
   for (const g of G.values()) g?.disposeBoundsTree();
   return out;
 }
-const hitText = (h) => `${S.parts[h[0]].name} goes through ${S.parts[h[1]].name}`;
+const hitText = (h) => uiText("goesThrough", S.parts[h[0]].name, S.parts[h[1]].name);
 function scheduleHits() {
   clearTimeout(hitTimer);
   if (hitsFor !== S.parts.length) hits = []; // a part was added or deleted: the pairs hold part numbers from before
@@ -552,7 +559,7 @@ function scheduleHits() {
 }
 function renderHitRow(i) {
   const row = $("hitRow"), mine = hits.filter((h) => h.includes(i));
-  row.textContent = mine.length ? `⚠ Goes through ${mine.map((h) => S.parts[h[0] === i ? h[1] : h[0]].name).join(", ")}` : "";
+  row.textContent = mine.length ? uiText("goesThrough2", mine.map((h) => S.parts[h[0] === i ? h[1] : h[0]].name).join(", ")) : "";
 }
 
 // ---------------------------------------------------------------- heal joint
@@ -682,7 +689,7 @@ function carry(i, seen) {
 function setFollow(js, l) { // js follow part l (null: stop following)
   js = js.filter((j) => j > 0 && j !== l);
   if (l > 0) { // no loops: l must not (indirectly) follow any of js
-    for (let k = l, n = 0; k > 0 && n < 100; k = leaderOf(k), n++) if (js.includes(k)) { status(`${S.parts[k].name} already carries ${S.parts[l].name}`); return; }
+    for (let k = l, n = 0; k > 0 && n < 100; k = leaderOf(k), n++) if (js.includes(k)) { status(uiText("alreadyCarries", S.parts[k].name, S.parts[l].name)); return; }
   }
   if (!js.length) return;
   pushUndo();
@@ -691,7 +698,7 @@ function setFollow(js, l) { // js follow part l (null: stop following)
     else delete S.parts[j].follow;
   }
   const names = js.map((j) => S.parts[j].name).join(", ");
-  afterEdit(l > 0 ? `${names} now move${js.length > 1 ? "" : "s"} with ${S.parts[l].name}` : `${names} move${js.length > 1 ? "" : "s"} on ${js.length > 1 ? "their" : "its"} own again`);
+  afterEdit(l > 0 ? uiText("nowMoveWith", names, js.length > 1 ? "" : "s", S.parts[l].name) : uiText("moveOnOwnAgain", names, js.length > 1 ? "" : "s", js.length > 1 ? "their" : "its"));
 }
 // part.reach = { to: target uid, p: pivot, e: end (original coords) }: the part turns about its pivot (its joint with
 // the rest, e.g. a shoulder) and stretches so its end (where it touches the target, e.g. the hand on the broom) stays
@@ -747,7 +754,7 @@ function setHold(j, a, b) { // part j held by parts a and b (a <= 0: release)
   const q = S.parts[j];
   if (a > 0) { q.hold = { a: uidOf(a), b: uidOf(b), ga: reachPoints(a, j).e, gb: reachPoints(b, j).e }; delete q.follow; delete q.reach; updateReach(); }
   else { delete q.hold; if (q.xf) { delete q.xf.m; delete q.xf.rig; } }
-  afterEdit(a > 0 ? `${q.name} is held by ${S.parts[a].name} and ${S.parts[b].name}` : `${q.name} is no longer held`);
+  afterEdit(a > 0 ? uiText("isHeldByAnd", q.name, S.parts[a].name, S.parts[b].name) : uiText("isNoLongerHeld", q.name));
 }
 function updateReach() {
   updateHolds();
@@ -773,7 +780,7 @@ function setReach(j, k) { // part j reaches for part k (k <= 0: stop)
   const q = S.parts[j];
   if (k > 0) { q.reach = { to: uidOf(k), ...reachPoints(j, k) }; delete q.follow; updateReach(); }
   else { delete q.reach; if (q.xf) { delete q.xf.m; delete q.xf.rig; } }
-  afterEdit(k > 0 ? `${q.name} now reaches for ${S.parts[k].name}: it turns at its joint and stretches to stay on it` : `${q.name} stopped reaching`);
+  afterEdit(k > 0 ? uiText("nowReachesForItTurnsAtIts", q.name, S.parts[k].name) : uiText("stoppedReaching", q.name));
 }
 // ---------------------------------------------------------------- stretch
 // part.xf.st = { k, p, a }: the part is lengthened (k > 1) or shortened along its own length, from its joint with the
@@ -823,7 +830,7 @@ function setStretch(js, pct) {
   }
   for (const j of done) xfEdited(j);
   const names = done.map((j) => S.parts[j].name).join(", ");
-  afterEdit(done.length ? (k === 1 ? `Stretch off on ${names}` : `${names} stretched to ${Math.round(k * 1000) / 10}% from ${done.length > 1 ? "their joints" : "its joint"}`) : "Nothing to stretch");
+  afterEdit(done.length ? (k === 1 ? uiText("stretchOffOn", names) : uiText("stretchedToFrom", names, Math.round(k * 1000) / 10, done.length > 1 ? "their joints" : "its joint")) : uiText("nothingToStretch"));
 }
 // Auto stretch: st.auto parts get the smallest stretch (same for all of them, e.g. both arms) that keeps every part
 // they move (what they hold or carry) at least st.gap mm from parts it didn't touch before. Re-solved whenever
@@ -866,8 +873,8 @@ function solveAutoStretch() {
   const left = test(k);
   for (const g of cache.values()) g?.disposeBoundsTree();
   const names = A.map((i) => S.parts[i].name).join(", ");
-  status(left ? `Auto stretch: no stretch up to 300% keeps ${names} ${gap} mm clear, so ${A.length > 1 ? "they stay" : "it stays"} at 100%`
-    : k === 1 ? `Auto stretch: ${names} ${A.length > 1 ? "need" : "needs"} no stretch (${gap} mm gap)` : `Auto stretch: ${names} at ${+(k * 100).toFixed(1)}% to clear by ${gap} mm`);
+  status(left ? uiText("autoStretchNoStretchUpTo300", names, gap, A.length > 1 ? "they stay" : "it stays")
+    : k === 1 ? uiText("autoStretchNoStretchMmGap", names, A.length > 1 ? "need" : "needs", gap) : uiText("autoStretchAtToClearByMm", names, +(k * 100).toFixed(1), gap));
 }
 function setAutoStretch(js, on, gap) {
   js = js.filter((j) => j > 0 && S.parts[j] && !hasRep(S.parts[j]));
@@ -882,7 +889,7 @@ function setAutoStretch(js, on, gap) {
     xfEdited(j);
   }
   lastAutoKey = null;
-  afterEdit(on ? "Auto stretch on: finding the smallest stretch that clears…" : "Auto stretch off");
+  afterEdit(on ? uiText("autoStretchOnFindingTheSmallestStretch") : uiText("autoStretchOff"));
   scheduleHits(); // applyXf skips it when no part has a transform yet, and the solve runs from it
 }
 function renderFollowRow(i) {
@@ -890,14 +897,14 @@ function renderFollowRow(i) {
   if (!S.G || i <= 0 || !S.parts[i]) return;
   const chip = (j, label) => {
     const c = document.createElement("span"); c.className = "chip"; setHTML(c, html`<span class="sw" style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${S.parts[j].color}"></span>${label}`);
-    const x = document.createElement("button"); x.textContent = "×"; x.title = "Stop moving together";
+    const x = document.createElement("button"); x.textContent = "×"; x.title = uiText("stopMovingTogether");
     x.onclick = () => setFollow([j === leaderOf(i) ? i : j], null); c.appendChild(x); return c;
   };
   const l = leaderOf(i), fs = followersOf(i), rk = reachOf(i), hb = holdersOf(i);
-  if (hb) { row.append("Held by "); for (const k of hb) { const c = chip(k, S.parts[k].name); c.querySelector("button").onclick = () => setHold(i, 0); row.appendChild(c); } }
-  if (rk > 0) { const c = chip(rk, S.parts[rk].name); c.querySelector("button").onclick = () => setReach(i, 0); row.append("Reaches for "); row.appendChild(c); }
-  if (l > 0) { row.append("Moves with "); row.appendChild(chip(l, S.parts[l].name)); }
-  if (fs.length) { if (l > 0) row.append(" · "); row.append("Carries "); for (const j of fs) row.appendChild(chip(j, S.parts[j].name)); }
+  if (hb) { row.append(uiText("heldBy")); for (const k of hb) { const c = chip(k, S.parts[k].name); c.querySelector("button").onclick = () => setHold(i, 0); row.appendChild(c); } }
+  if (rk > 0) { const c = chip(rk, S.parts[rk].name); c.querySelector("button").onclick = () => setReach(i, 0); row.append(uiText("reachesFor")); row.appendChild(c); }
+  if (l > 0) { row.append(uiText("movesWith")); row.appendChild(chip(l, S.parts[l].name)); }
+  if (fs.length) { if (l > 0) row.append(" · "); row.append(uiText("carries")); for (const j of fs) row.appendChild(chip(j, S.parts[j].name)); }
 }
 // Heal a triangle soup given in the part's original coordinates (already transformed into `out`).
 function healSoup(i, orig, out) {
@@ -1270,8 +1277,8 @@ function setGap(js, mode) {
   pushUndo();
   for (const j of js) { delete S.parts[j].anchor; delete S.parts[j].fill; if (mode === "anchor") S.parts[j].anchor = true; else if (mode === "fill") S.parts[j].fill = true; }
   const names = js.map((j) => S.parts[j].name).join(", "), s = js.length > 1 ? "" : "s";
-  afterEdit(mode === "anchor" ? `Anchor: ${names} stay${s} joined to the body; the gap fills with new material`
-    : mode === "fill" ? `Fill: the holes ${names} leave${s} are patched` : `Open: the gaps ${names} leave${s} show as cut`);
+  afterEdit(mode === "anchor" ? uiText("anchorStayJoinedToTheBodyThe", names, s)
+    : mode === "fill" ? uiText("fillTheHolesLeaveArePatched", names, s) : uiText("openTheGapsLeaveShowAsCut", names, s));
 }
 const setAnchor = (js, on) => setGap(js, on ? "anchor" : "fill"); // Anchor, or Fill
 
@@ -2013,7 +2020,7 @@ function connNew(s) {
 function setConns(next, msg) { pushUndo(); S.conns = next; afterEdit(msg); }
 // Add: a connector with connAdd's settings on each of seams ss, in place of any connector they had.
 function addConns(ss, what = "") {
-  if (!ss.length) { status("No two parts touch, so there's nowhere for a connector"); return; }
+  if (!ss.length) { status(uiText("noConnectorSeam")); return; }
   const st = connState(), on = new Set(ss), add = [], cant = [];
   let small = 0;
   for (const s of ss) {
@@ -2207,10 +2214,10 @@ function hit(ev) {
 }
 
 const TOOLS = [
-  { id: "orbit", key: "v", icon: "pick", title: "Select (V), click a part to select it, drag rotate, right-drag pan, wheel zoom" },
-  { id: "seed", key: "s", icon: "seed", title: "Seed (S), click adds a seed to the active part, Alt+click removes nearest" },
-  { id: "fill", key: "f", icon: "fill", title: "Fill (F), flood the clicked region up to the fill-stop crease into the active part" },
-  { id: "brush", key: "b", icon: "brush", title: "Brush (B), Shift erases, right-drag rotates" },
+  { id: "orbit", key: "v", icon: "pick", title: uiText("selectVClickAPartToSelect") },
+  { id: "seed", key: "s", icon: "seed", title: uiText("seedSClickAddsASeedTo") },
+  { id: "fill", key: "f", icon: "fill", title: uiText("fillFFloodTheClickedRegionUp") },
+  { id: "brush", key: "b", icon: "brush", title: uiText("brushBShiftErasesRightDragRotates") },
 ];
 document.querySelectorAll("[data-tools]").forEach((g) => [...g.dataset.tools.split(",")].reverse().forEach((id) => {
   const t = TOOLS.find((t) => t.id === id), b = document.createElement("button");
@@ -2255,7 +2262,7 @@ canvas.addEventListener("pointermove", (ev) => {
   if (painting && h) { if (brushAt(h.face, h.point, ev.shiftKey ? 0 : S.active)) updateColors(); }
   if (h) {
     const p = S.parts[S.labels[h.face]];
-    status(`${p.name}  ·  F${p.filament}  ·  face ${h.face}`);
+    status(uiText("fFace", p.name, p.filament, h.face));
     showBrush(S.tool === "brush" ? h : null);
   } else showBrush(null);
 });
@@ -2281,7 +2288,7 @@ window.addEventListener("pointerup", (ev) => {
     if (S.active === 0) { pushUndo(); S.parts.push(newPart()); S.active = S.parts.length - 1; }
     else pushUndo();
     S.parts[S.active].seeds.push(h.face);
-    afterEdit(`Seed added to ${S.parts[S.active].name}`);
+    afterEdit(uiText("seedAddedTo", S.parts[S.active].name));
   } else if (S.tool === "fill") fillFrom(h.face);
 });
 function removeNearestSeed(f0) {
@@ -2291,7 +2298,7 @@ function removeNearestSeed(f0) {
     if (d < bd) { bd = d; best = [i, j]; }
   }));
   if (!best) return;
-  pushUndo(); S.parts[best[0]].seeds.splice(best[1], 1); afterEdit("Seed removed");
+  pushUndo(); S.parts[best[0]].seeds.splice(best[1], 1); afterEdit(uiText("seedRemoved"));
 }
 function showBrush(h) {
   if (!h) { if (brushRing) { brushRing.visible = false; render(); } return; }
@@ -2363,7 +2370,7 @@ function refreshUI() {
   document.body.classList.toggle("empty", !S.G);
   if (!S.G) { updateConnGhosts(); syncPlatesUI(); return; }
   const solo = isSolo(S.active);
-  $("soloBtn").classList.toggle("on", solo); $("soloBtn").title = solo ? "Show all parts again" : "Show only this part";
+  $("soloBtn").classList.toggle("on", solo); $("soloBtn").title = solo ? uiText("showAllPartsAgain") : uiText("showOnlyThisPart");
   const cnt = partCounts(), pins = [];
   for (const i of [...mergeSel]) if (i <= 0 || i >= S.parts.length || i === S.active) mergeSel.delete(i);
   for (const l of partLinks()) for (const j of [l.a, l.b]) { const q = (pins[j] ||= { n: 0, bad: 0 }); q.n++; if (l.bad) q.bad++; }
@@ -2372,13 +2379,13 @@ function refreshUI() {
     const key = String(rowKey(p)), tr = rows.get(key) || document.createElement("tr");
     rows.delete(key);
     tr.className = i === S.active ? "active" : mergeSel.has(i) ? "msel" : "";
-    tr.title = i ? "Click: select · Ctrl/Shift+click: select more · Right-click: actions" : "Click: select · Right-click: actions";
+    tr.title = i ? uiText("clickSelectCtrlShiftClickSelectMore") : uiText("clickSelectRightClickActions");
     setHTML(tr, html`<td><span class="sw" style="background:${p.color}"></span></td>
       <td class="nm">${p.name}</td>
-      <td class="fcol" title="Filament slot"><span class="fil" style="background:${filColor(p.filament)}">${p.filament}</span></td>
-      <td class="n" title="${!cnt[i] && p.solid ? "Inside the model: no outside surface" : ""}">${!cnt[i] && p.solid ? "inside" : cnt[i].toLocaleString()}${p.seeds.length ? html` · ${p.seeds.length}●` : ""}</td>
+      <td class="fcol" title="${uiText("filamentSlot")}"><span class="fil" style="background:${filColor(p.filament)}">${p.filament}</span></td>
+      <td class="n" title="${!cnt[i] && p.solid ? uiText("insideTheModelNoOutsideSurface") : ""}">${!cnt[i] && p.solid ? uiText("inside") : cnt[i].toLocaleString(numberLocale)}${p.seeds.length ? html` · ${p.seeds.length}●` : ""}</td>
       <td class="pins${pins[i]?.bad ? " bad" : ""}" title="${pins[i] ? html`${plural(pins[i].n, "connector")}${pins[i].bad ? html`, ${pins[i].bad} that ${pins[i].bad > 1 ? "don't" : "doesn't"} fit` : ""}` : ""}">${pins[i] ? html`${icon("pin")}${pins[i].n}` : ""}</td>
-      <td><button class="eye" title="${p.visible ? "Hide" : "Show"}">${icon(p.visible ? "eye" : "eyeOff")}</button></td>`);
+      <td><button class="eye" title="${p.visible ? uiText("hide") : uiText("show")}">${icon(p.visible ? "eye" : "eyeOff")}</button></td>`);
     tr.onclick = (ev) => {
       if (ev.target.closest(".eye")) return;
       if (ev.shiftKey || ev.ctrlKey || ev.metaKey) toggleSel(i); else selectPart(i);
@@ -2400,7 +2407,7 @@ function refreshUI() {
   drawPartLinks();
   if (lastActive !== S.active) { lastActive = S.active; updateColors(); }
   $("mergeBtn").hidden = !mergeSel.size;
-  $("mergeBtn").title = `Merge ${mergeSel.size} part(s) into ${S.parts[S.active].name}`;
+  $("mergeBtn").title = uiText("mergePartSInto", mergeSel.size, S.parts[S.active].name);
   refreshXfPanel();
   refreshConnUI();
   updateConnGhosts();
@@ -2438,30 +2445,30 @@ function openCtx(ev) {
   const items = [];
   const it = (ic, label, fn, cls = "") => items.push({ ic, label, fn, cls });
   if (l === 0) {
-    it("fill", "Fill into nearest part", () => fillUnassigned(f));
-    if (act) it("fill", `Fill into ${act.name}`, () => fillFrom(f));
+    it("fill", uiText("fillIntoNearestPart"), () => fillUnassigned(f));
+    if (act) it("fill", uiText("fillInto", act.name), () => fillFrom(f));
   } else {
-    it("pick", "Select", () => selectPart(l));
-    if (act) it("fill", `Fill area into ${act.name}`, () => fillFrom(f));
-    it("plus", "New part here", () => { placing = { part: -1, from: 0 }; placeAt(h); });
-    it("solo", isSolo(l) ? "Show all again" : "Show only this", () => toggleSolo(l));
-    it("eyeOff", "Hide", () => { p.visible = false; afterEdit(); });
-    if (act) leaderOf(l) === S.active ? it("unlink", `Stop moving with ${act.name}`, () => setFollow([l], null))
-      : it("link", `Move with ${act.name}`, () => setFollow([l], S.active));
-    if (act) reachOf(l) === S.active ? it("unlink", `Stop reaching for ${act.name}`, () => setReach(l, 0))
-      : it("reach", `Reach for ${act.name} (turn at its joint, stretch)`, () => setReach(l, S.active));
-    it("replace", p.rep ? "Replace with another…" : "Replace with…", () => replaceWith(l));
-    if (p.rep) it("reset", "Remove replacement", () => { selectPart(l); $("repDel").click(); });
-    if (holesIn(l)) it("fill", "Close holes in this part", () => closeHoles(l));
-    it("trash", "Delete (merge into neighbor)", () => deletePart(l), "danger");
-    it("trash", "Delete geometry, close holes", () => deleteGeometry([l], true), "danger");
-    it("trash", "Delete geometry, leave holes", () => deleteGeometry([l], false), "danger");
+    it("pick", uiText("select"), () => selectPart(l));
+    if (act) it("fill", uiText("fillAreaInto", act.name), () => fillFrom(f));
+    it("plus", uiText("newPartHere"), () => { placing = { part: -1, from: 0 }; placeAt(h); });
+    it("solo", isSolo(l) ? uiText("showAllAgain") : uiText("showOnlyThis"), () => toggleSolo(l));
+    it("eyeOff", uiText("hide"), () => { p.visible = false; afterEdit(); });
+    if (act) leaderOf(l) === S.active ? it("unlink", uiText("stopMovingWith", act.name), () => setFollow([l], null))
+      : it("link", uiText("moveWith", act.name), () => setFollow([l], S.active));
+    if (act) reachOf(l) === S.active ? it("unlink", uiText("stopReachingFor", act.name), () => setReach(l, 0))
+      : it("reach", uiText("reachForTurnAtItsJointStretch", act.name), () => setReach(l, S.active));
+    it("replace", p.rep ? uiText("replaceWithAnother") : uiText("replaceWith"), () => replaceWith(l));
+    if (p.rep) it("reset", uiText("removeReplacement"), () => { selectPart(l); $("repDel").click(); });
+    if (holesIn(l)) it("fill", uiText("closeHolesInThisPart"), () => closeHoles(l));
+    it("trash", uiText("deleteMergeIntoNeighbor"), () => deletePart(l), "danger");
+    it("trash", uiText("deleteGeometryCloseHoles"), () => deleteGeometry([l], true), "danger");
+    it("trash", uiText("deleteGeometryLeaveHoles"), () => deleteGeometry([l], false), "danger");
   }
-  if (anyUn && l !== 0) it("fill", "Fill all unassigned", () => fillUnassigned(-1));
-  else if (l === 0) it("fill", "Fill all unassigned", () => fillUnassigned(-1));
-  { const sel2 = selected(); if (l > 0 && sel2.length === 2 && !sel2.includes(l)) it("reach", `Hold between ${S.parts[sel2[0]].name} and ${S.parts[sel2[1]].name}`, () => setHold(l, sel2[0], sel2[1])); }
-  if (l > 0 && holdersOf(l)) it("unlink", "Release (no longer held)", () => setHold(l, 0));
-  if (l > 0 && mergeSel.size && selected().includes(l)) it("merge", `Merge ${selected().length} selected into ${S.parts[S.active].name}`, mergeSelected);
+  if (anyUn && l !== 0) it("fill", uiText("fillAllUnassigned"), () => fillUnassigned(-1));
+  else if (l === 0) it("fill", uiText("fillAllUnassigned"), () => fillUnassigned(-1));
+  { const sel2 = selected(); if (l > 0 && sel2.length === 2 && !sel2.includes(l)) it("reach", uiText("holdBetweenAnd", S.parts[sel2[0]].name, S.parts[sel2[1]].name), () => setHold(l, sel2[0], sel2[1])); }
+  if (l > 0 && holdersOf(l)) it("unlink", uiText("releaseNoLongerHeld"), () => setHold(l, 0));
+  if (l > 0 && mergeSel.size && selected().includes(l)) it("merge", uiText("mergeSelectedInto", selected().length, S.parts[S.active].name), mergeSelected);
   showMenu(ev, html`<span class="sw" style="background:${p.color}"></span>${p.name}`, items);
 }
 function showMenu(ev, head, items) {
@@ -2482,34 +2489,34 @@ function openPartMenu(ev, i) {
   const p = S.parts[i], sel = selected(), multi = sel.length > 1 && sel.includes(i), items = [];
   const it = (ic, label, fn, cls = "") => items.push({ ic, label, fn, cls });
   if (i === 0) {
-    it("fill", "Fill all unassigned", () => fillUnassigned(-1));
-    it("eyeOff", p.visible ? "Hide" : "Show", () => { p.visible = !p.visible; afterEdit(); });
+    it("fill", uiText("fillAllUnassigned"), () => fillUnassigned(-1));
+    it("eyeOff", p.visible ? uiText("hide") : uiText("show"), () => { p.visible = !p.visible; afterEdit(); });
     showMenu(ev, html`<span class="sw" style="background:${p.color}"></span>${p.name}`, items); return;
   }
   if (multi) {
     const main = S.parts[S.active];
-    it("merge", `Merge ${sel.length} parts into ${main.name}`, mergeSelected);
-    it("droplet", `Same filament as ${main.name} (F${main.filament})`, () => { pushUndo(); sel.forEach((j) => (S.parts[j].filament = main.filament)); afterEdit(`F${main.filament} on ${sel.length} parts`); });
-    it("link", `Move with ${main.name}`, () => setFollow(sel.filter((j) => j !== S.active), S.active));
-    it("solo", "Show only these", () => { S.parts.forEach((q, j) => (q.visible = sel.includes(j))); afterEdit(); });
-    it("eyeOff", "Hide these", () => { sel.forEach((j) => (S.parts[j].visible = false)); afterEdit(); });
+    it("merge", uiText("mergePartsInto", sel.length, main.name), mergeSelected);
+    it("droplet", uiText("sameFilamentAsF", main.name, main.filament), () => { pushUndo(); sel.forEach((j) => (S.parts[j].filament = main.filament)); afterEdit(uiText("fOnParts", main.filament, sel.length)); });
+    it("link", uiText("moveWith", main.name), () => setFollow(sel.filter((j) => j !== S.active), S.active));
+    it("solo", uiText("showOnlyThese"), () => { S.parts.forEach((q, j) => (q.visible = sel.includes(j))); afterEdit(); });
+    it("eyeOff", uiText("hideThese"), () => { sel.forEach((j) => (S.parts[j].visible = false)); afterEdit(); });
     items.push("-");
-    it("trash", `Delete ${sel.length} parts (merge into neighbors)`, () => { const ps = sel.map((j) => S.parts[j]); mergeSel.clear(); for (const q of ps) { const j = S.parts.indexOf(q); if (j > 0) deletePart(j); } }, "danger");
-    it("trash", `Delete geometry of ${sel.length} parts, close holes`, () => deleteGeometry(sel, true), "danger");
-    it("trash", `Delete geometry of ${sel.length} parts, leave holes`, () => deleteGeometry(sel, false), "danger");
+    it("trash", uiText("deletePartsMergeIntoNeighbors", sel.length), () => { const ps = sel.map((j) => S.parts[j]); mergeSel.clear(); for (const q of ps) { const j = S.parts.indexOf(q); if (j > 0) deletePart(j); } }, "danger");
+    it("trash", uiText("deleteGeometryOfPartsCloseHoles", sel.length), () => deleteGeometry(sel, true), "danger");
+    it("trash", uiText("deleteGeometryOfPartsLeaveHoles", sel.length), () => deleteGeometry(sel, false), "danger");
     showMenu(ev, html`${sel.length} parts selected`, items); return;
   }
-  it("text", "Rename", () => startRename(i));
-  it("frame", "Zoom to part", () => { selectPart(i); frameBox(partWorldBox(i)); });
-  it("solo", isSolo(i) ? "Show all again" : "Show only this", () => toggleSolo(i));
-  it(p.visible ? "eyeOff" : "eye", p.visible ? "Hide" : "Show", () => { p.visible = !p.visible; afterEdit(); });
-  if (p.seeds.length) it("eraser", "Clear points", () => { pushUndo(); p.seeds = []; afterEdit(); });
+  it("text", uiText("rename"), () => startRename(i));
+  it("frame", uiText("zoomToPart"), () => { selectPart(i); frameBox(partWorldBox(i)); });
+  it("solo", isSolo(i) ? uiText("showAllAgain") : uiText("showOnlyThis"), () => toggleSolo(i));
+  it(p.visible ? "eyeOff" : "eye", p.visible ? uiText("hide") : uiText("show"), () => { p.visible = !p.visible; afterEdit(); });
+  if (p.seeds.length) it("eraser", uiText("clearPoints"), () => { pushUndo(); p.seeds = []; afterEdit(); });
   items.push("-");
-  if (i > 0) it("replace", p.rep ? "Replace with another…" : "Replace with…", () => replaceWith(i));
-  if (holesIn(i)) it("fill", "Close holes in this part", () => closeHoles(i));
-  it("trash", "Delete (merge into neighbor)", () => deletePart(i), "danger");
-  it("trash", "Delete geometry, close holes", () => deleteGeometry([i], true), "danger");
-  it("trash", "Delete geometry, leave holes", () => deleteGeometry([i], false), "danger");
+  if (i > 0) it("replace", p.rep ? uiText("replaceWithAnother") : uiText("replaceWith"), () => replaceWith(i));
+  if (holesIn(i)) it("fill", uiText("closeHolesInThisPart"), () => closeHoles(i));
+  it("trash", uiText("deleteMergeIntoNeighbor"), () => deletePart(i), "danger");
+  it("trash", uiText("deleteGeometryCloseHoles"), () => deleteGeometry([i], true), "danger");
+  it("trash", uiText("deleteGeometryLeaveHoles"), () => deleteGeometry([i], false), "danger");
   showMenu(ev, html`<span class="sw" style="background:${p.color}"></span>${p.name} · F${p.filament}`, items);
 }
 
@@ -2522,7 +2529,7 @@ function startPlacing(part = -1, from = 0) {
   closeFlow(); closeAuto?.();
   placing = { part, from };
   $("view").classList.add("placing"); $("addPart").classList.add("on");
-  $("placeHint").textContent = part < 0 ? "Click the new part" : `Click more of ${S.parts[part].name}`;
+  $("placeHint").textContent = part < 0 ? uiText("clickTheNewPart") : uiText("clickMoreOf", S.parts[part].name);
 }
 function stopPlacing() {
   placing = null;
@@ -2550,7 +2557,7 @@ function placeAt(h) {
   busy(true);
   setTimeout(() => {
     try { segmentFromSeeds({ snap, only: [...new Set([i, under, from])] }); openFlow(i, h.world.clone(), from); }
-    catch (e) { console.error(e); alert(e.message); } finally { busy(false); }
+    catch (e) { console.error(e); alert(errorText(e.message)); } finally { busy(false); }
   }, 30);
 }
 function openFlow(i, world, from) {
@@ -2591,7 +2598,7 @@ function mergeSelected() {
   mergeSel.clear();
   if (!idx.length || S.active <= 0) return;
   const snap = snapshot();
-  if (!core.mergeSolids(S, [S.active, ...idx])) return status("Those parts don't join into one closed part. Merge pieces that share a whole cut face, or a part that lies within one piece's cuts.");
+  if (!core.mergeSolids(S, [S.active, ...idx])) return status(uiText("cannotMergeClosedPart"));
   pushUndo(snap);
   const set = new Set(idx);
   for (let f = 0; f < S.nF; f++) if (set.has(S.labels[f])) S.labels[f] = S.active;
@@ -2601,7 +2608,7 @@ function mergeSelected() {
     const u = uidOf(S.active), to = (x) => (gone.has(x) ? u : x);
     S.conns = (S.conns || []).map((c) => ({ ...c, a: to(c.a), b: to(c.b), peg: c.peg && to(c.peg) })).filter((c) => c.a !== c.b);
   }
-  dropEmptyParts(); S.active = S.parts.indexOf(into); afterEdit(`Merged ${idx.length} part(s) into ${into.name}`);
+  dropEmptyParts(); S.active = S.parts.indexOf(into); afterEdit(uiText("mergedPartSInto", idx.length, into.name));
 }
 $("clrSeeds").onclick = () => { pushUndo(); S.parts[S.active].seeds = []; afterEdit(); };
 $("clrAllSeeds").onclick = () => { pushUndo(); S.parts.forEach((p) => (p.seeds = [])); afterEdit(); };
@@ -2687,8 +2694,8 @@ function renderPaintSw() {
     box.appendChild(b);
   });
   const add = document.createElement("button");
-  add.textContent = "+"; add.title = "New part to paint into"; add.style.background = "var(--in)";
-  add.onclick = () => { pushUndo(); S.parts.push(newPart()); S.active = S.parts.length - 1; afterEdit(`${S.parts[S.active].name} added: paint it on the model`); };
+  add.textContent = "+"; add.title = uiText("newPartToPaintInto"); add.style.background = "var(--in)";
+  add.onclick = () => { pushUndo(); S.parts.push(newPart()); S.active = S.parts.length - 1; afterEdit(uiText("addedPaintItOnTheModel", S.parts[S.active].name)); };
   box.appendChild(add);
 }
 // review card
@@ -2703,7 +2710,7 @@ $("aiClose").onclick = () => showAi(false);
 $("fileIn").onchange = async () => { const f = $("fileIn").files[0]; if (f) openFile(f); };
 async function openBuf(name, buf, remember = true) {
   busy(true);
-  try { await loadArrayBuffer(name, buf); if (remember) recentPut(name, buf); } catch (e) { console.error(e); alert(e.message); }
+  try { await loadArrayBuffer(name, buf); if (remember) recentPut(name, buf); } catch (e) { console.error(e); alert(errorText(e.message)); }
   busy(false);
 }
 async function openFile(f) { await openBuf(f.name, await f.arrayBuffer()); }
@@ -2935,7 +2942,7 @@ function readMeshFile(name, buf) {
   let pos, tri;
   if (ext === "stl") { pos = core.parseSTL(buf); tri = null; }
   else if (ext === "3mf") { const r = parse3MF(buf); pos = r.pos; tri = r.tri; }
-  else throw new Error("Unsupported file type: " + ext);
+  else throw new Error(uiText("unsupportedFileType", ext));
   if (!tri) return new Float32Array(pos);
   const out = new Float32Array(tri.length * 3);
   for (let i = 0; i < tri.length; i++) for (let k = 0; k < 3; k++) out[3*i+k] = pos[3*tri[i]+k];
@@ -2948,7 +2955,7 @@ function addRep(name, pos, id = `r${Date.now().toString(36)}${repSeq++}`) {
 async function replaceActive(file) {
   const i = S.active; if (!S.G || i <= 0) return;
   const pos = readMeshFile(file.name, await file.arrayBuffer());
-  if (pos.length < 9) throw new Error("No triangles in " + file.name);
+  if (pos.length < 9) throw new Error(uiText("noTrianglesIn", file.name));
   const id = addRep(file.name.replace(/\.[^.]+$/, ""), pos);
   pushUndo();
   const p = S.parts[i];
@@ -2956,7 +2963,7 @@ async function replaceActive(file) {
   p.rep = { id, name: REPS.get(id).name, fit: !inPlace, embed: inPlace ? 0 : 1, flip: false, roll: 0, joint: null, inPlace };
   const pj = inPlace ? null : partJoint(i);
   p.xf = { s: [1, 1, 1], r: [0, 0, 0], t: [0, 0, 0], c: pj ? pj.J.toArray() : ensureXf(i).c }; // transform pivots on the joint
-  afterEdit(`${p.name} replaced by ${p.rep.name}${inPlace ? " (kept in place)" : pj?.loopLen ? "" : " (part has no cut, attached at its bottom)"}`);
+  afterEdit(uiText("replacedBy", p.name, p.rep.name, inPlace ? uiText("keptInPlace") : pj?.loopLen ? "" : uiText("partHasNoCutAttachedAtIts")));
 }
 // A replacement whose box matches the old part's (center within 10% of its size, same size within 25%) was made
 // from this same model, e.g. the part edited elsewhere: keep its coordinates instead of snapping it onto the joint.
@@ -3005,16 +3012,16 @@ function refreshXfPanel() {
   if (ok && document.activeElement !== $("stretchPct")) $("stretchPct").value = +((p.xf?.st?.k ?? 1) * 100).toFixed(au ? 0 : 1);
   $("stretchAuto").checked = au; $("stretchPct").disabled = au; $("stretchGapRow").classList.toggle("hide", !au);
   if (au && document.activeElement !== $("stretchGap")) $("stretchGap").value = p.xf.st.gap ?? 1;
-  if (ok && !p.rep) { $("healOn").checked = !!p.heal; if (document.activeElement !== $("healR")) $("healR").value = p.heal?.r ?? ""; $("healR").placeholder = "auto"; $("healR").disabled = !p.heal; }
+  if (ok && !p.rep) { $("healOn").checked = !!p.heal; if (document.activeElement !== $("healR")) $("healR").value = p.heal?.r ?? ""; $("healR").placeholder = uiText("auto2"); $("healR").disabled = !p.heal; }
   const x = (ok && p.xf) || { s: [1, 1, 1], r: [0, 0, 0], t: [0, 0, 0] };
   for (let k = 0; k < 3; k++) {
     xfIn("S", k).value = +(x.s[k] * 100).toFixed(2); xfIn("R", k).value = +x.r[k].toFixed(2); xfIn("T", k).value = +x.t[k].toFixed(3);
   }
   const r = ok && p.rep;
   $("repOpts").classList.toggle("hide", !r);
-  $("repBtn").title = r ? "Swap for a different STL/3MF" : "Swap this part for another STL/3MF, lined up on the old part's joint";
+  $("repBtn").title = r ? uiText("swapForADifferentSTL3MF") : uiText("swapThisPartForAnotherSTL3MF");
   $("repDel").style.display = r ? "" : "none";
-  $("repName").textContent = r ? `→ ${r.name}${REPS.has(r.id) ? "" : " (missing mesh)"}` : "";
+  $("repName").textContent = r ? `→ ${r.name}${REPS.has(r.id) ? "" : uiText("missingMesh")}` : "";
   $("repName").title = r ? r.name : "";
   if (r) { $("repKeep").checked = !!r.inPlace; for (const id of ["repFlip", "repRoll", "repPick", "repFitL", "repEmbedL"]) $(id).style.display = r.inPlace ? "none" : "";
     $("repFit").checked = !!r.fit; $("repEmbed").value = r.embed; $("repFlip").classList.toggle("on", !!r.flip && !r.joint); $("repPick").classList.toggle("on", pickingJoint || !!r.joint); }
@@ -3029,7 +3036,7 @@ function showXfDims() {
   if (!S.G || !mesh || i <= 0) { info.hidden = true; return; }
   const b = partWorldBox(i), p = S.parts[i];
   const dims = isFinite(b[0]) ? `${(b[3]-b[0]).toFixed(1)} × ${(b[4]-b[1]).toFixed(1)} × ${(b[5]-b[2]).toFixed(1)} mm` : "no faces";
-  setHTML(info, html`Part name: ${p.name}<br>Size: ${dims}<br>${!partCounts()[i] && p.solid ? "Inside the model (no outside surface)" : html`Triangles: ${partCounts()[i].toLocaleString()}`}${S.printAs === "one" ? "" : html` · Filament ${p.filament}`}`);
+  setHTML(info, html`${uiText("partName")} ${p.name}<br>${uiText("size")} ${dims}<br>${!partCounts()[i] && p.solid ? uiText("insideTheModelNoOutsideSurface2") : html`${uiText("triangles")} ${partCounts()[i].toLocaleString(numberLocale)}`}${S.printAs === "one" ? "" : html` · ${uiText("filament")} ${p.filament}`}`);
   info.hidden = false;
 }
 $("xfPanel").addEventListener("focusin", () => { if (S.G) xfSnap = snapshot(); });
@@ -3051,15 +3058,15 @@ $("xfPanel").addEventListener("change", () => {
 });
 $("healOn").onchange = () => {
   const i = S.active, p = S.parts[i]; if (!S.G || i <= 0 || !p) return;
-  if ($("healOn").checked && !healBase(i)) { $("healOn").checked = false; status(`${p.name} has no cut to heal`); return; }
+  if ($("healOn").checked && !healBase(i)) { $("healOn").checked = false; status(uiText("hasNoCutToHeal", p.name)); return; }
   pushUndo();
   if ($("healOn").checked) p.heal = { r: healDefault(i) }; else delete p.heal;
-  afterEdit($("healOn").checked ? `Heal joint on ${p.name}: blends ${p.heal.r} mm from the cut` : `Heal joint off on ${p.name}`);
+  afterEdit($("healOn").checked ? uiText("healJointOnBlendsMmFromThe", p.name, p.heal.r) : uiText("healJointOffOn", p.name));
 };
 $("healR").onchange = () => {
   const i = S.active, p = S.parts[i]; if (!S.G || i <= 0 || !p?.heal) return;
   const r = +$("healR").value; if (!(r > 0)) { refreshUI(); return; }
-  pushUndo(); p.heal = { r }; afterEdit(`Heal blend on ${p.name}: ${r} mm`);
+  pushUndo(); p.heal = { r }; afterEdit(uiText("healBlendOnMm", p.name, r));
 };
 $("gapOpen").onclick = () => { if (S.G && S.active > 0) setGap(selected(), "open"); };
 $("gapFill").onclick = () => { if (S.G && S.active > 0) setGap(selected(), "fill"); };
@@ -3077,7 +3084,7 @@ $("stretchPct").onchange = () => {
 };
 $("xfReset").onclick = () => {
   const p = S.parts[S.active]; if (!S.G || S.active <= 0 || !p.xf) return;
-  pushUndo(); delete p.xf; xfEdited(S.active); afterEdit(`Transform reset on ${p.name}`);
+  pushUndo(); delete p.xf; xfEdited(S.active); afterEdit(uiText("transformResetOn", p.name));
 };
 
 // ---------------------------------------------------------------- transform gizmo
@@ -3136,7 +3143,7 @@ try { gzSlide = localStorage.getItem("meshsplit:gzSlide") || "free"; } catch {}
 function setSlide(m) {
   gzSlide = m;
   try { localStorage.setItem("meshsplit:gzSlide", m); } catch {}
-  if (m === "joint" && S.G && S.active > 0 && !jointFrame(S.active)) status(`${S.parts[S.active].name} has no cut, so it moves on the world axes`);
+  if (m === "joint" && S.G && S.active > 0 && !jointFrame(S.active)) status(uiText("hasNoCutSoItMovesOn", S.parts[S.active].name));
   refreshUI();
 }
 $("mvFree").onclick = () => setSlide("free");
@@ -3174,7 +3181,7 @@ function setGizmoJoint(on) {
   try { localStorage.setItem("meshsplit:gzJoint", on ? "1" : "0"); } catch {}
   if (on && S.G && S.active > 0) {
     if (!gzOn || gzMode !== "rotate") { gzOn = true; gzMode = "rotate"; if (S.tool !== "orbit") setTool("orbit"); }
-    if (!jointFrame(S.active)) status(`${S.parts[S.active].name} has no cut, so it rotates on the world axes`);
+    if (!jointFrame(S.active)) status(uiText("hasNoCutSoItRotatesOn", S.parts[S.active].name));
   }
   syncGizmo();
 }
@@ -3275,18 +3282,21 @@ function pickJointAt(ev) {
   rc.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera);
   m.updateMatrixWorld();
   const h = rc.intersectObject(m, false)[0];
-  if (!h) { status("Missed the replacement; Pick joint again"); refreshUI(); return; }
+  if (!h) { status(uiText("missedTheReplacementPickJointAgain")); refreshUI(); return; }
   const lp = m.worldToLocal(h.point.clone());
-  repEdit((rp) => { rp.joint = { p: lp.toArray(), n: h.face.normal.toArray() }; rp.flip = false; }, "Joint set on the replacement");
+  repEdit((rp) => { rp.joint = { p: lp.toArray(), n: h.face.normal.toArray() }; rp.flip = false; }, uiText("jointSetOnTheReplacement"));
 }
 $("repBtn").onclick = () => $("repIn").click();
 $("repIn").onchange = async () => {
   const f = $("repIn").files[0]; $("repIn").value = ""; if (!f) return;
-  busy(true); try { await replaceActive(f); } catch (e) { console.error(e); alert(e.message); } busy(false);
+  busy(true); try { await replaceActive(f); } catch (e) { console.error(e); alert(errorText(e.message)); } busy(false);
 };
-$("repDel").onclick = () => { const p = S.parts[S.active]; if (!p?.rep) return; pushUndo(); delete p.rep; afterEdit(`${p.name}: replacement removed`); };
+$("repDel").onclick = () => { const p = S.parts[S.active]; if (!p?.rep) return; pushUndo(); delete p.rep; afterEdit(uiText("replacementRemoved", p.name)); };
 // ---------------------------------------------------------------- connectors: panel, part card, parts list
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const countMessages = { connector: "connectorCount", plate: "plateCount", piece: "pieceCount", cut: "cutCount", seam: "seamCount", part: "partCount" };
+const plural = (n, one, many = `${one}s`) => countMessages[one] && many === `${one}s`
+  ? uiText(countMessages[one], n, n === 1 ? "" : "s")
+  : `${n} ${n === 1 ? one : many}`;
 // Brackets in the parts list's left gutter, one per connector: [{ a, b (part indexes), bad }].
 function partLinks() {
   return connState().list.filter((e) => e.state === "ok" || e.state === "bad").map((e) => ({ a: e.s.a, b: e.s.b, bad: e.state === "bad" }));
@@ -3334,9 +3344,9 @@ $("caClr").onchange = () => setConnAdd({ clr: Math.max(0, Math.min(2, +$("caClr"
 $("caMin").onchange = () => setConnAdd({ min: Math.max(1, Math.min(CONN_MAX, +$("caMin").value || 1)) });
 $("connAll").onclick = () => later(() => addConns(seams()));
 $("connSel").onclick = () => later(() => addConns(selSeams(), " between the selected parts"));
-$("connNone").onclick = () => setConns([], `Removed ${plural(S.conns.length, "connector")}`);
+$("connNone").onclick = () => setConns([], uiText("connectorsRemoved", plural(S.conns.length, "connector")));
 $("connDone").onclick = () => setGizmo("off");
-$("connPrintParts").onclick = () => { setPrintAs("parts"); status(`Print as: ${PRINT_AS.parts}`); };
+$("connPrintParts").onclick = () => { setPrintAs("parts"); status(uiText("printAs2", PRINT_AS.parts)); };
 // The part card's Connectors: the selected parts' connectors. With one part selected, clicking one opens its settings
 // under it; with several, the settings under the list apply to all of them ("Mixed" where they differ).
 let connOpen = ""; // connKey of the open row
@@ -3360,7 +3370,7 @@ function refreshConnCard() {
   for (const e of list) {
     const open = !multi && connKey(e.c) === connOpen, row = document.createElement("div");
     row.className = `cRow${e.state === "ok" ? "" : " bad"}${open ? " open" : ""}`;
-    setHTML(row, html`<span class="nm">${connName(e, multi ? -1 : S.active)}</span><span class="what">${e.c.peg ? "Plug" : "Dowel"} ${e.c.d} mm</span>`);
+    setHTML(row, html`<span class="nm">${connName(e, multi ? -1 : S.active)}</span><span class="what">${e.c.peg ? uiText("plug") : uiText("dowel")} ${e.c.d} mm</span>`);
     if (!multi) row.onclick = () => { connOpen = open ? "" : connKey(e.c); refreshConnCard(); };
     if (e.s) { row.onmouseenter = () => { seamHover = e.s; updateConnGhosts(); }; row.onmouseleave = () => { if (seamHover === e.s) { seamHover = null; updateConnGhosts(); } }; }
     rows.appendChild(row);
@@ -3377,31 +3387,31 @@ function refreshConnCard() {
   for (const b of $("connStyle").children) b.classList.toggle("on", style === b.dataset.cs);
   $("connStyle").style.visibility = type === "dowel" ? "hidden" : "";
   for (const [id, f] of [["connD", (e) => e.c.d], ["connDepth", (e) => e.c.depth], ["connClr", (e) => e.c.clr]]) {
-    const v = same(f); $(id).placeholder = v === undefined ? "Mixed" : "";
+    const v = same(f); $(id).placeholder = v === undefined ? uiText("mixed") : "";
     if (document.activeElement !== $(id)) $(id).value = v ?? "";
   }
   const plugs = T.filter((e) => e.c.peg && e.s), on = $("connOn");
   $("connOnRow").hidden = !plugs.length;
-  if (multi) setHTML(on, html`<button data-swap="1" title="Put each peg on the other part, and its hole in this one">Swap sides</button>`);
-  else if (plugs.length) { const e = plugs[0]; setHTML(on, html`${[e.s.a, e.s.b].map((j) => html`<button data-on="${j}" class="${S.parts[j].uid === e.c.peg ? "on" : ""}" title="The peg sticks out of ${S.parts[j].name}">${S.parts[j].name}</button>`)}`); }
-  $("connNote").textContent = multi ? `Changes apply to these ${plural(T.length, "connector")}.` : "";
+  if (multi) setHTML(on, html`<button data-swap="1" title="${uiText("swapConnectorSidesHint")}">${uiText("swapConnectorSides")}</button>`);
+  else if (plugs.length) { const e = plugs[0]; setHTML(on, html`${[e.s.a, e.s.b].map((j) => html`<button data-on="${j}" class="${S.parts[j].uid === e.c.peg ? "on" : ""}" title="${uiText("pegSticksOutOf", S.parts[j].name)}">${S.parts[j].name}</button>`)}`); }
+  $("connNote").textContent = multi ? uiText("connectorChangesApply", plural(T.length, "connector")) : "";
 }
 // The connectors the card's settings act on: the open one, or with several parts selected every one listed.
 function connTargets() { const { list, multi } = connCard(); return multi ? list : list.filter((e) => connKey(e.c) === connOpen); }
-const connEdit = (fn, what) => { const T = connTargets(); if (T.length) editConns(T.map((e) => e.k), fn, T.length > 1 ? `${what} on ${T.length} connectors` : `${what}: ${connName(T[0])}`); };
+const connEdit = (fn, what) => { const T = connTargets(); if (T.length) editConns(T.map((e) => e.k), fn, T.length > 1 ? uiText("editedConnectorCount", what, T.length) : `${what}: ${connName(T[0])}`); };
 for (const b of $("connType").children) b.onclick = () => {
   const t = b.dataset.ct, T = connTargets(); if (!T.length) return;
-  if (!t) setConns(S.conns.filter((_, k) => !T.some((e) => e.k === k)), `Removed ${plural(T.length, "connector")}`);
-  else connEdit((c, e) => { if (t === "dowel") c.peg = null; else if (!c.peg) c.peg = e.s ? connPegSide(c, e.s) : c.a; }, t === "plug" ? "Plug" : "Dowel");
+  if (!t) setConns(S.conns.filter((_, k) => !T.some((e) => e.k === k)), uiText("connectorsRemoved", plural(T.length, "connector")));
+  else connEdit((c, e) => { if (t === "dowel") c.peg = null; else if (!c.peg) c.peg = e.s ? connPegSide(c, e.s) : c.a; }, t === "plug" ? uiText("plug") : uiText("dowel"));
 };
-$("connShape").onchange = () => connEdit((c) => { c.shape = $("connShape").value; }, "Shape");
-for (const b of $("connStyle").children) b.onclick = () => connEdit((c) => { if (c.peg) c.style = b.dataset.cs; }, b.dataset.cs === "prism" ? "Prism" : "Frustum");
-for (const [id, k, lo, hi, what] of [["connD", "d", 0.5, Infinity, "Size"], ["connDepth", "depth", 0.5, Infinity, "Depth"], ["connClr", "clr", 0, 2, "Clearance"]])
+$("connShape").onchange = () => connEdit((c) => { c.shape = $("connShape").value; }, uiText("shape"));
+for (const b of $("connStyle").children) b.onclick = () => connEdit((c) => { if (c.peg) c.style = b.dataset.cs; }, b.dataset.cs === "prism" ? uiText("prism") : uiText("frustum"));
+for (const [id, k, lo, hi, what] of [["connD", "d", 0.5, Infinity, uiText("size2")], ["connDepth", "depth", 0.5, Infinity, uiText("depth")], ["connClr", "clr", 0, 2, uiText("clearance")]])
   $(id).onchange = () => { const v = +$(id).value; if ($(id).value !== "" && v >= lo) connEdit((c) => { c[k] = Math.min(hi, v); }, `${what} ${v} mm`); };
 $("connOn").onclick = (ev) => {
   const b = ev.target.closest("button"); if (!b) return;
-  if (b.dataset.swap) connEdit((c) => { if (c.peg) c.peg = c.peg === c.a ? c.b : c.a; }, "Swapped peg and hole");
-  else connEdit((c) => { c.peg = S.parts[+b.dataset.on].uid; }, `Peg on ${S.parts[+b.dataset.on].name}`);
+  if (b.dataset.swap) connEdit((c) => { if (c.peg) c.peg = c.peg === c.a ? c.b : c.a; }, uiText("pegAndHoleSwapped"));
+  else connEdit((c) => { c.peg = S.parts[+b.dataset.on].uid; }, uiText("pegOnPart", S.parts[+b.dataset.on].name));
 };
 // Clicking a connector's ghost opens it in the part card.
 function connPick(k) {
@@ -3410,15 +3420,15 @@ function connPick(k) {
 }
 // One part / Painted / Merged STL leave connectors out: said with the export.
 const connLeftOut = () => { const n = connState().list.filter((e) => e.state === "ok").length; return n ? ` Your ${plural(n, "connector")} ${n > 1 ? "are" : "is"} left out: Print as Parts includes them.` : ""; };
-$("repFlip").onclick = () => repEdit((r) => { if (r.joint) r.joint = null; else r.flip = !r.flip; }, "Flipped joint end");
-$("repRoll").onclick = () => repEdit((r) => { r.roll = ((r.roll || 0) + 90) % 360; }, "Rolled 90°");
+$("repFlip").onclick = () => repEdit((r) => { if (r.joint) r.joint = null; else r.flip = !r.flip; }, uiText("flippedJointEnd"));
+$("repRoll").onclick = () => repEdit((r) => { r.roll = ((r.roll || 0) + 90) % 360; }, uiText("rolled90"));
 $("repPick").onclick = () => {
   const p = S.parts[S.active]; if (!p?.rep) return;
-  if (p.rep.joint && !pickingJoint) { repEdit((r) => { r.joint = null; }, "Joint back to auto"); return; }
-  pickingJoint = !pickingJoint; refreshUI(); status(pickingJoint ? "Click the replacement where it attaches" : "");
+  if (p.rep.joint && !pickingJoint) { repEdit((r) => { r.joint = null; }, uiText("jointBackToAuto")); return; }
+  pickingJoint = !pickingJoint; refreshUI(); status(pickingJoint ? uiText("clickTheReplacementWhereItAttaches") : "");
 };
-$("repKeep").onchange = () => repEdit((r) => { r.inPlace = $("repKeep").checked; }, $("repKeep").checked ? "Kept in place" : "Lined up on the joint");
-$("repFit").onchange = () => repEdit((r) => { r.fit = $("repFit").checked; }, $("repFit").checked ? "Fit to old part" : "Original size");
+$("repKeep").onchange = () => repEdit((r) => { r.inPlace = $("repKeep").checked; }, $("repKeep").checked ? uiText("keptInPlace2") : uiText("linedUpOnTheJoint"));
+$("repFit").onchange = () => repEdit((r) => { r.fit = $("repFit").checked; }, $("repFit").checked ? uiText("fitToOldPart") : uiText("originalSize"));
 $("repEmbed").onchange = () => repEdit((r) => { r.embed = Math.max(0, +$("repEmbed").value || 0); }, "Embed changed");
 
 // ---------------------------------------------------------------- AI review
@@ -3580,24 +3590,24 @@ const statsForLLM = (st) => ({ ...st, parts: st.parts.map(({ _frags, ...p }) => 
 
 function localChecks(st) {
   const out = [], un = st.parts.find((p) => p.id === 0);
-  if (un) out.push({ severity: un.area_pct > 5 ? "high" : "medium", parts: [0], problem: `${un.faces.toLocaleString()} faces still Unassigned (${un.area_pct}% of area)`,
-    fix: "Seed them into a part and Segment, or Fill/Brush them" });
+  if (un) out.push({ severity: un.area_pct > 5 ? "high" : "medium", parts: [0], problem: uiText("facesStillUnassignedOfArea", un.faces.toLocaleString(numberLocale), un.area_pct),
+    fix: uiText("seedThemIntoAPartAndSegment") });
   for (const p of st.parts) {
     if (p.id === 0) continue;
     if (p.fragments > 1) out.push({ severity: p.stray_area_pct_of_part > 2 ? "high" : p.stray_area_pct_of_part > 0.2 ? "medium" : "low", parts: [p.id],
-      problem: `#${p.id} ${p.name} is in ${p.fragments} disconnected pieces (${p.stray_area_pct_of_part}% of its area is stray)`,
-      fix: "Smooth, or Brush/Fill the stray pieces into the neighbor; each piece becomes its own body in Part STLs" });
-    if (p.area_pct < 0.2) out.push({ severity: "low", parts: [p.id], problem: `#${p.id} ${p.name} is a sliver (${p.area_pct}% of area, ${p.faces} faces)`,
-      fix: "Merge it into its neighbor unless it is a real detail" });
+      problem: uiText("isInDisconnectedPiecesOfItsArea", p.id, p.name, p.fragments, p.stray_area_pct_of_part),
+      fix: uiText("smoothOrBrushFillTheStrayPieces") });
+    if (p.area_pct < 0.2) out.push({ severity: "low", parts: [p.id], problem: uiText("isASliverOfAreaFaces", p.id, p.name, p.area_pct, p.faces),
+      fix: uiText("mergeItIntoItsNeighborUnlessIt") });
   }
   for (const p of st.parts) { // a closed part that encloses negative volume prints as nothing or as a hole
     if (p.id === 0) continue;
     const v = partSoup(p.id);
-    if (v?.length && core.soupVolume(v) < 0) out.push({ severity: "high", parts: [p.id], problem: `#${p.id} ${p.name} is inside out as a separate solid (a recess with more than one cut)`,
-      fix: "Merge it into the part it is cut into, or Brush its rim so it has a single cut" });
+    if (v?.length && core.soupVolume(v) < 0) out.push({ severity: "high", parts: [p.id], problem: uiText("isInsideOutAsASeparateSolid", p.id, p.name),
+      fix: uiText("mergeItIntoThePartItIs") });
   }
   for (const h of hits) if (S.parts[h[0]] && S.parts[h[1]]) out.push({ severity: "high", parts: h, problem: hitText(h),
-    fix: "Move, rotate or stretch one of them (e.g. stretch the arms that hold it) until the warning clears" });
+    fix: uiText("moveRotateOrStretchOneOfThem") });
   return out;
 }
 
@@ -3621,7 +3631,7 @@ const LLM = { st: null, wait: new Map(), prog: new Map(), seq: 0, models: {}, jo
 function llmAsk(msgs, key, ms = 30000) { // plugin round trip: resolves with the reply that carries `key`
   return new Promise((res, rej) => {
     LLM.wait.set(key, res); for (const m of msgs) window.orca.postMessage(m);
-    setTimeout(() => { if (LLM.wait.delete(key)) rej(new Error("No reply from the plugin")); }, ms);
+    setTimeout(() => { if (LLM.wait.delete(key)) rej(new Error(uiText("noReplyFromThePlugin"))); }, ms);
   });
 }
 function llmReply(m) { // called from the plugin bridge for llm_* messages
@@ -3659,7 +3669,7 @@ async function llmSendName(body, onProgress, signal) {
         }
       }
     } catch (e) { if (signal.aborted) return cancelled; throw e; }
-    return last || { ok: false, error: "The local server closed the connection without an answer" };
+    return last || { ok: false, error: uiText("theLocalServerClosedTheConnectionWithout") };
   }
   const t = JSON.stringify(body), id = `n${Date.now().toString(36)}-${++LLM.seq}`, n = Math.max(1, Math.ceil(t.length / (512 * 1024)));
   const parts = Array.from({ length: n }, (_, i) => ({ cmd: "llm_name", id, part: i, of: n, data: t.slice(i * 512 * 1024, (i + 1) * 512 * 1024) }));
@@ -3674,9 +3684,9 @@ async function llmSendName(body, onProgress, signal) {
 const llmWho = (j) => j.provider === "custom" ? (j.base_url || "").replace(/^https?:\/\//, "") : j.label;
 function llmShow(j) {
   LLM.st = j;
-  setHTML($("aiState"), html`${j.configured ? html`${llmWho(j)} · <b style="color:var(--fg)">${j.model || "the loaded model"}</b>` : "No AI model connected yet."}`);
-  $("aiState").title = j.configured ? `${j.label}${j.has_key ? ` · key ${j.source === "saved" ? "saved" : `from ${j.key_note || j.source}`}` : ""}` : "";
-  $("aiChange").textContent = j.configured ? "Change" : "Connect";
+  setHTML($("aiState"), html`${j.configured ? html`${llmWho(j)} · <b style="color:var(--fg)">${j.model || uiText("theLoadedModel")}</b>` : uiText("noAIModelConnectedYet")}`);
+  $("aiState").title = j.configured ? `${j.label}${j.has_key ? uiText("key", j.source === "saved" ? uiText("saved") : uiText("from", j.key_note || j.source)) : ""}` : "";
+  $("aiChange").textContent = j.configured ? uiText("change") : uiText("connect");
   $("aiBtn").disabled = !j.configured;
   llmFillModels(j.provider);
   return j;
@@ -3687,8 +3697,8 @@ const MODEL_HINTS = {
   anthropic: ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
   custom: [],
 };
-const KEY_HELP = { openrouter: "Get a key at openrouter.ai/keys", openai: "Get a key at platform.openai.com/api-keys",
-  anthropic: "Get a key at console.anthropic.com", custom: "LM Studio, Ollama and other OpenAI-compatible servers. Key optional." };
+const KEY_HELP = { openrouter: uiText("getAKeyAtOpenrouterAiKeys"), openai: uiText("getAKeyAtPlatformOpenaiCom"),
+  anthropic: uiText("getAKeyAtConsoleAnthropicCom"), custom: uiText("lmStudioOllamaAndOtherOpenAICompatible") };
 function llmFillModels(pid) {
   const list = [...new Set([...(MODEL_HINTS[pid] || []), ...(LLM.models[pid] || [])])];
   setHTML($("aiModels"), html`${list.map((m) => html`<option value="${m}">`)}`);
@@ -3700,10 +3710,10 @@ function llmFillSettings(pid) {
   $("aiUrl").value = cur && p.id === "custom" ? j.base_url : p.base_url;
   $("aiKey").value = "";
   const hasKey = cur && j.has_key;
-  $("aiKey").placeholder = hasKey ? (j.source === "saved" ? "saved (type to replace)" : `set by ${j.key_note || j.source}`) : p.needs_key ? "paste your API key" : "optional";
-  $("aiKeyNote").textContent = (KEY_HELP[p.id] || "") + (j.in_browser && p.needs_key ? ". The key is saved in this browser only and sent only to this provider." : "");
+  $("aiKey").placeholder = hasKey ? (j.source === "saved" ? uiText("savedTypeToReplace") : uiText("setBy", j.key_note || j.source)) : p.needs_key ? uiText("pasteYourAPIKey") : uiText("optional");
+  $("aiKeyNote").textContent = (KEY_HELP[p.id] || "") + (j.in_browser && p.needs_key ? uiText("theKeyIsSavedInThisBrowser") : "");
   $("aiModel").value = cur ? j.model : p.model;
-  $("aiModel").placeholder = p.id === "custom" ? "blank: the model loaded in the server" : "model id";
+  $("aiModel").placeholder = p.id === "custom" ? uiText("blankTheModelLoadedInTheServer") : uiText("modelId");
   $("aiForget").hidden = !(hasKey && j.source === "saved");
   llmFillModels(p.id); llmConnNote("");
 }
@@ -3714,9 +3724,9 @@ function llmSettings(on) {
   if (on) { llmFillSettings(LLM.st.provider); $("aiSetCancel").hidden = !LLM.st.configured; LLM.warned = ""; (LLM.st.needs_key && !LLM.st.has_key ? $("aiKey") : $("aiModel")).focus(); }
 }
 async function llmStatus() {
-  if (!IN_ORCA && location.protocol === "file:") { $("aiState").textContent = "AI naming needs the local server: uv run mesh-splitter"; $("aiBtn").disabled = true; $("aiChange").hidden = true; return { configured: false }; }
+  if (!IN_ORCA && location.protocol === "file:") { $("aiState").textContent = uiText("aiNamingNeedsTheLocalServerUv"); $("aiBtn").disabled = true; $("aiChange").hidden = true; return { configured: false }; }
   try { return llmShow(await llmGetStatus()); }
-  catch { $("aiState").textContent = IN_ORCA ? "The plugin is not answering. Reopen the Mesh Splitter tab." : "The local server is not running."; return { configured: false }; }
+  catch { $("aiState").textContent = IN_ORCA ? uiText("thePluginIsNotAnsweringReopenThe") : uiText("theLocalServerIsNotRunning"); return { configured: false }; }
 }
 // Connect: save the settings, then test them. Closes on success; a warning (e.g. unknown model) closes on the second click.
 async function llmSave(extra = {}) {
@@ -3725,18 +3735,18 @@ async function llmSave(extra = {}) {
   if ($("aiKey").value.trim()) patch.api_key = $("aiKey").value.trim();
   const sig = JSON.stringify([patch.provider, patch.model, patch.base_url]);
   const j = await llmSaveSettings(patch).catch((e) => ({ ok: false, error: e.message }));
-  if (j.ok === false) { llmConnNote(j.error, "bad"); return; }
+  if (j.ok === false) { llmConnNote(errorText(j.error), "bad"); return; }
   $("aiKey").value = ""; llmShow(j); llmFillSettings(j.provider); $("aiSetCancel").hidden = !j.configured;
-  if (extra.clear_key) { llmConnNote("Key deleted.", ""); return; }
-  if (!j.configured) { llmConnNote(`Paste your ${j.label} API key, then click Connect.`, "bad"); $("aiKey").focus(); return; }
+  if (extra.clear_key) { llmConnNote(uiText("keyDeleted"), ""); return; }
+  if (!j.configured) { llmConnNote(uiText("pasteYourAPIKeyThenClickConnect", j.label), "bad"); $("aiKey").focus(); return; }
   if (LLM.warned === sig) { llmSettings(false); return; }
-  llmConnNote(`Checking ${llmWho(j)}…${IN_ORCA ? " Click Yes if OrcaSlicer asks to allow the connection." : ""}`);
+  llmConnNote(uiText("checking", llmWho(j), IN_ORCA ? uiText("clickYesIfOrcaSlicerAsksToAllow") : ""));
   $("aiSave").disabled = true;
   const t = await llmTest(); $("aiSave").disabled = false;
   if (t.models?.length) { LLM.models[j.provider] = t.models; llmFillModels(j.provider); }
-  if (!t.ok) { llmConnNote(t.error || "Could not connect.", "bad"); return; }
-  if (t.warning) { LLM.warned = sig; llmConnNote(`${t.warning} Click Connect again to use it anyway.`, "warn"); return; }
-  llmConnNote(`Connected to ${llmWho(j)}.`, "ok"); status(`AI naming uses ${llmWho(j)} · ${j.model || "the loaded model"}`);
+  if (!t.ok) { llmConnNote(errorText(t.error) || uiText("couldNotConnect"), "bad"); return; }
+  if (t.warning) { LLM.warned = sig; llmConnNote(uiText("clickConnectAgainToUseItAnyway", errorText(t.warning)), "warn"); return; }
+  llmConnNote(uiText("connectedTo", llmWho(j)), "ok"); status(uiText("aiNamingUses", llmWho(j), j.model || uiText("theLoadedModel")));
   setTimeout(() => { if (!$("aiSet").hidden && $("aiConn").classList.contains("ok")) llmSettings(false); }, 700);
 }
 $("aiChange").onclick = () => llmSettings(true);
@@ -3749,16 +3759,16 @@ for (const id of ["aiKey", "aiUrl", "aiModel"]) $(id).addEventListener("keydown"
 function renderNaming(R) {
   const o = $("aiOut"), nP = S.parts.length; o.replaceChildren();
   const ai = R.ai, add = (h) => setHTML(o, h, "beforeend");
-  if (R.error) add(html`<div class="iss high">${R.error}${R.raw ? html`<div class="fix">${R.raw.slice(0, 300)}</div>` : ""}</div>`);
+  if (R.error) add(html`<div class="iss high">${errorText(R.error)}${R.raw ? html`<div class="fix">${R.raw.slice(0, 300)}</div>` : ""}</div>`);
   if (ai?.object || ai?.summary) add(html`<div class="small" style="margin-top:4px"><b style="color:var(--fg)">${ai.object || ""}</b> ${ai.summary || ""}</div>`);
   const names = (ai?.parts || []).filter((p) => Number.isInteger(p.id) && p.id > 0 && p.id < nP && p.name);
   if (names.length) {
-    add(html`<div class="sec">Names</div>`);
+    add(html`<div class="sec">${uiText("names")}</div>`);
     const box = document.createElement("div"); o.appendChild(box);
     for (const p of names) {
       const cur = S.parts[p.id], row = document.createElement("label"); row.className = "nm";
       const conf = typeof p.confidence === "number" ? ` (${Math.round(p.confidence * 100)}%)` : "";
-      row.title = `Now: ${cur.name}${conf}`;
+      row.title = uiText("now", cur.name, conf);
       setHTML(row, html`<input type="checkbox" ${p.name !== cur.name && (p.confidence ?? 1) >= 0.4 ? "checked" : ""}><span><span class="sw" style="background:${cur.color}"></span> #${p.id}</span><input type="text" value="${p.name}">`);
       row.dataset.id = p.id; box.appendChild(row);
     }
@@ -3768,24 +3778,24 @@ function renderNaming(R) {
       if (!rows.length) return;
       pushUndo();
       for (const r of rows) { const v = r.querySelector("input[type=text]").value.trim(); if (v) S.parts[+r.dataset.id].name = v; }
-      afterEdit(`Renamed ${rows.length} part(s)`);
+      afterEdit(uiText("renamedPartS", rows.length));
     };
     o.appendChild(b);
   }
   const issues = [...(R.checks || []).map((x) => ({ ...x, src: "check" })), ...(ai?.issues || []).map((x) => ({ ...x, src: "AI" }))];
-  if (issues.length || R.checks) add(html`<div class="sec">Issues</div>`);
-  if (!issues.length && R.checks && !R.pending) add(html`<div class="small">None found.</div>`);
+  if (issues.length || R.checks) add(html`<div class="sec">${uiText("issues")}</div>`);
+  if (!issues.length && R.checks && !R.pending) add(html`<div class="small">${uiText("noneFound")}</div>`);
   for (const x of issues) {
     const ids = (x.parts || []).filter((i) => Number.isInteger(i) && i >= 0 && i < nP);
     const d = document.createElement("div"); d.className = `iss ${["high", "medium", "low"].includes(x.severity) ? x.severity : "low"}`;
-    setHTML(d, html`${x.problem} <span class="small">· ${x.src}</span>${x.fix ? html`<div class="fix">${x.fix}</div>` : ""}`);
-    d.title = ids.length ? "Click: make the first part active and show only these parts (eye button shows all again)" : "";
-    d.onclick = () => { if (!ids.length) return; S.active = ids[0]; S.parts.forEach((p, i) => (p.visible = ids.includes(i))); afterEdit(`Showing ${ids.map((i) => "#" + i).join(", ")}`); };
+    setHTML(d, html`${x.problem} <span class="small">· ${x.src === "AI" ? uiText("ai") : uiText("check")}</span>${x.fix ? html`<div class="fix">${x.fix}</div>` : ""}`);
+    d.title = ids.length ? uiText("clickMakeTheFirstPartActiveAnd") : "";
+    d.onclick = () => { if (!ids.length) return; S.active = ids[0]; S.parts.forEach((p, i) => (p.visible = ids.includes(i))); afterEdit(uiText("showing", ids.map((i) => "#" + i).join(", "))); };
     o.appendChild(d);
   }
   if (R.images) {
     const urls = R.images.map((u) => { const b = atob(u.split(",")[1]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return URL.createObjectURL(new Blob([a], { type: "image/jpeg" })); });
-    add(html`<div class="small" style="margin-top:6px">Sent: <a href="${urls[0]}" target="_blank" style="color:var(--acc)">views</a> · <a href="${urls[1]}" target="_blank" style="color:var(--acc)">part sheet</a>${R.usage ? ` · ${R.usage.prompt_tokens ?? "?"}+${R.usage.completion_tokens ?? "?"} tokens` : ""}</div>`);
+    add(html`<div class="small" style="margin-top:6px">${uiText("sent")} <a href="${urls[0]}" target="_blank" style="color:var(--acc)">${uiText("views")}</a> · <a href="${urls[1]}" target="_blank" style="color:var(--acc)">${uiText("partSheet")}</a>${R.usage ? ` · ${R.usage.prompt_tokens ?? "?"}+${R.usage.completion_tokens ?? "?"} tokens` : ""}</div>`);
   }
 }
 
@@ -3794,23 +3804,23 @@ function runChecks() {
   const st = partStats(), checks = localChecks(st); renderNaming({ checks });
   const o = $("aiOut"); o.style.animation = "none"; void o.offsetWidth; o.style.animation = "msFade .3s ease-out"; // shows a re-run with the same result
   o.scrollIntoView({ block: "nearest" });
-  status(checks.length ? `Check parts: ${checks.length} issue${checks.length > 1 ? "s" : ""} found` : "Check parts: no issues found");
+  status(checks.length ? uiText("checkPartsIssueFound", checks.length, checks.length > 1 ? "s" : "") : uiText("checkPartsNoIssuesFound"));
 }
 const mmss = (ms) => { const t = Math.floor(ms / 1000); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
 function aiProgress(job) { // the progress box: what is happening now, for how long, and Cancel
   const st = LLM.st || {}, who = llmWho(st), m = job.m || {}, secs = (Date.now() - job.since) / 1000;
   const text = {
-    upload: "Handing the pictures to the plugin…",
-    permission: "Asking OrcaSlicer to allow the connection…",
-    sending: `Sending ${m.bytes ? `${(m.bytes / 1048576).toFixed(1)} MB ` : ""}to ${who}…`,
-    waiting: "Waiting for the model to start answering…",
-    thinking: "The model is thinking…",
-    writing: "Receiving part names…",
-  }[job.stage] || "Working…";
-  const detail = job.stage === "permission" ? "Click Yes if OrcaSlicer asks."
-    : job.stage === "thinking" ? `${(m.reasoning || 0).toLocaleString()} characters of reasoning so far.`
-    : job.stage === "writing" ? `${(m.chars || 0).toLocaleString()} characters received.`
-    : job.stage === "waiting" && secs > 20 ? `Connected. ${st.provider === "custom" ? "A local model can take a few minutes to read the pictures." : "Larger models can take a minute or two."}`
+    upload: uiText("handingThePicturesToThePlugin"),
+    permission: uiText("askingOrcaSlicerToAllowTheConnection"),
+    sending: uiText("sendingTo", m.bytes ? `${(m.bytes / 1048576).toFixed(1)} MB ` : "", who),
+    waiting: uiText("waitingForTheModelToStartAnswering"),
+    thinking: uiText("theModelIsThinking"),
+    writing: uiText("receivingPartNames"),
+  }[job.stage] || uiText("working");
+  const detail = job.stage === "permission" ? uiText("clickYesIfOrcaSlicerAsks")
+    : job.stage === "thinking" ? uiText("charactersOfReasoningSoFar", (m.reasoning || 0).toLocaleString(numberLocale))
+    : job.stage === "writing" ? uiText("charactersReceived", (m.chars || 0).toLocaleString(numberLocale))
+    : job.stage === "waiting" && secs > 20 ? uiText("connected", st.provider === "custom" ? uiText("aLocalModelCanTakeAFew") : uiText("largerModelsCanTakeAMinuteOr"))
     : "";
   $("aiStage").textContent = text; $("aiDetail").textContent = detail; $("aiTime").textContent = mmss(Date.now() - job.t0);
 }
@@ -3819,7 +3829,7 @@ async function runNaming() {
   if (LLM.st && !LLM.st.configured) { showAi(true); llmSettings(true); return; }
   const model = LLM.st?.model || "", ac = new AbortController();
   const job = LLM.job = { t0: Date.now(), since: Date.now(), stage: "upload", ac };
-  $("aiBtn").disabled = true; $("aiProg").hidden = false; $("aiStage").textContent = "Rendering views…"; $("aiDetail").textContent = ""; $("aiTime").textContent = "";
+  $("aiBtn").disabled = true; $("aiProg").hidden = false; $("aiStage").textContent = uiText("renderingViews"); $("aiDetail").textContent = ""; $("aiTime").textContent = "";
   await new Promise((r) => setTimeout(r, 30));
   let st, cap;
   try { st = partStats(); cap = captureForNaming(st); }
@@ -3831,11 +3841,11 @@ async function runNaming() {
   try {
     const j = await llmSendName({ model, images: cap.images, captions: cap.captions, stats: statsForLLM(st), hint: $("aiNote").value }, onProgress, ac.signal);
     lastNaming = j;
-    if (j.cancelled) { renderNaming({ checks, images: cap.images }); status("AI naming cancelled"); }
-    else if (!j.ok) { renderNaming({ checks, error: j.error, raw: j.raw, images: cap.images }); status("AI naming failed"); }
-    else { renderNaming({ checks, ai: j.result, images: cap.images, usage: j.usage }); status(`Named by ${j.model} in ${mmss(Date.now() - job.t0)}`); }
+    if (j.cancelled) { renderNaming({ checks, images: cap.images }); status(uiText("aiNamingCancelled")); }
+    else if (!j.ok) { renderNaming({ checks, error: j.error, raw: j.raw, images: cap.images }); status(uiText("aiNamingFailed")); }
+    else { renderNaming({ checks, ai: j.result, images: cap.images, usage: j.usage }); status(uiText("namedByIn", j.model, mmss(Date.now() - job.t0))); }
   } catch (e) {
-    renderNaming({ checks, error: IN_ORCA ? `No answer from the plugin (${e.message}). Reopen the Mesh Splitter tab and try again.` : DIRECT ? e.message : `The local server stopped answering: ${e.message}`, images: cap.images });
+    renderNaming({ checks, error: IN_ORCA ? uiText("noAnswerFromThePluginReopenThe", e.message) : DIRECT ? e.message : uiText("theLocalServerStoppedAnswering", e.message), images: cap.images });
   } finally { clearInterval(tick); LLM.job = null; $("aiProg").hidden = true; $("aiBtn").disabled = !LLM.st?.configured; }
 }
 $("aiStop").onclick = () => LLM.job?.ac.abort();
@@ -3857,9 +3867,9 @@ function exportPainted3MF() {
   download(`${S.name}_painted.3mf`, buildPainted3MF(true), "model/3mf");
   const ch = changedParts();
   const cnt = partCounts(), fils = [...new Set(S.parts.filter((_, i) => cnt[i] > 0).map((p) => p.filament))].sort((a, b) => a - b);
-  status(`Painted 3MF written. Uses filament slot(s) ${fils.join(", ")}; the slicer project needs at least ${Math.max(...fils)} filaments.` +
-    (ch.size ? " Rebuilt from moved/replaced parts (overlaps fuse in the slicer); original 3MF settings not carried over." :
-      S.source.type === "3mf" && S.tri !== S.mesh0[1] ? " Mesh rewritten for the smoothed boundaries; original 3MF settings not carried over." : "") + connLeftOut());
+  status(uiText("painted3MFWrittenUsesFilamentSlotS", fils.join(", "), Math.max(...fils)) +
+    (ch.size ? uiText("rebuiltFromMovedReplacedPartsOverlapsFuse") :
+      S.source.type === "3mf" && S.tri !== S.mesh0[1] ? uiText("meshRewrittenForTheSmoothedBoundariesOriginal") : "") + connLeftOut());
 }
 // One mesh, each triangle painted with its part's filament. reuse: keep the source 3MF (and its settings) when the
 // mesh is untouched; Send to Orca passes false, since it writes the mesh into the project itself.
@@ -3885,13 +3895,13 @@ const buildOne3MF = () => core.parts3MF(S.name, [{ name: S.name, filament: 1, so
 function exportOne3MF() {
   if (!S.G) return;
   download(`${S.name}.3mf`, buildOne3MF(), "model/3mf");
-  status(`3MF written: the model as one part.${connLeftOut()}`);
+  status(uiText("onePartWritten") + connLeftOut());
 }
 
 // ---------------------------------------------------------------- Print as: one part / painted / separate parts
 // How the result prints, chosen up front: it decides what the main Export / Send to Orca writes, and One part
 // hides the filament slots (part colors then only tell parts apart).
-const PRINT_AS = { one: "One part", paint: "Painted", parts: "Separate parts" };
+const PRINT_AS = { one: uiText("onePart"), paint: uiText("painted"), parts: uiText("separateParts") };
 function setPrintAs(mode, save = true) {
   if (!PRINT_AS[mode]) mode = "one";
   S.printAs = mode;
@@ -3911,7 +3921,7 @@ function initialPrintAs(raw) {
   if ((o?.parts || 0) > 1 || (raw?.groups?.length || 0) > 1) return "parts";
   return "one";
 }
-for (const b of $("printAs").children) b.onclick = () => { setPrintAs(b.dataset.mode); status(`Print as: ${PRINT_AS[b.dataset.mode]}`); };
+for (const b of $("printAs").children) b.onclick = () => { setPrintAs(b.dataset.mode); status(uiText("printAs2", PRINT_AS[b.dataset.mode])); };
 const exportMain = () => (platesOn() ? exportPlates3MF : { one: exportOne3MF, paint: exportPainted3MF, parts: exportParts3MF }[S.printAs || "one"])();
 // ---------------------------------------------------------------- Split to fit, Cut, plates
 // The bed every piece must fit: an X1 / P1 (256 mm, the default) or the size typed in the Split to fit bar.
@@ -3961,12 +3971,12 @@ function splitFit() {
   const fresh = [];
   for (const s of seams()) if (!has.has(s) && !connGate(s)) fresh.push(...connNew(s));
   const w = withoutClashes([...S.conns, ...fresh], fresh); S.conns = w.list; added = fresh.length - w.dropped;
-  if (!r.cuts.length && S.parts.length === before.parts.length && !added && S.printAs === "parts") { status("Split to fit: nothing left to cut"); setView("plates"); return; }
+  if (!r.cuts.length && S.parts.length === before.parts.length && !added && S.printAs === "parts") { status(uiText("splitToFitNothingLeftToCut")); setView("plates"); return; }
   pushUndo(before);
   printApart();
   afterEdit();
   const P = packed();
-  const msg = `Split to fit: ${plural(P.pieces.length, "piece")} on ${plural(P.plates.length, "plate")}` +
+  const msg = uiText("splitFitSummary", plural(P.pieces.length, "piece"), plural(P.plates.length, "plate")) +
     (S.parts.length > n0 ? `, ${plural(S.parts.length - n0, "cut")}` : "") + (added ? `, ${plural(added, "connector")}` : "") +
     (r.left.length ? `. ${r.left.map((i) => S.parts[i].name).join(", ")} still ${r.left.length > 1 ? "don't" : "doesn't"} fit: cut ${r.left.length > 1 ? "them" : "it"} with the Cut tool` : "");
   status(msg); toast(msg, !r.left.length);
@@ -3989,7 +3999,7 @@ const cutOpen = () => gzOn && gzMode === "cut" && !$("cutPanel").hidden;
 function syncCut() {
   const p = S.parts[S.active], replaced = !!p?.rep;
   const i = S.active, on = cutOpen() && i > 0 && !!p && !replaced;
-  $("cutHint").textContent = replaced ? "Remove the replacement before cutting this part." : "Click the part to cut.";
+  $("cutHint").textContent = replaced ? uiText("removeTheReplacementBeforeCuttingThisPart") : uiText("clickThePartToCut");
   $("cutHint").hidden = on; $("cutRows").hidden = !on; $("cutGo").disabled = !on;
   cutPlane.visible = on;
   if (!on) { render(); return; }
@@ -4025,10 +4035,10 @@ function cutPart(i, ax, t) {
   const pl = cutPlaneOf(i, ax, t);
   const before = snapshot(), name = S.parts[i].name;
   const k = core.checkedCut(S, i, pl);
-  if (k === -1) { status(`The plane misses ${name}. Move it across the part.`); return; }
-  if (k === -4) { status("Remove the replacement before cutting this part."); return; }
-  if (k === -3) { status(`A piece would be thinner than ${core.MIN_CUT} mm. Move the plane further into ${name}.`); return; }
-  if (k < 0) { status(`This cut can't leave both pieces of ${name} solid here. It runs where a seam or an earlier cut meets it. Move it, or cut across another axis.`); return; }
+  if (k === -1) { status(uiText("thePlaneMissesMoveItAcrossThe", name)); return; }
+  if (k === -4) { status(uiText("removeTheReplacementBeforeCuttingThisPart")); return; }
+  if (k === -3) { status(uiText("aPieceWouldBeThinnerThanMm", core.MIN_CUT, name)); return; }
+  if (k < 0) { status(uiText("cannotCutClosedParts", name)); return; }
   setMesh(S.pos, S.tri, S.G);
   S.parts[i].name = `${name} 1`; S.parts[k].name = `${name} 2`;
   // The new seam gets connectors. So does each seam with a part the cut part had connectors with that now has none
@@ -4142,7 +4152,7 @@ function drawPlates(fresh = false) {
     controls.target.copy(c); camera.position.copy(c).add(new V3(0, -0.5, 0.866).multiplyScalar(dist));
     camera.near = d / 1000; camera.far = d * 20; camera.updateProjectionMatrix(); controls.update(); render();
   }
-  if (P.left.length) status(`${P.left.map((k) => P.pieces[k].name).join(", ")} fit${P.left.length > 1 ? "" : "s"} no plate: cut ${P.left.length > 1 ? "them" : "it"} with the Cut tool`);
+  if (P.left.length) status(uiText("bedFitCutHint", P.left.map((k) => P.pieces[k].name).join(", "), P.left.length > 1 ? "" : "s", P.left.length > 1 ? "them" : "it"));
 }
 // The Split to fit bar, the Model / Plates switch and the export button's label, after every change.
 function syncPlatesUI() {
@@ -4150,14 +4160,14 @@ function syncPlatesUI() {
   $("fitBar").hidden = !need || fitHidden === S.name;
   if (need) {
     const b = theBed();
-    $("fitText").textContent = F.big.length ? `${F.big.length > 1 || S.parts.length > 2 ? `${plural(F.big.length, "part")} ${F.big.length > 1 ? "are" : "is"}` : `${S.name} is`} too big for the bed` : `${S.name} is too big for the bed`;
+    $("fitText").textContent = F.big.length ? `${F.big.length > 1 || S.parts.length > 2 ? `${plural(F.big.length, "part")} ${F.big.length > 1 ? "are" : "is"}` : `${S.name} is`} too big for the bed` : uiText("isTooBigForTheBed", S.name);
     $("bedSize").value = b.w;
   }
   const on = platesOn();
   $("viewSw").hidden = !on;
-  if (on) { const P = packed(); $("platesInfo").textContent = `${plural(P.pieces.length, "piece")} · ${plural(P.plates.length, "plate")}${P.left.length ? ` · ${P.left.length} too big` : ""}`; }
+  if (on) { const P = packed(); $("platesInfo").textContent = `${plural(P.pieces.length, "piece")} · ${plural(P.plates.length, "plate")}${P.left.length ? uiText("tooBig", P.left.length) : ""}`; }
   if (platesView && !on) setView("model"); else if (platesView) drawPlates();
-  if (!ORCA.on && S.G) $("expMain").lastChild.textContent = on ? "Export plates 3MF" : { one: "Export 3MF", paint: "Export painted 3MF", parts: "Export parts 3MF" }[S.printAs || "one"];
+  if (!ORCA.on && S.G) $("expMain").lastChild.textContent = on ? uiText("exportPlates3MF") : { one: uiText("export"), paint: uiText("exportPainted3MF"), parts: uiText("exportParts3MF") }[S.printAs || "one"];
   syncCut();
 }
 
@@ -4187,7 +4197,7 @@ async function exportPlates3MF() {
   try {
     const r = await buildPlates3MF();
     download(`${S.name}_plates.3mf`, r.out, "model/3mf");
-    if (!ORCA.on) status(`Plates 3MF written: ${plural(r.pieces, "piece")} on ${plural(r.plates, "plate")}. Open it in OrcaSlicer with File > Open.`);
+    if (!ORCA.on) status(uiText("platesWritten", plural(r.pieces, "piece"), plural(r.plates, "plate")));
   } catch (e) { console.error(e); status(e.message); toast(e.message); }
 }
 
@@ -4318,7 +4328,7 @@ function exportParts3MF() {
   const note = orcaFil?.length && top > orcaFil.length ? `Its parts use filament slots up to ${top}, and this project has ${orcaFil.length} filaments. ` +
     "Importing the file doesn't add filaments: add them in OrcaSlicer, change the parts' F numbers, or use Send to Orca, which adds them." : "";
   download(`${S.name}_parts.3mf`, out, "model/3mf", note);
-  if (!ORCA.on) status(`Multi-part 3MF written: ${parts.length} part(s), filament slot(s) ${fils.join(", ")}.`);
+  if (!ORCA.on) status(uiText("multiPart3MFWrittenPartSFilament", parts.length, fils.join(", ")));
 }
 
 function exportSTLs() {
@@ -4335,13 +4345,13 @@ function exportSTLs() {
     for (const d of connExtras(built)) put(d.name, d.soup);
   } finally { connOn = false; }
   download(`${S.name}_parts.zip`, zipSync(files, { level: 6 }), "application/zip");
-  status(`${Object.keys(files).length} STL(s) zipped; cut openings capped${S.parts.some(hasRep) ? ", replacements included" : ""}.`);
+  status(uiText("stlSZippedCutOpeningsCapped", Object.keys(files).length, S.parts.some(hasRep) ? uiText("replacementsIncluded") : ""));
 }
 function exportMergedSTL() {
   if (!S.G) return;
   const m = mergedSoup();
   download(`${S.name}_merged.stl`, stlBinary(m.v), "model/stl");
-  status(`Merged STL written (${(m.v.length / 9).toLocaleString()} triangles); moved/replaced parts overlap the rest and fuse in the slicer.${connLeftOut()}`);
+  status(uiText("mergedSTLWrittenTrianglesMovedReplacedParts", (m.v.length / 9).toLocaleString(numberLocale)) + connLeftOut());
 }
 
 const sessCache = {};
@@ -4353,6 +4363,7 @@ function encodeSession() {
 function applySession(txt) {
   const d = core.decodeSession(txt, S.mesh0[1].length / 3, S.coarse);
   S.labels = d.labels; S.parts = d.parts; S.conns = d.conns; S.active = 0;
+  if (S.parts[0]) S.parts[0].name = uiText("unassigned");
   if (d.mesh) setMesh(d.mesh.pos, d.mesh.tri);
   else if (S.tri !== S.mesh0[1]) setMesh(...S.mesh0);
   for (const r of d.reps) if (!REPS.has(r.id)) addRep(r.name, r.pos, r.id);
@@ -4361,9 +4372,9 @@ function applySession(txt) {
 function saveSession() { if (S.G) download(`${S.name}.split.json`, encodeSession(), "application/json"); }
 function loadSession(txt) {
   const before = snapshot();
-  try { applySession(txt); } catch (e) { alert(e.message); return; }
+  try { applySession(txt); } catch (e) { alert(errorText(e.message)); return; }
   pushUndo(before);
-  afterEdit("Session loaded");
+  afterEdit(uiText("sessionLoaded"));
 }
 const autosaveKey = () => `meshsplit:${S.name}:${S.mesh0[1].length / 3}`;
 function autosave() {
@@ -4380,7 +4391,7 @@ function restoreAutosave(split = null) {
     if (split && from !== null && from !== split) txt = null;
   } catch {}
   if (!txt) return false;
-  try { applySession(txt); afterEdit(`Restored your last session on ${S.name}. Auto split (A) starts over.`); return true; } catch (e) { console.warn("autosave ignored:", e.message); return false; }
+  try { applySession(txt); afterEdit(uiText("restoredYourLastSessionOnAutoSplit", S.name)); return true; } catch (e) { console.warn("autosave ignored:", e.message); return false; }
 }
 $("exp3mf").onclick = () => { closeMenus(); later(exportPainted3MF); };
 $("expParts").onclick = () => { closeMenus(); later(exportParts3MF); };
@@ -4388,7 +4399,7 @@ $("expMain").onclick = () => { closeMenus(); later(exportMain); };
 $("expStl").onclick = () => { closeMenus(); later(exportSTLs); };
 $("expMerged").onclick = () => { closeMenus(); later(exportMergedSTL); };
 $("saveSess").onclick = () => { closeMenus(); saveSession(); };
-$("loadSess").onclick = () => { closeMenus(); S.G ? $("sessIn").click() : alert("Open the mesh first."); };
+$("loadSess").onclick = () => { closeMenus(); S.G ? $("sessIn").click() : alert(uiText("openTheMeshFirst")); };
 $("sessIn").onchange = async () => { const f = $("sessIn").files[0]; if (f) loadSession(await f.text()); $("sessIn").value = ""; };
 
 // ---------------------------------------------------------------- boot
@@ -4400,7 +4411,7 @@ const qp = new URLSearchParams(location.search).get("file");
 if (qp) {
   busy(true);
   fetch("/" + qp.replace(/^\/+/, "")).then((r) => { if (!r.ok) throw new Error(`${qp}: HTTP ${r.status}`); return r.arrayBuffer(); })
-    .then((buf) => openBuf(qp.split("/").pop(), buf)).catch((e) => alert(e.message)).finally(() => busy(false));
+    .then((buf) => openBuf(qp.split("/").pop(), buf)).catch((e) => alert(errorText(e.message))).finally(() => busy(false));
 }
 
 // ---------------------------------------------------------------- OrcaSlicer plugin bridge
@@ -4421,17 +4432,17 @@ ORCA.save = (name, data, send = null, note = "") => {
   return new Promise((res, rej) => {
     ORCA.saves.set(id, { res, rej, name });
     for (let i = 0; i < n; i++) orcaSend({ cmd: "save", id, name, part: i, of: n, data: t.slice(i * CHUNK, (i + 1) * CHUNK), ...(send || {}) });
-    status(send ? "Sending to OrcaSlicer…" : `Saving ${name}…`);
+    status(send ? uiText("sendingToOrcaSlicer") : uiText("saving", name));
   }).then((m) => {
-    if (m.cancelled) { status("Save canceled"); return null; }
+    if (m.cancelled) { status(uiText("saveCanceled")); return null; }
     // after Send to Orca, OrcaSlicer opens the project with new object ids: the plugin says where the model is now
     if (send && m.source && S.source?.orca) { S.source.orca = { ...S.source.orca, ...m.source, id: null }; ORCA.cur = { ...S.source.orca }; }
     if (m.note) { status(m.note); toast(m.note, !m.warn); return m.path; }
     const base = String(m.path).split(/[\\/]/).pop(), where = m.folder || String(m.path).slice(0, -base.length - 1);
-    const msg = `Saved ${base} to ${where}${m.warn || ""}.` + (/\.3mf$/i.test(base) ? " Import it in OrcaSlicer with Ctrl+I." : "");
+    const msg = uiText("savedTo", base, where, m.warn || "") + (/\.3mf$/i.test(base) ? uiText("importItInOrcaSlicerWithCtrlI") : "");
     status(msg); toast(note ? `${msg} ${note}` : msg, !note);
     return m.path;
-  }).catch((e) => { status(`Save failed: ${e.message}`); alert(`Save failed: ${e.message}`); });
+  }).catch((e) => { status(uiText("saveFailed", errorText(e.message))); alert(uiText("saveFailed", e.message)); });
 };
 // Send to Orca: the plugin adds the split to a copy of the project, next to the original when it came from the plate,
 // and OrcaSlicer opens that copy as the project. (The plugin can also replace the original or its plate, but
@@ -4460,10 +4471,10 @@ ORCA.send = (mode = "add") => {
 function orcaRenderObjects() {
   for (const box of [$("orcaMenu"), $("dropOrca")]) {
     box.replaceChildren();
-    if (box === $("dropOrca") && ORCA.objects.length) setHTML(box, html`<div class="small" style="margin:8px 0 4px">From the plate:</div>`, "beforeend");
+    if (box === $("dropOrca") && ORCA.objects.length) setHTML(box, html`<div class="small" style="margin:8px 0 4px">${uiText("fromThePlate")}</div>`, "beforeend");
     for (const o of ORCA.objects) {
       const b = document.createElement("button"); b.title = o.name;
-      setHTML(b, html`${icon("open")}<span style="overflow:hidden;text-overflow:ellipsis;max-width:320px">${o.name}</span><span class="meta">${o.faces.toLocaleString()} faces${o.parts > 1 ? html` · ${o.parts} parts` : ""}${o.ignored ? html` · ${o.ignored} modifier(s) ignored` : ""}</span>`);
+      setHTML(b, html`${icon("open")}<span style="overflow:hidden;text-overflow:ellipsis;max-width:320px">${o.name}</span><span class="meta">${o.faces.toLocaleString(numberLocale)} faces${o.parts > 1 ? html` · ${o.parts} parts` : ""}${o.ignored ? html` · ${o.ignored} modifier(s) ignored` : ""}</span>`);
       b.onclick = () => { closeMenus(); orcaLoad(o); };
       box.appendChild(b);
     }
@@ -4473,9 +4484,9 @@ function orcaRenderObjects() {
 let rxTimer = 0;
 function orcaLoad(o, auto = false) { // auto: opened by itself, so the home screen shows it first (Start with this model)
   ORCA.cur = o; ORCA.auto = auto; ORCA.rx = null; const req = `${ORCA.nonce}-m${++ORCA.req}`; ORCA.want = req;
-  orcaSend({ cmd: "mesh", id: o.id, index: o.index, req }); busy(true); status(`Loading ${o.name} from the plate…`);
+  orcaSend({ cmd: "mesh", id: o.id, index: o.index, req }); busy(true); status(uiText("loadingFromThePlate", o.name));
   clearTimeout(rxTimer);
-  rxTimer = setTimeout(() => { if (ORCA.want === req) { ORCA.want = null; ORCA.rx = null; busy(false); alert(`${o.name} did not arrive from OrcaSlicer. Try again.`); } }, 60000);
+  rxTimer = setTimeout(() => { if (ORCA.want === req) { ORCA.want = null; ORCA.rx = null; busy(false); alert(uiText("didNotArriveFromOrcaSlicerTryAgain", o.name)); } }, 60000);
 }
 let plateTimer = 0;
 function orcaPlateChanged(m) {
@@ -4485,7 +4496,7 @@ function orcaPlateChanged(m) {
   const c = ORCA.cur, hit = c && ((m.id && m.id === String(c.id)) || (m.index >= 0 && m.index === c.index));
   if (HOME.mode === "plate" && hit && /Changed|Transformed/.test(m.event || "")) ORCA.homeStale = true; // homePlateSync reloads it
   else if (S.G && hit && /Changed|Deleted|Transformed/.test(m.event || ""))
-    status(`${S.name} changed on the plate since you opened it. Reopen it from the file menu to pick up the change.`);
+    status(uiText("changedOnThePlateSinceYouOpened", S.name));
 }
 // A new project in OrcaSlicer (opened or started, or every object on the plate swapped) while a model from the old
 // plate is open here: offer to load the new one, or load it without asking once the user opts in. The split of the
@@ -4515,7 +4526,7 @@ function orcaNewProject(prev, objs) {
   const list = $("newProjList"); list.replaceChildren();
   for (const o of objs) {
     const b = document.createElement("button"); b.className = "pri"; b.title = o.name;
-    b.textContent = `Load ${o.name}`;
+    b.textContent = uiText("load", o.name);
     b.onclick = () => { if ($("newProjRemember").checked) setNewProjMode("load"); $("newProj").hidden = true; orcaLoad(o); };
     list.appendChild(b);
   }
@@ -4537,9 +4548,9 @@ function orcaMesh(m) { // chunks of the requested transfer, in any order
     for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
     const pos = new Float32Array(b.buffer, 0, R.nV * 3), tri = new Uint32Array(b.buffer, R.nV * 12, R.nF * 3);
     loadRaw(R.name, { pos: Float32Array.from(pos), tri: Uint32Array.from(tri), groups: R.groups, source: { type: "orca", orca: { ...ORCA.cur } } });
-    status(`Loaded ${R.name} from the plate${S.parts.length > 2 ? ` with its ${S.parts.length - 1} parts` : ""}`);
+    status(uiText("loadedFromThePlate2", R.name, S.parts.length > 2 ? uiText("withItsParts", S.parts.length - 1) : ""));
     if (ORCA.auto) homePlate(R.name);
-  } catch (e) { console.error(e); alert(e.message); }
+  } catch (e) { console.error(e); alert(errorText(e.message)); }
   finally { busy(false); }
 }
 // Messages show in the page (the toast), not as a browser pop-up: the same in the browser and in OrcaSlicer, whose
@@ -4552,20 +4563,20 @@ if (ORCA.on) {
   document.body.classList.add("inOrca");
   document.querySelectorAll("#fileMenu .meta").forEach((e) => e.remove()); // Ctrl+O is OrcaSlicer's Open project
   document.querySelectorAll(".orcaOnly").forEach((e) => (e.hidden = false));
-  $("fileBtnLbl").textContent = "From plate";
-  $("expMain").lastChild.textContent = "Send to Orca";
-  $("expMain").title = "Add the split to the plate, next to the original. OrcaSlicer asks how to open it: pick Open as project";
+  $("fileBtnLbl").textContent = uiText("plate");
+  $("expMain").lastChild.textContent = uiText("send");
+  $("expMain").title = uiText("addTheSplitToThePlateNext");
   $("expMain").onclick = () => { closeMenus(); later(() => ORCA.send()); };
-  $("expParts").title = "Save a multi-part 3MF (each part keeps its filament slot), to import in OrcaSlicer with Ctrl+I";
+  $("expParts").title = uiText("saveAMultiPart3MFEachPart");
   // Welcome screen: say where it runs, point at the web app instead of the plugin, and copy links
   // (the plugin page has no browser to open them in, and following one would replace the app).
-  $("whereLocal").textContent = "in Orca";
-  Object.assign($("linkOther"), { href: "https://splitmesh.carrigg.dev/", textContent: "Web app" });
+  $("whereLocal").textContent = uiText("inOrca");
+  Object.assign($("linkOther"), { href: "https://splitmesh.carrigg.dev/", textContent: uiText("webApp") });
   for (const a of document.querySelectorAll("#welcomeFoot a")) a.onclick = (e) => {
     e.preventDefault();
     const t = document.createElement("textarea"); t.value = a.href; document.body.append(t); t.select();
     let ok = false; try { ok = document.execCommand("copy"); } catch {} t.remove();
-    alert(ok ? `Link copied: ${a.href}. Paste it in your browser.` : `Open this in your browser: ${a.href}`);
+    alert(ok ? uiText("linkCopiedPasteItInYourBrowser", a.href) : uiText("openThisInYourBrowser", a.href));
   };
   window.orca.onMessage((m) => {
     if (!m || typeof m !== "object") return;
@@ -4581,7 +4592,7 @@ if (ORCA.on) {
       const P = ORCA.saves.get(m.id); if (!P) return; ORCA.saves.delete(m.id);
       m.cmd === "saved" ? P.res(m) : P.rej(new Error(m.message || "unknown error"));
     } else if (/^llm_/.test(m.cmd || "")) llmReply(m);
-    else if (m.cmd === "error") { busy(false); ORCA.rx = null; ORCA.want = null; clearTimeout(rxTimer); status(m.message); alert(m.message); }
+    else if (m.cmd === "error") { busy(false); ORCA.rx = null; ORCA.want = null; clearTimeout(rxTimer); const text = errorText(m.message); status(text); alert(text); }
   });
   $("newProjMode").value = newProjMode();
   // Back on the tab or window: refresh the plate list, in case OrcaSlicer didn't report a project change.
@@ -4616,24 +4627,24 @@ function setHome(mode) {
   const plate = mode === "plate";
   $("homeStart").hidden = !plate;
   $("dropOpen").classList.toggle("pri", !plate); $("dropOpen").classList.toggle("quiet", plate);
-  $("dropOpen").lastChild.textContent = plate ? "Open something else…" : "Open…";
-  $("homeEyebrow").textContent = plate ? "On your Orca plate" : "Mesh Splitter";
+  $("dropOpen").lastChild.textContent = plate ? uiText("openSomethingElse") : uiText("open");
+  $("homeEyebrow").textContent = plate ? uiText("onYourOrcaPlate") : "Mesh Splitter";
   if (plate) {
     const n = partCounts().filter((c, i) => i > 0 && partThere(i)).length;
-    setHTML($("homeTitle"), n > 1 ? html`Your model, split<br><span>into ${n} parts.</span>` : html`Your model,<br><span>ready to split.</span>`);
-    $("homeLede").textContent = "The model on your plate is split into color-coded parts. Start with it to adjust the parts, then print in several filaments or as separate pieces.";
+    setHTML($("homeTitle"), n > 1 ? html`${uiText("yourModelSplit")}<br><span>${uiText("intoParts", n)}</span>` : html`${uiText("yourModel")}<br><span>${uiText("readyToSplit")}</span>`);
+    $("homeLede").textContent = uiText("theModelOnYourPlateIsSplit");
   } else {
-    setHTML($("homeTitle"), html`Split it. Color it.<br><span>Print it.</span>`);
-    $("homeLede").textContent = "Open one STL or 3MF and it comes back as color-coded parts. Adjust them, then print in several filaments or as separate pieces.";
+    setHTML($("homeTitle"), html`${uiText("splitItColorIt")}<br><span>${uiText("printIt")}</span>`);
+    $("homeLede").textContent = uiText("openOneSTLOr3MFAndIt");
   }
-  $("homeHint").textContent = plate ? "or drag another STL or 3MF onto the" : "or drag an STL or 3MF onto the";
+  $("homeHint").textContent = plate ? uiText("orDragAnotherSTLOr3MFOnto") : uiText("orDragAnSTLOr3MFOnto");
   homeTag();
   renderChips();
   if (mode) { homeView.start(); homeView.layout(); } else homeView.stop();
 }
 function homeTag(dragging = false) {
-  $("plateTagFn").textContent = dragging ? "Release to split it" : HOME.mode === "plate" ? HOME.plateName : "Drop your model here";
-  $("plateTagSrc").textContent = !dragging && HOME.mode === "plate" ? "· from your plate" : "";
+  $("plateTagFn").textContent = dragging ? uiText("releaseToSplitIt") : HOME.mode === "plate" ? HOME.plateName : uiText("dropYourModelHere");
+  $("plateTagSrc").textContent = !dragging && HOME.mode === "plate" ? uiText("fromYourPlate") : "";
 }
 function homeDragging(on) {
   if (!HOME.mode) return;
@@ -4669,7 +4680,7 @@ const exampleRaw = (buf) => (core.isExample(buf) ? core.parseExample(buf) : pars
 function orcaFile(name) {
   return new Promise((res, rej) => {
     const req = `${ORCA.nonce}-x${++ORCA.req}`;
-    const t = setTimeout(() => { ORCA.files.delete(req); rej(new Error("The plugin did not send the example")); }, 30000);
+    const t = setTimeout(() => { ORCA.files.delete(req); rej(new Error(uiText("thePluginDidNotSendTheExample"))); }, 30000);
     (ORCA.files ||= new Map()).set(req, { res, rej, t, parts: [], got: 0 });
     orcaSend({ cmd: "example", name, req });
   });
@@ -4745,7 +4756,7 @@ async function homeThumbs() {
 $("exOpen").onclick = async () => {
   const name = HOME.ex; if (!name) return;
   busy(true);
-  try { const d = await exampleData(name); loadRaw(`${name}.3mf`, exampleRaw(d.buf)); } catch (e) { console.error(e); alert(e.message); }
+  try { const d = await exampleData(name); loadRaw(`${name}.3mf`, exampleRaw(d.buf)); } catch (e) { console.error(e); alert(errorText(e.message)); }
   busy(false);
 };
 $("homeStart").onclick = () => setHome(null);

@@ -10,8 +10,9 @@ export function newPart(S, o = {}) {
   const color = PALETTE.find((c) => !used.has(c)) || PALETTE[i % PALETTE.length];
   const fils = new Set(S.parts.slice(1).map((p) => p.filament));
   let fil = 2; while (fils.has(fil) && fil < 16) fil++;
-  const names = new Set(S.parts.map((p) => p.name)); let k = 1; while (names.has(`Part ${k}`)) k++;
-  return Object.assign({ name: `Part ${k}`, color, filament: fil, seeds: [], visible: true }, o);
+  const partName = S.partNames?.part ?? ((k) => `Part ${k}`);
+  const names = new Set(S.parts.map((p) => p.name)); let k = 1; while (names.has(partName(k))) k++;
+  return Object.assign({ name: partName(k), color, filament: fil, seeds: [], visible: true }, o);
 }
 
 export function dropEmptyParts(S) {

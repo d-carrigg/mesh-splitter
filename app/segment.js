@@ -204,8 +204,8 @@ export function splitShells(S) {
   S.parts = [S.parts[0]];
   S.parts[0].seeds = [];
   order.forEach((sh, r) => {
-    if (r < MAX) { idx[sh] = S.parts.length; S.parts.push(newPart(S, { name: `Shell ${r + 1}` })); }
-    else { if (r === MAX) S.parts.push(newPart(S, { name: "Small shells" })); idx[sh] = S.parts.length - 1; }
+    if (r < MAX) { idx[sh] = S.parts.length; S.parts.push(newPart(S, { name: S.partNames?.shell(r + 1) ?? `Shell ${r + 1}` })); }
+    else { if (r === MAX) S.parts.push(newPart(S, { name: S.partNames?.smallShells ?? "Small shells" })); idx[sh] = S.parts.length - 1; }
   });
   for (let f = 0; f < S.nF; f++) S.labels[f] = idx[c[f]];
   return S.parts.length - 1;
