@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.23](https://github.com/d-carrigg/mesh-splitter/compare/v0.3.22...v0.3.23) (2026-12-30)
+
+
+### Features
+
+* give the plugin's OrcaSlicer tab its own icon ([#136](https://github.com/d-carrigg/mesh-splitter/issues/136)) ([fa3acca](https://github.com/d-carrigg/mesh-splitter/commit/fa3accab2624a959f9999e6ed519cfcf0f5e1c0f))
+* localize Mesh Splitter with keyed German messages ([#138](https://github.com/d-carrigg/mesh-splitter/issues/138)) ([c7aa85e](https://github.com/d-carrigg/mesh-splitter/commit/c7aa85ed0fa845a8d1b664340cbd4241327c1f4c))
+
 ## [0.3.22](https://github.com/d-carrigg/mesh-splitter/compare/v0.3.21...v0.3.22) (2026-12-28)
 
 
