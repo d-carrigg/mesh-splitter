@@ -24,66 +24,66 @@
 <header id="top"><h1>Mesh Splitter</h1></header>
 
 <aside id="side">
-  <div class="sh"><svg class="i" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>Model<span class="spacer"></span>
-    <span class="menuWrap"><button id="fileBtn" title="Open a model, recent files, sessions"><span id="fileBtnLbl">Open</span><svg class="i caretI" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+  <div class="sh"><svg class="i" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg><span data-i18n="model">Model</span><span class="spacer"></span>
+    <span class="menuWrap"><button id="fileBtn" title="Open a model, recent files, sessions" data-i18n-title="openAModelRecentFilesSessions"><span id="fileBtnLbl" data-i18n="open2">Open</span><svg class="i caretI" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
       <div id="fileMenu" class="menu" hidden>
-        <div class="orcaOnly mh" hidden>From the plate</div>
+        <div class="orcaOnly mh" hidden data-i18n="fromThePlate2">From the plate</div>
         <div id="orcaMenu" class="orcaOnly sub" hidden></div>
-        <button id="openBtn" data-icon="open" title="Open STL / 3MF">Open file…<span class="meta">Ctrl+O</span></button>
-        <div id="recentHd" class="mh">Recent</div>
+        <button id="openBtn" data-icon="open" title="Open STL / 3MF" data-i18n-title="openSTL3MF"><span data-i18n="openFile">Open file…</span><span class="meta" data-i18n="ctrlO">Ctrl+O</span></button>
+        <div id="recentHd" class="mh" data-i18n="recent">Recent</div>
         <div id="recentMenu" class="sub"></div>
         <div class="msep"></div>
-        <button id="saveSess" class="needMesh" data-icon="save" title="Save the split (labels, part names, transforms) as .json">Save session</button>
-        <button id="loadSess" class="needMesh" data-icon="load" title="Load a saved .json session for this mesh">Load session…</button>
+        <button id="saveSess" class="needMesh" data-icon="save" title="Save the split (labels, part names, transforms) as .json" data-i18n-title="saveTheSplitLabelsPartNamesTransforms" data-i18n="saveSession">Save session</button>
+        <button id="loadSess" class="needMesh" data-icon="load" title="Load a saved .json session for this mesh" data-i18n-title="loadASavedJsonSessionForThis" data-i18n="loadSession">Load session…</button>
         <div class="orcaOnly msep" hidden></div>
-        <label class="orcaOnly chk" hidden title="What to do when OrcaSlicer opens or starts another project while a model from the old one is open here">New Orca project<span style="flex:1"></span><select id="newProjMode"><option value="ask">Ask</option><option value="load">Load its model</option><option value="keep">Keep current</option></select></label>
+        <label class="orcaOnly chk" hidden title="What to do when OrcaSlicer opens or starts another project while a model from the old one is open here" data-i18n-title="whatToDoWhenOrcaSlicerOpensOr"><span data-i18n="newOrcaProject">New Orca project</span><span style="flex:1"></span><select id="newProjMode"><option value="ask" data-i18n="ask">Ask</option><option value="load" data-i18n="loadItsModel">Load its model</option><option value="keep" data-i18n="keepCurrent">Keep current</option></select></label>
       </div></span>
   </div>
-  <div class="sc"><div id="fileName">Open a model</div><div id="fileInfo"></div>
-    <div class="row needMesh" style="margin:0"><span class="lbl" style="flex:1">Print as</span><span class="seg" id="printAs"><button data-mode="one" title="One part on one filament: edit the model and print it. Part colors only tell the parts apart">One part</button><button data-mode="paint" title="One part, painted: each part's faces are painted with its filament (OrcaSlicer color painting)">Painted</button><button data-mode="parts" title="Separate parts: each part is its own part on its own filament (multi-material)">Parts</button></span></div>
-    <div id="connPrint" class="small" hidden><span id="connPrintText"></span> <button id="connPrintParts" title="Print each part on its own, with its connectors">Print as Parts</button></div></div>
-  <div class="sh"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>Parts<span class="spacer"></span>
-    <button id="mergeBtn" data-icon="merge" title="Merge the selected parts" hidden>Merge</button>
-    <button id="showAll" data-icon="eye" title="Show all parts"></button>
-    <button id="addPart" data-icon="plus" title="New part: click it on the model">Add</button>
-    <button id="aiToggle" data-icon="sparkle" title="Name parts with AI, and check parts">AI names</button>
+  <div class="sc"><div id="fileName" data-i18n="openModel">Open a model</div><div id="fileInfo"></div>
+    <div class="row needMesh" style="margin:0"><span class="lbl" style="flex:1" data-i18n="printAs">Print as</span><span class="seg" id="printAs"><button data-mode="one" title="One part on one filament: edit the model and print it. Part colors only tell the parts apart" data-i18n-title="onePartOnOneFilamentEditThe" data-i18n="onePart">One part</button><button data-mode="paint" title="One part, painted: each part's faces are painted with its filament (OrcaSlicer color painting)" data-i18n-title="onePartPaintedEachPartSFaces" data-i18n="painted">Painted</button><button data-mode="parts" title="Separate parts: each part is its own part on its own filament (multi-material)" data-i18n-title="separatePartsEachPartIsItsOwn" data-i18n="parts2">Parts</button></span></div>
+    <div id="connPrint" class="small" hidden><span id="connPrintText"></span> <button id="connPrintParts" title="Print each part on its own, with its connectors" data-i18n-title="printEachPartOnItsOwnWith" data-i18n="printAsParts">Print as Parts</button></div></div>
+  <div class="sh"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg><span data-i18n="parts2">Parts</span><span class="spacer"></span>
+    <button id="mergeBtn" data-icon="merge" title="Merge the selected parts" hidden data-i18n-title="mergeTheSelectedParts" data-i18n="merge">Merge</button>
+    <button id="showAll" data-icon="eye" title="Show all parts" data-i18n-title="showAllParts"></button>
+    <button id="addPart" data-icon="plus" title="New part: click it on the model" data-i18n-title="newPartClickItOnTheModel" data-i18n="add">Add</button>
+    <button id="aiToggle" data-icon="sparkle" title="Name parts with AI, and check parts" data-i18n-title="namePartsWithAIAndCheckParts" data-i18n="aiNames">AI names</button>
   </div>
   <div id="partsWrap"><svg id="partsLinks" aria-hidden="true"></svg><table class="parts"><tbody id="partsBody"></tbody></table></div>
   <div id="partCard" hidden>
-    <div class="sh">Part<span class="spacer"></span>
-      <button id="soloBtn" data-icon="solo" title="Show only this part">Solo</button>
-      <button id="clrSeeds" data-icon="eraser" title="Clear this part's seeds"></button>
-      <button id="pcDel" class="danger" data-icon="trash" title="Delete part, its faces join the neighboring part (Del)">Delete</button>
-      <button id="pcDelGeo" class="danger" data-icon="eraser" title="Delete this part's geometry from the model and close the holes it leaves in its neighbors (Shift+Del)">Remove</button>
-      <button id="pcClose" data-icon="x" title="Deselect (Esc)"></button>
+    <div class="sh"><span data-i18n="part2">Part</span><span class="spacer"></span>
+      <button id="soloBtn" data-icon="solo" title="Show only this part" data-i18n-title="showOnlyThisPart" data-i18n="solo">Solo</button>
+      <button id="clrSeeds" data-icon="eraser" title="Clear this part's seeds" data-i18n-title="clearThisPartSSeeds"></button>
+      <button id="pcDel" class="danger" data-icon="trash" title="Delete part, its faces join the neighboring part (Del)" data-i18n-title="deletePartItsFacesJoinTheNeighboring" data-i18n="delete">Delete</button>
+      <button id="pcDelGeo" class="danger" data-icon="eraser" title="Delete this part's geometry from the model and close the holes it leaves in its neighbors (Shift+Del)" data-i18n-title="deleteThisPartSGeometryFromThe" data-i18n="remove">Remove</button>
+      <button id="pcClose" data-icon="x" title="Deselect (Esc)" data-i18n-title="deselectEsc"></button>
     </div>
     <div class="sc">
-      <div class="pr"><span class="lbl">Name</span><input id="pcColor" type="color" title="Display color"><input id="pcName" type="text"></div>
-      <div class="pr filOnly"><span class="lbl">Filament slot</span><input id="pcFil" type="number" min="1" max="32" title="Filament slot"></div>
-      <div class="row small" id="hitRow" style="color:#f0a030" title="This part now passes through another part it didn't touch before. Move, rotate or stretch one of them."></div>
-      <div class="row small" id="followRow" title="Parts that move with this one keep their place relative to it (right-click a part > Move with…)"></div>
-      <div class="pr"><span class="lbl">Replace with file</span><button id="repDel" data-icon="trash" title="Remove the replacement (old part comes back)"></button><button id="repBtn" data-icon="replace" title="Swap this part for another STL/3MF, lined up on the old part's joint">Replace…</button></div>
+      <div class="pr"><span class="lbl" data-i18n="name">Name</span><input id="pcColor" type="color" title="Display color" data-i18n-title="displayColor"><input id="pcName" type="text"></div>
+      <div class="pr filOnly"><span class="lbl" data-i18n="filamentSlot">Filament slot</span><input id="pcFil" type="number" min="1" max="32" title="Filament slot" data-i18n-title="filamentSlot"></div>
+      <div class="row small" id="hitRow" style="color:#f0a030" title="This part now passes through another part it didn't touch before. Move, rotate or stretch one of them." data-i18n-title="thisPartNowPassesThroughAnotherPart"></div>
+      <div class="row small" id="followRow" title="Parts that move with this one keep their place relative to it (right-click a part > Move with…)" data-i18n-title="partsThatMoveWithThisOneKeep"></div>
+      <div class="pr"><span class="lbl" data-i18n="replaceWithFile">Replace with file</span><button id="repDel" data-icon="trash" title="Remove the replacement (old part comes back)" data-i18n-title="removeTheReplacementOldPartComesBack"></button><button id="repBtn" data-icon="replace" title="Swap this part for another STL/3MF, lined up on the old part's joint" data-i18n-title="swapThisPartForAnotherSTL3MF" data-i18n="replace">Replace…</button></div>
       <input id="repIn" type="file" accept=".stl,.3mf" hidden>
       <div id="repName" class="small"></div>
       <div class="row" id="repOpts">
-        <button id="repFlip" title="Attach by the other end of the replacement">Flip</button>
-        <button id="repRoll" title="Roll 90° about the joint axis">Roll 90°</button>
-        <button id="repPick" title="Then click the spot on the replacement that attaches. When a picked joint is set, this button goes back to auto">Pick joint</button>
-        <label class="small" title="Keep the replacement where it sits in its file (for a part edited from this same model) instead of lining it up on the joint"><input id="repKeep" type="checkbox"> in place</label>
-        <label id="repFitL" class="small" title="Scale the replacement so its longest dimension matches the old part's"><input id="repFit" type="checkbox"> fit</label>
-        <label id="repEmbedL" class="small" title="How far the replacement sinks into the rest so the slicer fuses them">embed <input id="repEmbed" type="number" step="0.5" min="0" style="width:48px"> mm</label>
+        <button id="repFlip" title="Attach by the other end of the replacement" data-i18n-title="attachByTheOtherEndOfThe" data-i18n="flip">Flip</button>
+        <button id="repRoll" title="Roll 90° about the joint axis" data-i18n-title="roll90AboutTheJointAxis" data-i18n="roll90">Roll 90°</button>
+        <button id="repPick" title="Then click the spot on the replacement that attaches. When a picked joint is set, this button goes back to auto" data-i18n-title="thenClickTheSpotOnTheReplacement" data-i18n="pickJoint">Pick joint</button>
+        <label class="small" title="Keep the replacement where it sits in its file (for a part edited from this same model) instead of lining it up on the joint" data-i18n-title="keepTheReplacementWhereItSitsIn"><input id="repKeep" type="checkbox"> <span data-i18n="inPlace">in place</span></label>
+        <label id="repFitL" class="small" title="Scale the replacement so its longest dimension matches the old part's" data-i18n-title="scaleTheReplacementSoItsLongestDimension"><input id="repFit" type="checkbox"> <span data-i18n="fit">fit</span></label>
+        <label id="repEmbedL" class="small" title="How far the replacement sinks into the rest so the slicer fuses them" data-i18n-title="howFarTheReplacementSinksIntoThe"><span data-i18n="embed">embed</span> <input id="repEmbed" type="number" step="0.5" min="0" style="width:48px"> mm</label>
       </div>
       <div id="connBox">
-        <span class="lbl">Connectors</span>
+        <span class="lbl" data-i18n="connectors">Connectors</span>
         <div id="connRows"></div>
         <div id="connEd">
-          <div class="pr"><span class="lbl">Type</span><span class="seg" id="connType"><button data-ct="" title="No connector: removes it">None</button><button data-ct="plug" title="Plug: a peg on one part and a matching hole in the other">Plug</button><button data-ct="dowel" title="Dowel: a hole in both parts and a separate peg that prints on its own">Dowel</button></span></div>
-          <div class="pr"><span class="lbl">Shape</span><select id="connShape" title="Cross-section of the peg"><option value="mixed" disabled hidden>Mixed</option><option value="circle">Circle</option><option value="square">Square</option><option value="hex">Hexagon</option><option value="triangle">Triangle</option></select>
-            <span class="seg" id="connStyle"><button data-cs="prism" title="Prism: straight sides">Prism</button><button data-cs="frustum" title="Frustum: tapers to 60% at the tip, which eases fitting and overhangs">Frustum</button></span></div>
-          <div class="pr"><span class="lbl" title="Width across flats (a circle's diameter)">Size</span><input id="connD" type="number" min="0.5" step="0.5"><span class="small">mm</span>
-            <span class="lbl" style="flex:0" title="How far the peg goes into the other part (a dowel goes this far into each part)">Depth</span><input id="connDepth" type="number" min="0.5" step="0.5"><span class="small">mm</span></div>
-          <div class="pr"><span class="lbl" title="Gap added to the hole on every side (and at its bottom) so the peg slides in. 0.1 to 0.2 mm suits most PLA and PETG prints">Clearance</span><input id="connClr" type="number" min="0" max="2" step="0.05"><span class="small">mm</span></div>
-          <div class="pr" id="connOnRow"><span class="lbl">Peg on</span><span class="seg" id="connOn"></span></div>
+          <div class="pr"><span class="lbl" data-i18n="type">Type</span><span class="seg" id="connType"><button data-ct="" title="No connector: removes it" data-i18n-title="noConnectorRemovesIt" data-i18n="none">None</button><button data-ct="plug" title="Plug: a peg on one part and a matching hole in the other" data-i18n-title="plugAPegOnOnePartAnd" data-i18n="plug">Plug</button><button data-ct="dowel" title="Dowel: a hole in both parts and a separate peg that prints on its own" data-i18n-title="dowelAHoleInBothPartsAnd" data-i18n="dowel">Dowel</button></span></div>
+          <div class="pr"><span class="lbl" data-i18n="shape">Shape</span><select id="connShape" title="Cross-section of the peg" data-i18n-title="crossSectionOfThePeg"><option value="mixed" disabled hidden data-i18n="mixed">Mixed</option><option value="circle" data-i18n="circle">Circle</option><option value="square" data-i18n="square">Square</option><option value="hex" data-i18n="hexagon">Hexagon</option><option value="triangle" data-i18n="triangle">Triangle</option></select>
+            <span class="seg" id="connStyle"><button data-cs="prism" title="Prism: straight sides" data-i18n-title="prismStraightSides" data-i18n="prism">Prism</button><button data-cs="frustum" title="Frustum: tapers to 60% at the tip, which eases fitting and overhangs" data-i18n-title="frustumTapersTo60AtTheTip" data-i18n="frustum">Frustum</button></span></div>
+          <div class="pr"><span class="lbl" title="Width across flats (a circle's diameter)" data-i18n-title="widthAcrossFlatsACircleSDiameter" data-i18n="size2">Size</span><input id="connD" type="number" min="0.5" step="0.5"><span class="small">mm</span>
+            <span class="lbl" style="flex:0" title="How far the peg goes into the other part (a dowel goes this far into each part)" data-i18n-title="howFarThePegGoesIntoThe" data-i18n="depth">Depth</span><input id="connDepth" type="number" min="0.5" step="0.5"><span class="small">mm</span></div>
+          <div class="pr"><span class="lbl" title="Gap added to the hole on every side (and at its bottom) so the peg slides in. 0.1 to 0.2 mm suits most PLA and PETG prints" data-i18n-title="gapAddedToTheHoleOnEvery" data-i18n="clearance">Clearance</span><input id="connClr" type="number" min="0" max="2" step="0.05"><span class="small">mm</span></div>
+          <div class="pr" id="connOnRow"><span class="lbl" data-i18n="pegOn">Peg on</span><span class="seg" id="connOn"></span></div>
           <div id="connNote" class="small"></div>
         </div>
       </div>
@@ -92,202 +92,202 @@
 </aside>
 
 <div id="view">
-  <div id="toast" hidden title="Click to dismiss"></div>
+  <div id="toast" hidden title="Click to dismiss" data-i18n-title="clickToDismiss"></div>
   <div id="fitBar" class="float card" hidden>
     <span id="fitText"></span>
-    <label class="small" title="Width and depth of your printer's bed (256 mm: Bambu Lab X1, P1)">Bed <input id="bedSize" type="number" min="50" max="1000" step="1"> mm</label>
-    <button id="fitGo" class="pri" title="Cut what's too big where it's narrowest, add connectors, and lay the pieces out on plates">Split to fit</button>
-    <button id="fitClose" data-icon="x" title="Not now"></button>
+    <label class="small" title="Width and depth of your printer's bed (256 mm: Bambu Lab X1, P1)" data-i18n-title="widthAndDepthOfYourPrinterS"><span data-i18n="bed">Bed</span> <input id="bedSize" type="number" min="50" max="1000" step="1"> mm</label>
+    <button id="fitGo" class="pri" title="Cut what's too big where it's narrowest, add connectors, and lay the pieces out on plates" data-i18n-title="cutWhatSTooBigWhereIt" data-i18n="splitToFit">Split to fit</button>
+    <button id="fitClose" data-icon="x" title="Not now" data-i18n-title="notNow"></button>
   </div>
-  <div id="viewSw" class="float" hidden><span class="seg"><button data-v="model" title="The model, put together">Model</button><button data-v="plates" title="The pieces laid out on plates, the way they print">Plates</button></span><span id="platesInfo" class="small"></span></div>
+  <div id="viewSw" class="float" hidden><span class="seg"><button data-v="model" title="The model, put together" data-i18n-title="theModelPutTogether" data-i18n="model">Model</button><button data-v="plates" title="The pieces laid out on plates, the way they print" data-i18n-title="thePiecesLaidOutOnPlatesThe" data-i18n="plates">Plates</button></span><span id="platesInfo" class="small"></span></div>
   <div id="newProj" class="float card" hidden>
-    <b>OrcaSlicer has a new project</b>
+    <b data-i18n="orcaslicerHasANewProject">OrcaSlicer has a new project</b>
     <span id="newProjText" class="small"></span>
     <div id="newProjList"></div>
-    <label class="small"><input id="newProjRemember" type="checkbox"> Don't ask again</label>
-    <div class="row" style="margin:0"><span style="flex:1"></span><button id="newProjKeep">Keep current model</button></div>
+    <label class="small"><input id="newProjRemember" type="checkbox"> <span data-i18n="donTAskAgain">Don't ask again</span></label>
+    <div class="row" style="margin:0"><span style="flex:1"></span><button id="newProjKeep" data-i18n="keepCurrentModel">Keep current model</button></div>
   </div>
   <div id="drop">
     <div id="homePlate"></div>
-    <div id="plateTag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span id="plateTagFn">Drop your model here</span><span id="plateTagSrc"></span></div>
+    <div id="plateTag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span id="plateTagFn" data-i18n="dropYourModelHere">Drop your model here</span><span id="plateTagSrc"></span></div>
     <section id="intro" class="hcard">
       <div class="eyebrow"><i></i><span id="homeEyebrow">Mesh Splitter</span></div>
-      <h2 id="homeTitle">Split it. Color it.<br><span>Print it.</span></h2>
-      <p id="homeLede" class="lede">Open one STL or 3MF and it comes back as color-coded parts. Adjust them, then print in several filaments or as separate pieces.</p>
+      <h2 id="homeTitle"><span data-i18n="splitItColorIt">Split it. Color it.</span><br><span data-i18n="printIt">Print it.</span></h2>
+      <p id="homeLede" class="lede" data-i18n="openOneSTLOr3MFAndIt">Open one STL or 3MF and it comes back as color-coded parts. Adjust them, then print in several filaments or as separate pieces.</p>
       <div class="actions">
-        <button id="homeStart" class="pri big" data-icon="arrow" hidden>Start with this model</button>
-        <button id="dropOpen" class="pri big" data-icon="open">Open…</button>
+        <button id="homeStart" class="pri big" data-icon="arrow" hidden data-i18n="startWithThisModel">Start with this model</button>
+        <button id="dropOpen" class="pri big" data-icon="open" data-i18n="open">Open…</button>
       </div>
       <div id="dropOrca"></div>
-      <p class="hint"><span id="homeHint">or drag an STL or 3MF onto the</span> <b>plate</b></p>
-      <p class="local"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Everything runs locally <span id="whereLocal">in your browser</span>. Nothing is uploaded unless you choose AI naming.</span></p>
+      <p class="hint"><span id="homeHint" data-i18n="orDragAnSTLOr3MFOnto">or drag an STL or 3MF onto the</span> <b data-i18n="plate2">plate</b></p>
+      <p class="local"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span><span data-i18n="everythingRunsLocally">Everything runs locally</span> <span id="whereLocal" data-i18n="inYourBrowser">in your browser</span><span data-i18n="nothingIsUploadedUnlessYouChooseAI">. Nothing is uploaded unless you choose AI naming.</span></span></p>
     </section>
     <aside id="homeSide" class="hcard">
       <div id="homeEx" hidden>
-        <h3>Try an example</h3>
+        <h3 data-i18n="tryAnExample">Try an example</h3>
         <div id="exChips"></div>
-        <button id="exOpen">Open this example</button>
+        <button id="exOpen" data-i18n="openThisExample">Open this example</button>
       </div>
       <div id="homeRecent" hidden>
-        <h3>Recent <a href="#" id="recentClear">Clear</a></h3>
+        <h3><span data-i18n="recent">Recent</span> <a href="#" id="recentClear" data-i18n="clear">Clear</a></h3>
         <div id="dropRecent"></div>
       </div>
     </aside>
     <footer id="welcomeFoot">
       <nav>
-        <a id="linkOther" href="https://github.com/d-carrigg/mesh-splitter#install-in-orcaslicer" target="_blank" rel="noopener">OrcaSlicer plugin</a>
-        <a href="https://d-carrigg.github.io/mesh-splitter/" target="_blank" rel="noopener">Docs</a>
-        <a href="https://d-carrigg.github.io/mesh-splitter/features/claude-code/" target="_blank" rel="noopener">Claude Code plugin</a>
+        <a id="linkOther" href="https://github.com/d-carrigg/mesh-splitter#install-in-orcaslicer" target="_blank" rel="noopener" data-i18n="orcaslicerPlugin">OrcaSlicer plugin</a>
+        <a href="https://d-carrigg.github.io/mesh-splitter/" target="_blank" rel="noopener" data-i18n="docs">Docs</a>
+        <a href="https://d-carrigg.github.io/mesh-splitter/features/claude-code/" target="_blank" rel="noopener" data-i18n="claudeCodePlugin">Claude Code plugin</a>
         <a href="https://github.com/d-carrigg/mesh-splitter" target="_blank" rel="noopener">GitHub</a>
       </nav>
-      <p id="official" class="sub">Official build by <a href="https://github.com/d-carrigg/mesh-splitter#official-releases" target="_blank" rel="noopener">@dcarrigg</a>. Get it only from OrcaCloud (@dcarrigg) or GitHub.</p>
+      <p id="official" class="sub"><span data-i18n="officialBuildBy">Official build by</span> <a href="https://github.com/d-carrigg/mesh-splitter#official-releases" target="_blank" rel="noopener">@dcarrigg</a><span data-i18n="getItOnlyFromOrcaCloudDcarriggOr">. Get it only from OrcaCloud (@dcarrigg) or GitHub.</span></p>
     </footer>
   </div>
 
   <div id="toolbar" class="float">
     <div class="grp" data-tools="orbit"></div>
-    <button id="autoBtn" data-icon="auto" title="Split (A): auto, seeds, paint or shells"></button>
+    <button id="autoBtn" data-icon="auto" title="Split (A): auto, seeds, paint or shells" data-i18n-title="splitHelp"></button>
     <span class="sep"></span>
     <span class="grp" id="gzModes">
-      <button data-gz="translate" data-icon="move" title="Move (W). Shift snaps to 1 mm"></button>
-      <button data-gz="rotate" data-icon="rotate" title="Rotate (E). Shift snaps to 15°"></button>
-      <button data-gz="scale" data-icon="scale" title="Scale (R): corner box = all axes, arrows = one axis. Shift snaps to 5%"></button>
-      <button data-gz="cut" data-icon="cut" title="Cut: split the selected part in two along a plane, with connectors on the cut"></button>
-      <button data-gz="conn" data-icon="connector" title="Connectors: a peg and a matching hole where two parts meet, for parts printed separately"></button>
+      <button data-gz="translate" data-icon="move" title="Move (W). Shift snaps to 1 mm" data-i18n-title="moveWShiftSnapsTo1Mm"></button>
+      <button data-gz="rotate" data-icon="rotate" title="Rotate (E). Shift snaps to 15°" data-i18n-title="rotateEShiftSnapsTo15"></button>
+      <button data-gz="scale" data-icon="scale" title="Scale (R): corner box = all axes, arrows = one axis. Shift snaps to 5%" data-i18n-title="scaleRCornerBoxAllAxesArrows"></button>
+      <button data-gz="cut" data-icon="cut" title="Cut: split the selected part in two along a plane, with connectors on the cut" data-i18n-title="cutSplitTheSelectedPartInTwo"></button>
+      <button data-gz="conn" data-icon="connector" title="Connectors: a peg and a matching hole where two parts meet, for parts printed separately" data-i18n-title="connectorsAPegAndAMatchingHole"></button>
     </span>
     <span class="sep"></span>
-    <button id="aiChk" data-icon="check" title="Check parts: fragments, slivers, unassigned faces"></button>
-    <button id="colorMode" data-icon="droplet" title="Filament colors (C): parts on the same filament slot show one color"></button>
-    <button id="frameBtn" data-icon="frame" title="Frame view (Home)"></button>
+    <button id="aiChk" data-icon="check" title="Check parts: fragments, slivers, unassigned faces" data-i18n-title="checkPartsFragmentsSliversUnassignedFaces"></button>
+    <button id="colorMode" data-icon="droplet" title="Filament colors (C): parts on the same filament slot show one color" data-i18n-title="filamentColorsCPartsOnTheSame"></button>
+    <button id="frameBtn" data-icon="frame" title="Frame view (Home)" data-i18n-title="frameViewHome"></button>
   </div>
 
   <div id="acts" class="float">
-    <button id="undoBtn" disabled data-icon="undo" title="Undo (Ctrl+Z)"></button>
-    <button id="redoBtn" disabled data-icon="redo" title="Redo (Ctrl+Y)"></button>
-    <span class="menuWrap needMesh split"><button id="expMain" class="pri" data-icon="download" title="One object, each part a separate part with its filament slot set (opens as parts in OrcaSlicer / Bambu Studio)">Export 3MF</button><button id="expBtn" class="pri caret" title="More export formats"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="m6 9 6 6 6-6"/></svg></button>
+    <button id="undoBtn" disabled data-icon="undo" title="Undo (Ctrl+Z)" data-i18n-title="undoCtrlZ"></button>
+    <button id="redoBtn" disabled data-icon="redo" title="Redo (Ctrl+Y)" data-i18n-title="redoCtrlY"></button>
+    <span class="menuWrap needMesh split"><button id="expMain" class="pri" data-icon="download" title="One object, each part a separate part with its filament slot set (opens as parts in OrcaSlicer / Bambu Studio)" data-i18n-title="oneObjectEachPartASeparatePart" data-i18n="export">Export 3MF</button><button id="expBtn" class="pri caret" title="More export formats" data-i18n-title="exportMore"><svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="m6 9 6 6 6-6"/></svg></button>
       <div id="expMenu" class="menu" hidden>
-        <button id="expParts" data-icon="package" title="One object, each part a separate part with its filament slot set (opens as parts in OrcaSlicer / Bambu Studio)">Multi-part 3MF</button>
-        <button id="exp3mf" data-icon="palette" title="Same mesh, each triangle painted with its part's filament slot (Bambu/Orca color painting)">Painted 3MF</button>
-        <button id="expStl" data-icon="package" title="One closed STL per part, cut faces capped (.zip)">Part STLs (.zip)</button>
-        <button id="expMerged" data-icon="merge" title="Whole model as one STL, with moved/replaced parts in place">Merged STL</button>
+        <button id="expParts" data-icon="package" title="One object, each part a separate part with its filament slot set (opens as parts in OrcaSlicer / Bambu Studio)" data-i18n-title="oneObjectEachPartASeparatePart" data-i18n="exportParts">Multi-part 3MF</button>
+        <button id="exp3mf" data-icon="palette" title="Same mesh, each triangle painted with its part's filament slot (Bambu/Orca color painting)" data-i18n-title="sameMeshEachTrianglePaintedWithIts" data-i18n="exportPaint">Painted 3MF</button>
+        <button id="expStl" data-icon="package" title="One closed STL per part, cut faces capped (.zip)" data-i18n-title="oneClosedSTLPerPartCutFaces" data-i18n="exportStls">Part STLs (.zip)</button>
+        <button id="expMerged" data-icon="merge" title="Whole model as one STL, with moved/replaced parts in place" data-i18n-title="wholeModelAsOneSTLWithMoved" data-i18n="exportMerged">Merged STL</button>
       </div></span>
     <input id="fileIn" type="file" accept=".stl,.3mf" hidden>
     <input id="sessIn" type="file" accept=".json" hidden>
   </div>
 
   <div id="splitPanel" class="float gp" hidden>
-    <h3>Split</h3>
-    <div class="row" style="margin:0;justify-content:space-between"><span class="lbl">Method</span>
-      <span class="seg" id="splitMethods"><button data-method="auto">Auto</button><button data-method="seeds">Seeds</button><button data-method="paint">Paint</button><button data-method="shells">Shells</button></span></div>
+    <h3 data-i18n="split">Split</h3>
+    <div class="row" style="margin:0;justify-content:space-between"><span class="lbl" data-i18n="method">Method</span>
+      <span class="seg" id="splitMethods"><button data-method="auto" data-i18n="auto">Auto</button><button data-method="seeds" data-i18n="seeds">Seeds</button><button data-method="paint" data-i18n="paint">Paint</button><button data-method="shells" data-i18n="shells">Shells</button></span></div>
     <div data-m="auto">
-      <label class="sl" title="Leave empty to pick the number automatically">Parts<input id="autoK" type="number" min="2" max="32" placeholder="auto" style="width:100%;text-align:left"><span></span></label>
+      <label class="sl" title="Leave empty to pick the number automatically" data-i18n-title="leaveEmptyToPickTheNumberAutomatically"><span data-i18n="parts2">Parts</span><input id="autoK" type="number" min="2" max="32" placeholder="auto" style="width:100%;text-align:left" data-i18n-placeholder="auto2"><span></span></label>
     </div>
     <div data-m="auto seeds">
-      <label class="sl" title="Concave creases sharper than this separate parts; lower = more sensitive, 0 = pure distance">Crease step<input id="lambda" type="range" min="0" max="20" step="0.5" value="2"><output id="lambdaOut"></output></label>
-      <label class="sl" title="Neighbor-averaging passes on the concavity map; more = ignores small dents">Smoothing<input id="smooth" type="range" min="0" max="20" step="1" value="4"><output id="smoothOut"></output></label>
+      <label class="sl" title="Concave creases sharper than this separate parts; lower = more sensitive, 0 = pure distance" data-i18n-title="concaveCreasesSharperThanThisSeparateParts"><span data-i18n="creaseStep">Crease step</span><input id="lambda" type="range" min="0" max="20" step="0.5" value="2"><output id="lambdaOut"></output></label>
+      <label class="sl" title="Neighbor-averaging passes on the concavity map; more = ignores small dents" data-i18n-title="neighborAveragingPassesOnTheConcavityMap"><span data-i18n="smoothing">Smoothing</span><input id="smooth" type="range" min="0" max="20" step="1" value="4"><output id="smoothOut"></output></label>
     </div>
     <div data-m="auto">
-      <label class="lbl" title="Split only the selected part"><input id="autoScope" type="checkbox"> Only inside the selected part</label>
-      <div class="row" style="margin:0"><button id="autoRun" class="pri" data-icon="auto">Split</button></div>
+      <label class="lbl" title="Split only the selected part" data-i18n-title="splitOnlyTheSelectedPart"><input id="autoScope" type="checkbox"> <span data-i18n="onlyInsideTheSelectedPart">Only inside the selected part</span></label>
+      <div class="row" style="margin:0"><button id="autoRun" class="pri" data-icon="auto" data-i18n="split">Split</button></div>
     </div>
     <div data-m="seeds">
-      <span class="small">Click the model to drop a seed for the selected part. Alt+click removes the nearest seed.</span>
-      <div class="row" style="margin:0"><button id="segBtn" class="pri" data-icon="segment" title="Grow every seeded part from its seeds; boundaries settle on concave creases">Grow from seeds</button><button id="clrAllSeeds" data-icon="eraser" title="Clear all seeds">Clear seeds</button></div>
+      <span class="small" data-i18n="clickTheModelToDropASeed">Click the model to drop a seed for the selected part. Alt+click removes the nearest seed.</span>
+      <div class="row" style="margin:0"><button id="segBtn" class="pri" data-icon="segment" title="Grow every seeded part from its seeds; boundaries settle on concave creases" data-i18n-title="growEverySeededPartFromItsSeeds" data-i18n="growFromSeeds">Grow from seeds</button><button id="clrAllSeeds" data-icon="eraser" title="Clear all seeds" data-i18n-title="clearAllSeeds" data-i18n="clearSeeds">Clear seeds</button></div>
     </div>
     <div data-m="paint">
-      <span class="lbl">Paint into part</span>
+      <span class="lbl" data-i18n="paintIntoPart">Paint into part</span>
       <div id="paintSw"></div>
       <div class="grp" id="paintTools" data-tools="brush,fill"></div>
-      <label class="sl" title="Brush radius (mm). Shift erases">Pen size<input id="brushR" type="range" min="0.2" max="30" step="0.1" value="3"><output id="brushROut"></output></label>
-      <label class="sl" title="Fill stops at concave creases sharper than this">Fill stop angle<input id="fillAng" type="range" min="2" max="90" step="1" value="25"><output id="fillAngOut"></output></label>
-      <span class="small">Left mouse paints, Shift erases, right-drag rotates the view.</span>
+      <label class="sl" title="Brush radius (mm). Shift erases" data-i18n-title="brushRadiusMmShiftErases"><span data-i18n="penSize">Pen size</span><input id="brushR" type="range" min="0.2" max="30" step="0.1" value="3"><output id="brushROut"></output></label>
+      <label class="sl" title="Fill stops at concave creases sharper than this" data-i18n-title="fillStopsAtConcaveCreasesSharperThan"><span data-i18n="fillStopAngle">Fill stop angle</span><input id="fillAng" type="range" min="2" max="90" step="1" value="25"><output id="fillAngOut"></output></label>
+      <span class="small" data-i18n="leftMousePaintsShiftErasesRightDrag">Left mouse paints, Shift erases, right-drag rotates the view.</span>
     </div>
     <div data-m="shells">
-      <span class="small">One part per disconnected shell of the mesh.</span>
-      <div class="row" style="margin:0"><button id="shellBtn" class="pri" data-icon="shells" title="One part per disconnected shell">Split by shells</button></div>
+      <span class="small" data-i18n="onePartPerDisconnectedShellOfThe">One part per disconnected shell of the mesh.</span>
+      <div class="row" style="margin:0"><button id="shellBtn" class="pri" data-icon="shells" title="One part per disconnected shell" data-i18n-title="onePartPerDisconnectedShell" data-i18n="splitShells">Split by shells</button></div>
     </div>
-    <div class="ft"><button id="smoothBtn" data-icon="smooth" title="Smooth part boundaries: split the triangles along a smoothed boundary line (also runs after every segment)">Smooth boundaries</button><span class="spacer"></span><button id="splitDone">Done</button></div>
+    <div class="ft"><button id="smoothBtn" data-icon="smooth" title="Smooth part boundaries: split the triangles along a smoothed boundary line (also runs after every segment)" data-i18n-title="smoothPartBoundariesSplitTheTrianglesAlong" data-i18n="smoothBoundaries">Smooth boundaries</button><span class="spacer"></span><button id="splitDone" data-i18n="done">Done</button></div>
   </div>
 
   <div id="xfCard" class="float gp" hidden>
-    <h3>Transform</h3>
-    <div id="xfPanel" class="xf" title="Applies to this part: view, Part STLs, Merged STL and AI part naming.">
+    <h3 data-i18n="transform">Transform</h3>
+    <div id="xfPanel" class="xf" title="Applies to this part: view, Part STLs, Merged STL and AI part naming." data-i18n-title="appliesToThisPartViewPartSTLs">
       <span></span><span class="ax" style="color:#E04040">X</span><span class="ax" style="color:#3FBF4F">Y</span><span class="ax" style="color:#3B6CF0">Z</span><span></span>
-      <span data-for="translate">Position</span><input data-for="translate" id="xfT0" type="number" step="0.5"><input data-for="translate" id="xfT1" type="number" step="0.5"><input data-for="translate" id="xfT2" type="number" step="0.5"><span data-for="translate" class="u">mm</span>
-      <span data-for="rotate">Rotation</span><input data-for="rotate" id="xfR0" type="number" step="5"><input data-for="rotate" id="xfR1" type="number" step="5"><input data-for="rotate" id="xfR2" type="number" step="5"><span data-for="rotate" class="u">°</span>
-      <span data-for="scale">Scale</span><input data-for="scale" id="xfS0" type="number" step="1"><input data-for="scale" id="xfS1" type="number" step="1"><input data-for="scale" id="xfS2" type="number" step="1"><span data-for="scale" class="u">%</span>
+      <span data-for="translate" data-i18n="position">Position</span><input data-for="translate" id="xfT0" type="number" step="0.5"><input data-for="translate" id="xfT1" type="number" step="0.5"><input data-for="translate" id="xfT2" type="number" step="0.5"><span data-for="translate" class="u">mm</span>
+      <span data-for="rotate" data-i18n="rotation">Rotation</span><input data-for="rotate" id="xfR0" type="number" step="5"><input data-for="rotate" id="xfR1" type="number" step="5"><input data-for="rotate" id="xfR2" type="number" step="5"><span data-for="rotate" class="u">°</span>
+      <span data-for="scale" data-i18n="scale">Scale</span><input data-for="scale" id="xfS0" type="number" step="1"><input data-for="scale" id="xfS1" type="number" step="1"><input data-for="scale" id="xfS2" type="number" step="1"><span data-for="scale" class="u">%</span>
     </div>
-    <label class="lbl" data-for="scale" title="Scale X/Y/Z together"><input id="xfLock" type="checkbox" checked> Uniform scale</label>
-    <div class="row" data-for="rotate" style="margin:0;justify-content:space-between"><span class="lbl">Rotate around</span>
-      <span class="seg"><button id="gzCenter" title="Rotate about the part's center">Part center</button><button id="gzJoint" title="Rotate on joint (J): rings at the cut's center twist and swing the part and carry the parts past the joint. Shift snaps to 15°">Joint</button></span></div>
-    <div class="row" data-for="translate" style="margin:0;justify-content:space-between" title="Which way the move handles go"><span class="lbl">Move along</span>
-      <span class="seg"><button id="mvFree" title="Free: X, Y and Z">Free</button><button id="mvPlate" title="Plate: X and Y only, so the part keeps its height on the print plate (a foot stays on the plate)">Plate</button><button id="mvJoint" title="Joint: slide the part along its cut, in the plane of the part it joins">Joint</button></span></div>
-    <div id="stretchRow" data-for="scale" style="display:flex;flex-direction:column;gap:6px" title="Stretch: lengthen (over 100%) or shorten this part along its length, from its joint with the rest, e.g. an arm from the shoulder. What it holds or carries moves out with its end. Applies to all selected parts.">
-      <div class="row" style="margin:0"><span class="lbl" style="flex:1">Stretch</span><label class="lbl" title="Auto: the smallest stretch that keeps what this part holds or carries at least the gap away from other parts"><input id="stretchAuto" type="checkbox"> Auto</label><input id="stretchPct" type="number" min="20" max="500" step="5"><span class="small">%</span></div>
-      <div class="row" id="stretchGapRow" style="margin:0"><span class="lbl" style="flex:1">Gap</span><input id="stretchGap" type="number" min="0" step="0.5"><span class="small">mm</span></div>
+    <label class="lbl" data-for="scale" title="Scale X/Y/Z together" data-i18n-title="scaleXYZTogether"><input id="xfLock" type="checkbox" checked> <span data-i18n="uniformScale">Uniform scale</span></label>
+    <div class="row" data-for="rotate" style="margin:0;justify-content:space-between"><span class="lbl" data-i18n="rotateAround">Rotate around</span>
+      <span class="seg"><button id="gzCenter" title="Rotate about the part's center" data-i18n-title="rotateAboutThePartSCenter" data-i18n="partCenter">Part center</button><button id="gzJoint" title="Rotate on joint (J): rings at the cut's center twist and swing the part and carry the parts past the joint. Shift snaps to 15°" data-i18n-title="rotateOnJointJRingsAtThe" data-i18n="joint">Joint</button></span></div>
+    <div class="row" data-for="translate" style="margin:0;justify-content:space-between" title="Which way the move handles go" data-i18n-title="whichWayTheMoveHandlesGo"><span class="lbl" data-i18n="moveAlong">Move along</span>
+      <span class="seg"><button id="mvFree" title="Free: X, Y and Z" data-i18n-title="freeXYAndZ" data-i18n="free">Free</button><button id="mvPlate" title="Plate: X and Y only, so the part keeps its height on the print plate (a foot stays on the plate)" data-i18n-title="plateXAndYOnlySoThe" data-i18n="plate3">Plate</button><button id="mvJoint" title="Joint: slide the part along its cut, in the plane of the part it joins" data-i18n-title="jointSlideThePartAlongItsCut" data-i18n="joint">Joint</button></span></div>
+    <div id="stretchRow" data-for="scale" style="display:flex;flex-direction:column;gap:6px" title="Stretch: lengthen (over 100%) or shorten this part along its length, from its joint with the rest, e.g. an arm from the shoulder. What it holds or carries moves out with its end. Applies to all selected parts." data-i18n-title="stretchLengthenOver100OrShortenThis">
+      <div class="row" style="margin:0"><span class="lbl" style="flex:1" data-i18n="stretch">Stretch</span><label class="lbl" title="Auto: the smallest stretch that keeps what this part holds or carries at least the gap away from other parts" data-i18n-title="autoTheSmallestStretchThatKeepsWhat"><input id="stretchAuto" type="checkbox"> <span data-i18n="auto">Auto</span></label><input id="stretchPct" type="number" min="20" max="500" step="5"><span class="small">%</span></div>
+      <div class="row" id="stretchGapRow" style="margin:0"><span class="lbl" style="flex:1" data-i18n="gap">Gap</span><input id="stretchGap" type="number" min="0" step="0.5"><span class="small">mm</span></div>
     </div>
-    <div id="anchorRow" class="row" style="margin:0;justify-content:space-between" title="What happens at the cut when this part moves away from the part it joins. Applies to all selected parts."><span class="lbl">At the cut</span>
-      <span class="seg"><button id="gapOpen" title="Open (default): leave the gap visible, as cut. Exports close each side with a flat cap">Open</button><button id="gapFill" title="Fill: patch the hole the part leaves in its neighbor, following the surface around it, and close the part's own cut">Fill</button><button id="gapAnchor" title="Anchor: keep the part joined where it attaches. New material sweeps from the neighbor to the moved cut, so a turned arm stays on the body">Anchor</button></span></div>
-    <div id="trimRow" class="row" style="margin:0" title="Trim overlap: after a move or rotate, cut away the part of this part that ends up inside other parts, so it doesn't poke into them (e.g. a foot slid in under the body). Pair it with Fill to close the hole it leaves. Applies to all selected parts.">
-      <label class="lbl" style="flex:1"><input id="trimOn" type="checkbox"> Trim overlap</label></div>
-    <div id="healRow" style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--sep);padding-top:9px" title="Heal joint: after a move or rotate, stretch or squeeze this part near its cut so the cut's edge lands back on the neighbor's edge. Only faces within the blend distance of the cut change shape.">
-      <div class="row" style="margin:0"><label class="lbl" style="flex:1"><input id="healOn" type="checkbox"> Heal joint</label><span class="lbl">Blend</span><input id="healR" type="number" min="0.5" step="0.5"><span class="small">mm</span></div>
-      <span class="small">Stretches the part near its cut so it stays flush with its neighbor.</span>
+    <div id="anchorRow" class="row" style="margin:0;justify-content:space-between" title="What happens at the cut when this part moves away from the part it joins. Applies to all selected parts." data-i18n-title="whatHappensAtTheCutWhenThis"><span class="lbl" data-i18n="atTheCut">At the cut</span>
+      <span class="seg"><button id="gapOpen" title="Open (default): leave the gap visible, as cut. Exports close each side with a flat cap" data-i18n-title="openDefaultLeaveTheGapVisibleAs" data-i18n="open2">Open</button><button id="gapFill" title="Fill: patch the hole the part leaves in its neighbor, following the surface around it, and close the part's own cut" data-i18n-title="fillPatchTheHoleThePartLeaves" data-i18n="fill">Fill</button><button id="gapAnchor" title="Anchor: keep the part joined where it attaches. New material sweeps from the neighbor to the moved cut, so a turned arm stays on the body" data-i18n-title="anchorKeepThePartJoinedWhereIt" data-i18n="anchor">Anchor</button></span></div>
+    <div id="trimRow" class="row" style="margin:0" title="Trim overlap: after a move or rotate, cut away the part of this part that ends up inside other parts, so it doesn't poke into them (e.g. a foot slid in under the body). Pair it with Fill to close the hole it leaves. Applies to all selected parts." data-i18n-title="trimOverlapAfterAMoveOrRotate">
+      <label class="lbl" style="flex:1"><input id="trimOn" type="checkbox"> <span data-i18n="trimOverlap">Trim overlap</span></label></div>
+    <div id="healRow" style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--sep);padding-top:9px" title="Heal joint: after a move or rotate, stretch or squeeze this part near its cut so the cut's edge lands back on the neighbor's edge. Only faces within the blend distance of the cut change shape." data-i18n-title="healJointAfterAMoveOrRotate">
+      <div class="row" style="margin:0"><label class="lbl" style="flex:1"><input id="healOn" type="checkbox"> <span data-i18n="healJoint">Heal joint</span></label><span class="lbl" data-i18n="blend">Blend</span><input id="healR" type="number" min="0.5" step="0.5"><span class="small">mm</span></div>
+      <span class="small" data-i18n="stretchesThePartNearItsCutSo">Stretches the part near its cut so it stays flush with its neighbor.</span>
     </div>
-    <div class="ft"><span class="spacer"></span><button id="xfReset" data-icon="reset" title="Reset this part's transform">Reset</button><button id="xfDone">Done</button></div>
+    <div class="ft"><span class="spacer"></span><button id="xfReset" data-icon="reset" title="Reset this part's transform" data-i18n-title="resetThisPartSTransform" data-i18n="reset">Reset</button><button id="xfDone" data-i18n="done">Done</button></div>
   </div>
 
   <div id="cutPanel" class="float gp" hidden>
-    <h3>Cut</h3>
-    <span id="cutHint" class="small">Click the part to cut.</span>
+    <h3 data-i18n="cut">Cut</h3>
+    <span id="cutHint" class="small" data-i18n="clickThePartToCut">Click the part to cut.</span>
     <div id="cutRows">
-      <div class="row"><span class="lbl">Across</span><span class="seg" id="cutAxis"><button data-v="0" title="Cut across X (a plane facing left and right)">X</button><button data-v="1" title="Cut across Y (a plane facing front and back)">Y</button><button data-v="2" title="Cut across Z (a level plane)">Z</button></span></div>
-      <div class="row"><input id="cutPos" type="range" min="0" max="1000" step="1" title="Where the plane crosses the part"><span><input id="cutAt" type="number" step="0.5" title="The plane's position (mm)"> <span class="small">mm</span></span></div>
+      <div class="row"><span class="lbl" data-i18n="across">Across</span><span class="seg" id="cutAxis"><button data-v="0" title="Cut across X (a plane facing left and right)" data-i18n-title="cutAcrossXAPlaneFacingLeft">X</button><button data-v="1" title="Cut across Y (a plane facing front and back)" data-i18n-title="cutAcrossYAPlaneFacingFront">Y</button><button data-v="2" title="Cut across Z (a level plane)" data-i18n-title="cutAcrossZALevelPlane">Z</button></span></div>
+      <div class="row"><input id="cutPos" type="range" min="0" max="1000" step="1" title="Where the plane crosses the part" data-i18n-title="whereThePlaneCrossesThePart"><span><input id="cutAt" type="number" step="0.5" title="The plane's position (mm)" data-i18n-title="thePlaneSPositionMm"> <span class="small">mm</span></span></div>
     </div>
-    <span class="small">The cut gets connectors sized to it.</span>
-    <div class="ft"><span class="spacer"></span><button id="cutGo" class="pri">Cut</button><button id="cutDone">Done</button></div>
+    <span class="small" data-i18n="theCutGetsConnectorsSizedToIt">The cut gets connectors sized to it.</span>
+    <div class="ft"><span class="spacer"></span><button id="cutGo" class="pri" data-i18n="cut">Cut</button><button id="cutDone" data-i18n="done">Done</button></div>
   </div>
 
   <div id="connPanel" class="float gp" hidden>
-    <h3>Connectors</h3>
-    <div class="row"><span class="lbl">Type</span><span class="seg" id="caType"><button data-v="plug" title="Plug: a peg on one part and a matching hole in the other">Plug</button><button data-v="dowel" title="Dowel: a hole in both parts and a separate peg that prints on its own">Dowel</button></span></div>
-    <div class="row"><span class="lbl">Shape</span><select id="caShape" title="Cross-section of the peg"><option value="circle">Circle</option><option value="square">Square</option><option value="hex">Hexagon</option><option value="triangle">Triangle</option></select></div>
-    <div class="row" id="caStyleRow"><span class="lbl">Style</span><span class="seg" id="caStyle"><button data-v="prism" title="Prism: straight sides">Prism</button><button data-v="frustum" title="Frustum: tapers to 60% at the tip, which eases fitting and overhangs">Frustum</button></span></div>
-    <div class="row"><span class="lbl" title="Gap added to the hole on every side (and at its bottom) so the peg slides in. 0.1 to 0.2 mm suits most PLA and PETG prints">Clearance</span><span><input id="caClr" type="number" min="0" max="2" step="0.05"> <span class="small">mm</span></span></div>
-    <div class="row"><span class="lbl" title="Each seam gets the largest pin that fits it. A seam where that's smaller than this gets none">Smallest pin</span><span><input id="caMin" type="number" min="1" max="12" step="0.5"> <span class="small">mm</span></span></div>
-    <span class="small">Each connector is sized to fit its seam.</span>
-    <div class="row acts"><button id="connAll" class="pri" title="A connector on every seam where two parts touch, in place of any already there">Add to all parts</button><button id="connSel" title="A connector on each seam between the selected parts, in place of any already there">Add to selected parts</button></div>
-    <span id="connSelHint" class="small">Select two or more touching parts (Ctrl+click).</span>
-    <div class="ft"><button id="connNone" data-icon="trash" title="Remove every connector">Remove all</button><span class="spacer"></span><button id="connDone">Done</button></div>
+    <h3 data-i18n="connectors">Connectors</h3>
+    <div class="row"><span class="lbl" data-i18n="type">Type</span><span class="seg" id="caType"><button data-v="plug" title="Plug: a peg on one part and a matching hole in the other" data-i18n-title="plugAPegOnOnePartAnd" data-i18n="plug">Plug</button><button data-v="dowel" title="Dowel: a hole in both parts and a separate peg that prints on its own" data-i18n-title="dowelAHoleInBothPartsAnd" data-i18n="dowel">Dowel</button></span></div>
+    <div class="row"><span class="lbl" data-i18n="shape">Shape</span><select id="caShape" title="Cross-section of the peg" data-i18n-title="crossSectionOfThePeg"><option value="circle" data-i18n="circle">Circle</option><option value="square" data-i18n="square">Square</option><option value="hex" data-i18n="hexagon">Hexagon</option><option value="triangle" data-i18n="triangle">Triangle</option></select></div>
+    <div class="row" id="caStyleRow"><span class="lbl" data-i18n="style">Style</span><span class="seg" id="caStyle"><button data-v="prism" title="Prism: straight sides" data-i18n-title="prismStraightSides" data-i18n="prism">Prism</button><button data-v="frustum" title="Frustum: tapers to 60% at the tip, which eases fitting and overhangs" data-i18n-title="frustumTapersTo60AtTheTip" data-i18n="frustum">Frustum</button></span></div>
+    <div class="row"><span class="lbl" title="Gap added to the hole on every side (and at its bottom) so the peg slides in. 0.1 to 0.2 mm suits most PLA and PETG prints" data-i18n-title="gapAddedToTheHoleOnEvery" data-i18n="clearance">Clearance</span><span><input id="caClr" type="number" min="0" max="2" step="0.05"> <span class="small">mm</span></span></div>
+    <div class="row"><span class="lbl" title="Each seam gets the largest pin that fits it. A seam where that's smaller than this gets none" data-i18n-title="eachSeamGetsTheLargestPinThat" data-i18n="smallestPin">Smallest pin</span><span><input id="caMin" type="number" min="1" max="12" step="0.5"> <span class="small">mm</span></span></div>
+    <span class="small" data-i18n="eachConnectorIsSizedToFitIts">Each connector is sized to fit its seam.</span>
+    <div class="row acts"><button id="connAll" class="pri" title="A connector on every seam where two parts touch, in place of any already there" data-i18n-title="aConnectorOnEverySeamWhereTwo" data-i18n="addToAllParts">Add to all parts</button><button id="connSel" title="A connector on each seam between the selected parts, in place of any already there" data-i18n-title="aConnectorOnEachSeamBetweenThe" data-i18n="addToSelectedParts">Add to selected parts</button></div>
+    <span id="connSelHint" class="small" data-i18n="selectTwoOrMoreTouchingPartsCtrl">Select two or more touching parts (Ctrl+click).</span>
+    <div class="ft"><button id="connNone" data-icon="trash" title="Remove every connector" data-i18n-title="removeEveryConnector" data-i18n="removeAll">Remove all</button><span class="spacer"></span><button id="connDone" data-i18n="done">Done</button></div>
   </div>
 
   <div id="rightCol">
     <div id="aiCard" class="float card" hidden>
       <div class="cardHead">
-        <h2>Part names</h2>
-        <button id="aiClose" data-icon="x" title="Close"></button>
+        <h2 data-i18n="partNames">Part names</h2>
+        <button id="aiClose" data-icon="x" title="Close" data-i18n-title="close"></button>
       </div>
       <div id="aiSet" hidden>
-        <div class="step"><b>Connect an AI model</b><span class="small">Optional. Pictures of the split model go only to the provider you pick.</span></div>
-        <label><span class="lbl">Provider</span><select id="aiProv"></select></label>
-        <label id="aiUrlRow"><span class="lbl">Base URL</span><input id="aiUrl" list="aiUrls" placeholder="http://localhost:1234/v1" title="OpenAI-compatible base URL, ending in /v1. LM Studio: http://localhost:1234/v1 · Ollama: http://localhost:11434/v1"></label>
-        <datalist id="aiUrls"><option value="http://localhost:1234/v1">LM Studio</option><option value="http://localhost:11434/v1">Ollama</option><option value="http://localhost:8080/v1">llama.cpp server</option></datalist>
-        <label id="aiKeyRow"><span class="lbl">API key</span><input id="aiKey" type="password" autocomplete="off" spellcheck="false"></label>
+        <div class="step"><b data-i18n="connectAnAIModel">Connect an AI model</b><span class="small" data-i18n="optionalPicturesOfTheSplitModelGo">Optional. Pictures of the split model go only to the provider you pick.</span></div>
+        <label><span class="lbl" data-i18n="provider">Provider</span><select id="aiProv"></select></label>
+        <label id="aiUrlRow"><span class="lbl" data-i18n="baseURL">Base URL</span><input id="aiUrl" list="aiUrls" placeholder="http://localhost:1234/v1" title="OpenAI-compatible base URL, ending in /v1. LM Studio: http://localhost:1234/v1 · Ollama: http://localhost:11434/v1" data-i18n-title="openaiCompatibleBaseURLEndingInV1"></label>
+        <datalist id="aiUrls"><option value="http://localhost:1234/v1">LM Studio</option><option value="http://localhost:11434/v1">Ollama</option><option value="http://localhost:8080/v1" data-i18n="llamaCppServer">llama.cpp server</option></datalist>
+        <label id="aiKeyRow"><span class="lbl" data-i18n="apiKey">API key</span><input id="aiKey" type="password" autocomplete="off" spellcheck="false"></label>
         <span id="aiKeyNote" class="small"></span>
-        <label class="wide"><span class="lbl">Model (must accept images)</span><input id="aiModel" list="aiModels" spellcheck="false" title="Model id. It must accept images."></label>
+        <label class="wide"><span class="lbl" data-i18n="modelMustAcceptImages">Model (must accept images)</span><input id="aiModel" list="aiModels" spellcheck="false" title="Model id. It must accept images." data-i18n-title="modelIdItMustAcceptImages"></label>
         <datalist id="aiModels"></datalist>
         <div id="aiConn" class="small" hidden></div>
-        <div class="row" style="margin:0"><button id="aiForget" title="Delete the saved key for this provider">Forget key</button><span style="flex:1"></span><button id="aiSetCancel">Cancel</button><button id="aiSave" class="pri" title="Save, then check that the provider answers and takes the key">Connect</button></div>
-        <span class="small">The key is saved on this computer only.</span>
+        <div class="row" style="margin:0"><button id="aiForget" title="Delete the saved key for this provider" data-i18n-title="deleteTheSavedKeyForThisProvider" data-i18n="forgetKey">Forget key</button><span style="flex:1"></span><button id="aiSetCancel" data-i18n="cancel">Cancel</button><button id="aiSave" class="pri" title="Save, then check that the provider answers and takes the key" data-i18n-title="saveThenCheckThatTheProviderAnswers" data-i18n="connect">Connect</button></div>
+        <span class="small" data-i18n="theKeyIsSavedOnThisComputer">The key is saved on this computer only.</span>
       </div>
       <div id="aiMain">
-        <div id="aiUsing" class="small"><span id="aiState"></span><button id="aiChange" class="link" title="Change provider, key or model">Change</button></div>
-        <input id="aiNote" type="text" placeholder="Hint, e.g. what the object is (optional)">
-        <button id="aiBtn" class="pri" data-icon="sparkle" title="Render views + part stats, ask the model to name parts and flag segmentation problems">Name parts</button>
+        <div id="aiUsing" class="small"><span id="aiState"></span><button id="aiChange" class="link" title="Change provider, key or model" data-i18n-title="changeProviderKeyOrModel" data-i18n="change">Change</button></div>
+        <input id="aiNote" type="text" placeholder="Hint, e.g. what the object is (optional)" data-i18n-placeholder="hintEGWhatTheObjectIs">
+        <button id="aiBtn" class="pri" data-icon="sparkle" title="Render views + part stats, ask the model to name parts and flag segmentation problems" data-i18n-title="renderViewsPartStatsAskTheModel" data-i18n="nameParts">Name parts</button>
         <div id="aiProg" hidden>
           <div class="row" style="margin:0"><span class="spin"></span><span id="aiStage" style="flex:1"></span><span id="aiTime" class="small"></span></div>
           <div id="aiDetail" class="small"></div>
-          <button id="aiStop" data-icon="x" title="Stop waiting and cancel the request">Cancel</button>
+          <button id="aiStop" data-icon="x" title="Stop waiting and cancel the request" data-i18n-title="stopWaitingAndCancelTheRequest" data-i18n="cancel">Cancel</button>
         </div>
       </div>
       <div id="aiOut"></div>
@@ -296,17 +296,17 @@
 
   <div id="info" class="float" hidden></div>
   <div id="ctxMenu" class="menu" hidden></div>
-  <div id="placeHint" class="float" hidden>Click the new part</div>
+  <div id="placeHint" class="float" hidden data-i18n="clickTheNewPart">Click the new part</div>
   <div id="flowPop" class="float" hidden>
     <div class="row" style="margin:0 0 4px">
       <span id="fpSw" class="sw"></span><b id="fpName" style="margin-right:auto"></b>
-      <button id="fpSeed" data-icon="plus" title="Add another point to this part (if it missed an area)">Point</button>
-      <button id="fpDone" class="pri" data-icon="check">Done</button>
+      <button id="fpSeed" data-icon="plus" title="Add another point to this part (if it missed an area)" data-i18n-title="addAnotherPointToThisPartIf" data-i18n="point">Point</button>
+      <button id="fpDone" class="pri" data-icon="check" data-i18n="done">Done</button>
     </div>
-    <label class="sl" title="Lower splits at softer creases, higher only at sharp ones">Crease<input id="fpCrease" type="range" min="0" max="20" step="0.5"><output id="fpCreaseOut"></output></label>
+    <label class="sl" title="Lower splits at softer creases, higher only at sharp ones" data-i18n-title="lowerSplitsAtSofterCreasesHigherOnly"><span data-i18n="crease">Crease</span><input id="fpCrease" type="range" min="0" max="20" step="0.5"><output id="fpCreaseOut"></output></label>
   </div>
   <div id="status"></div>
-  <div id="busy">Working…</div>
+  <div id="busy" data-i18n="working">Working…</div>
 </div>
 
 <script type="module" src="./main.js"></script>

@@ -114,7 +114,7 @@ NAME_ENV, OFFICIAL_ID = "MESH_SPLITTER_NAME", "meshsplitter"
 OFFICIAL_NAME, OFFICIAL_PACKAGE = "Mesh Splitter", "mesh_splitter_any"
 COPY_NAME, COPY_PACKAGE = "Mesh Splitter (unofficial copy)", "mesh_splitter_copy_any"  # OrcaCloud wants the _any suffix
 OFFICIAL_LINE_RE = re.compile(r'<p id="official"[^>]*>.*?</p>', re.S)
-COPY_LINE = ('<p id="official" class="sub">Unofficial copy. The official Mesh Splitter is by '
+COPY_LINE = ('<p id="official" class="sub"><span data-i18n="unofficialCopy">Unofficial copy. The official Mesh Splitter is by</span> '
              '<a href="https://github.com/d-carrigg/mesh-splitter#official-releases" target="_blank" rel="noopener">@dcarrigg</a>.</p>')
 IMPORTED = ["handoff", "project3mf", "savedialog"]  # what plugin.py imports
 SUBMODULES = IMPORTED + ["native"]  # plugin/<name>.py, shipped next to __init__.py (native: for the other two)
