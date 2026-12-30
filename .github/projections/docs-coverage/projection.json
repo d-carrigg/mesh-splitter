@@ -1,0 +1,17 @@
+{
+  "id": "docs-coverage",
+  "title": "Which features the docs explain",
+  "extractor": {
+    "command": ["node", ".github/projections/docs-coverage/extract.mjs"],
+    "sources": [".github/projections/docs-coverage/extract.mjs", ".github/projections/cli-parity/catalog.json"],
+    "access": "files"
+  },
+  "renderer": {
+    "bundle": ".github/projections/cli-parity/renderer/dist",
+    "sources": [".github/projections/cli-parity/renderer/src", ".github/projections/cli-parity/renderer/package.json"]
+  },
+  "execution": {
+    "determinism": "pure",
+    "scope": ["app/index.html", "app/main.js", "cli/split.mjs", "docs"]
+  }
+}

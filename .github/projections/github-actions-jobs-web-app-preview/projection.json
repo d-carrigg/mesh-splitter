@@ -1,0 +1,21 @@
+{
+  "id": "github-actions-jobs-web-app-preview",
+  "title": "GitHub Actions jobs: web-app-preview.yml",
+  "extractor": "github-actions-jobs",
+  "renderer": "github-actions",
+  "inputs": {
+    "workflowPath": ".github/workflows/web-app-preview.yml"
+  },
+  "presentation": {
+    "versionAttributes": [
+      "ref",
+      "uses",
+      "container",
+      "image",
+      "action"
+    ]
+  },
+  "relevance": [
+    ".github/workflows/web-app-preview.yml"
+  ]
+}
